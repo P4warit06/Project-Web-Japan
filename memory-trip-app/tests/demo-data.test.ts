@@ -37,8 +37,9 @@ describe("sample data", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it("makes no network references (images are data URLs)", () => {
-    expect(s.media.every((m) => m.thumbUrl.startsWith("data:image/") && m.fullUrl.startsWith("data:image/"))).toBe(true);
+  it("makes no network references (images are the demo's own files)", () => {
+    const own = /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/;
+    expect(s.media.every((m) => own.test(m.thumbUrl) && own.test(m.fullUrl))).toBe(true);
   });
 });
 
@@ -148,8 +149,20 @@ describe("loading saved data", () => {
     expect(d.parseState(null)).toBeNull();
     expect(d.parseState("x")).toBeNull();
     expect(d.parseState({})).toBeNull();
-    expect(d.parseState({ ...createSeed(), version: 2 })).toBeNull();
+    expect(d.parseState({ ...createSeed(), version: d.STATE_VERSION + 1 })).toBeNull();
+    expect(d.parseState({ ...createSeed(), version: 1 })).toBeNull(); // old generated-art data starts again
     expect(d.parseState({ ...createSeed(), trips: "nope" })).toBeNull();
+  });
+
+  it("rejects picture addresses that are not uploads or the bundled photos", () => {
+    const withUrl = (url: string) => {
+      const seed = createSeed();
+      return { ...seed, media: seed.media.map((m, i) => (i === 0 ? { ...m, thumbUrl: url, fullUrl: url } : m)) };
+    };
+    for (const bad of ["https://evil.example/x.jpg", "//evil.example/photos/x.jpg", "/photos/../secret.jpg", "/a.b/photos/x.jpg", "javascript:alert(1)"]) {
+      expect(d.parseState(withUrl(bad))).toBeNull();
+    }
+    expect(d.parseState(withUrl("/Project-Web-Japan/photos/m-kyoto-1.jpg"))).not.toBeNull();
   });
 
   it("rejects photos whose source is not an image data URL", () => {

@@ -30,15 +30,15 @@ export type MemoryRec = {
 export type MediaRec = MediaDTO;
 
 export type DemoState = {
-  version: 1;
+  version: typeof STATE_VERSION;
   trips: TripRec[];
   places: PlaceRec[];
   memories: MemoryRec[];
   media: MediaRec[];
 };
 
-export const STATE_VERSION = 1;
-export const emptyState = (): DemoState => ({ version: 1, trips: [], places: [], memories: [], media: [] });
+export const STATE_VERSION = 2 as const; // 2: sample pictures are real photo files, not generated SVG
+export const emptyState = (): DemoState => ({ version: STATE_VERSION, trips: [], places: [], memories: [], media: [] });
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -295,7 +295,11 @@ export function setCover(s: DemoState, tripId: string, mediaId: string | null): 
 // ---- loading from storage ----------------------------------------------------
 
 const isArr = Array.isArray;
-const isDataImage = (v: unknown) => typeof v === "string" && /^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v);
+// A picture is either an uploaded one (data URL) or one of the bundled sample photos: an absolute
+// path such as "/Project-Web-Japan/photos/m-kyoto-1.jpg". No dots or "..", no other host.
+const isImageUrl = (v: unknown) =>
+  typeof v === "string" &&
+  (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
 /** Accepts saved data only if it looks right. Anything else (old version, hand-edited,
  *  corrupted) returns null and the caller starts again from the sample data. */
@@ -310,6 +314,6 @@ export function parseState(raw: unknown): DemoState | null {
   const okMemories = s.memories.every(
     (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && typeof m.happenedAt === "string",
   );
-  const okMedia = s.media.every((m) => m && typeof m.id === "string" && isDataImage(m.thumbUrl) && isDataImage(m.fullUrl));
+  const okMedia = s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl));
   return okTrips && okPlaces && okMemories && okMedia ? (s as DemoState) : null;
 }
