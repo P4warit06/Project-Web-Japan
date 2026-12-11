@@ -1,23 +1,20 @@
 // Sample trips shown the first time the demo opens (and after "reset demo data").
-import { PALETTES, scene } from "./art";
-import type { DemoState, MediaRec, MemoryRec, PlaceRec, TripRec } from "./data";
+import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type TripRec } from "./data";
 
 const at = (iso: string) => `${iso}:00.000Z`;
 
 export function createSeed(): DemoState {
+  // Real photos (CC0, credits in public/photos/CREDITS.md), served from the demo's own files.
   const photo = (
     id: string,
     tripId: string,
     memoryId: string | null,
     when: string,
-    kind: Parameters<typeof scene>[0],
-    palette: keyof typeof PALETTES,
-    n: number,
     portrait = false,
   ): MediaRec => {
-    const [w, h] = portrait ? [900, 1200] : [1200, 900];
-    const url = scene(kind, PALETTES[palette], w, h, n);
-    return { id, tripId, memoryId, width: w, height: h, createdAt: at(when), thumbUrl: url, fullUrl: url };
+    const [w, h] = portrait ? [720, 960] : [960, 720];
+    const base = `${import.meta.env.BASE_URL}photos/${id}`;
+    return { id, tripId, memoryId, width: w, height: h, createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg` };
   };
 
   const trips: TripRec[] = [
@@ -93,16 +90,16 @@ export function createSeed(): DemoState {
   ];
 
   const media: MediaRec[] = [
-    photo("m-kyoto-1", "kyoto", "mem-kyoto-1", "2026-03-29T06:40", "horizon", "dusk", 11),
-    photo("m-kyoto-2", "kyoto", "mem-kyoto-1", "2026-03-29T07:05", "ridges", "spring", 12),
-    photo("m-kyoto-3", "kyoto", "mem-kyoto-2", "2026-03-31T16:20", "blossom", "spring", 13, true),
-    photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00", "blossom", "night", 14),
-    photo("m-kyoto-5", "kyoto", null, "2026-04-01T20:30", "lanterns", "night", 15),
-    photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00", "lanterns", "dusk", 16),
-    photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30", "lanterns", "dusk", 21),
-    photo("m-osaka-2", "osaka", null, "2025-11-15T12:00", "horizon", "spring", 22),
-    photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", "ridges", "winter", 31, true),
+    photo("m-kyoto-1", "kyoto", "mem-kyoto-1", "2026-03-29T06:40"),
+    photo("m-kyoto-2", "kyoto", "mem-kyoto-1", "2026-03-29T07:05"),
+    photo("m-kyoto-3", "kyoto", "mem-kyoto-2", "2026-03-31T16:20", true),
+    photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00"),
+    photo("m-kyoto-5", "kyoto", null, "2026-04-01T20:30"),
+    photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00"),
+    photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30"),
+    photo("m-osaka-2", "osaka", null, "2025-11-15T12:00"),
+    photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
   ];
 
-  return { version: 1, trips, places, memories, media };
+  return { version: STATE_VERSION, trips, places, memories, media };
 }

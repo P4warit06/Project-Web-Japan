@@ -41,7 +41,7 @@ Paper `#F4F4F1`, band `#E6E6E2`, ink `#17171A`, night `#27282B`, deep purple `#8
 
 ## Sample pictures in the demo
 
-Soft-focus generated scenes with grain; placeholders. Upload your own photos to judge the real look.
+Nine real photos of Japan attractions (Fushimi Inari, Kamo river sakura, Gion, Dotonbori, Osaka Castle, Otaru canal and more), all CC0 from Wikimedia Commons, cropped to 4:3 or 3:4 and shrunk (960 px and 400 px wide). They replaced the generated soft-focus scenes. Credits: `demo/public/photos/CREDITS.md`. Photos with clear faces of strangers or a camera date stamp were cropped or swapped out. Upload your own photos to judge the real look.
 
 ## Not done yet
 
