@@ -55,13 +55,15 @@ export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number): P
   return rows.reverse().map((m) => ({ role: toRole(m.role), content: m.content }));
 }
 
-/** Saves a message and its answer together: both or neither. Starts the chat if there is none. */
+/** Saves a message and its answer together: both or neither. Starts the chat if there is none.
+ *  `lineMessageId` is set for messages from LINE and marks both rows (see schema.prisma). */
 export async function saveExchangeFor(
   db: Db,
   owner: ChatOwner,
   content: string,
   reply: ChatTurn,
-): Promise<ChatMessageDTO[]> {
+  lineMessageId?: string,
+): Promise<[ChatMessageDTO, ChatMessageDTO]> {
   const { coupleSpaceId, userId } = owner;
   return db.$transaction(async (tx) => {
     const { id: sessionId } = await tx.chatSession.upsert({
@@ -70,9 +72,9 @@ export async function saveExchangeFor(
       update: {},
       select: { id: true },
     });
-    const asked = await tx.chatMessage.create({ data: { sessionId, role: "user", content }, select: messageSelect });
-    const answered = await tx.chatMessage.create({ data: { sessionId, ...reply }, select: messageSelect });
-    return [asked, answered].map(toMessageDTO);
+    const save = async (turn: ChatTurn) =>
+      toMessageDTO(await tx.chatMessage.create({ data: { sessionId, lineMessageId, ...turn }, select: messageSelect }));
+    return [await save({ role: "user", content }), await save(reply)];
   });
 }
 

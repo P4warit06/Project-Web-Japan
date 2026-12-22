@@ -30,7 +30,7 @@ export async function handleUpload(request: Request, deps: MediaHttpDeps): Promi
   const user = await deps.getUser();
   if (!user) return fail("errors.generic", 401);
 
-  if (!deps.limiter.allow(user.id)) return fail("errors.tooManyRequests", 429);
+  if (!(await deps.limiter.allow(user.id))) return fail("errors.tooManyRequests", 429);
 
   // Refuse oversized bodies before reading them into memory.
   const declared = Number(request.headers.get("content-length"));

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/features/auth/dal";
 import { handleMediaGet, handleUpload, type MediaHttpDeps } from "@/features/media/http";
 import { MAX_UPLOAD_BYTES } from "@/features/media/types";
-import { RateLimiter } from "@/lib/security/rate-limit";
+import { MemoryRateLimiter } from "@/lib/security/rate-limit";
 import { safeReturnTo } from "@/lib/security/origin";
 import { LocalStorage } from "@/lib/storage/local";
 import { makeJpeg } from "./support/images";
@@ -24,7 +24,7 @@ beforeEach(async () => {
   s = await seedTwoCouples(db);
   dir = await mkdtemp(join(tmpdir(), "mt-http-"));
   user = { id: s.a.user.id, displayName: "A", coupleSpaceId: s.a.space.id };
-  deps = { getUser: async () => user, db, storage: new LocalStorage(dir), limiter: new RateLimiter(30, 60_000) };
+  deps = { getUser: async () => user, db, storage: new LocalStorage(dir), limiter: new MemoryRateLimiter(30, 60_000) };
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
@@ -98,7 +98,7 @@ describe("POST /api/media", () => {
   });
 
   it("429 after too many uploads", async () => {
-    deps.limiter = new RateLimiter(2, 60_000);
+    deps.limiter = new MemoryRateLimiter(2, 60_000);
     expect((await post()).status).toBe(201);
     expect((await post()).status).toBe(201);
     const res = await post();

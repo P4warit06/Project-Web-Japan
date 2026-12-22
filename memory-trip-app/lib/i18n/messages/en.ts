@@ -215,7 +215,18 @@ export const en = {
   "chat.safety.selfHarm":
     "I'm glad you told me. I'm only a computer program, so I can't keep you safe, but a person can.\n\nPlease talk to someone now: a friend, family, or anyone near you. You can also call, day or night.\n\nThailand, mental health line: {thMentalHealth} (free)\nThailand, danger right now: {thAmbulance} ambulance, {thPolice} police\nJapan: {jpAmbulance} ambulance, {jpPolice} police\n\nAnywhere else, call the local emergency number. If I misunderstood, that's fine. You can keep writing.",
   "chat.safety.danger":
-    "If you or someone else could get hurt, please get help from a person now. I'm only a computer program and I can't call anyone for you.\n\nIf you can, go where there are other people, and call:\n\nThailand: {thPolice} police, {thAmbulance} ambulance\nThailand, violence or abuse at home: {thAbuse} (free, 24 hours)\nJapan: {jpPolice} police, {jpAmbulance} ambulance\n\nAnyone holding your phone can read this chat. “Clear chat” deletes it. If I misunderstood, that's fine. You can keep writing.",
+    "If you or someone else could get hurt, please get help from a person now. I'm only a computer program and I can't call anyone for you.\n\nIf you can, go where there are other people, and call:\n\nThailand: {thPolice} police, {thAmbulance} ambulance\nThailand, violence or abuse at home: {thAbuse} (free, 24 hours)\nJapan: {jpPolice} police, {jpAmbulance} ambulance\n\n{hide} If I misunderstood, that's fine. You can keep writing.",
+  "chat.safety.hide.app": "Anyone holding your phone can read this chat. “Clear chat” deletes it.",
+  "chat.safety.hide.line":
+    "Anyone holding your phone can read this chat. You can delete it in LINE. If you use the Memory Trip app, clear the chat there too.",
+
+  // ---- M6: what the chatbot may know ----
+
+  // ---- M7: LINE sign-in and invites ----
+
+  // ---- M8: LINE bot ----
+
+  // ---- M9: your data ----
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

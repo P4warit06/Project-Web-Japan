@@ -12,17 +12,16 @@ const goodProd: Env = {
   R2_SECRET_ACCESS_KEY: "secret",
   R2_BUCKET: "memory-trip-photos",
   NEXT_PUBLIC_APP_URL: "https://keepmemoryiceandjapan.vercel.app",
+  LINE_CHANNEL_ID: "1234567890",
+  LINE_LIFF_ID: "1234567890-AbcdEfgh",
 };
 
 const run = (env: Env, target: Target = "production", node = "v22.1.0") => evaluateEnv(env, target, node);
 const level = (rs: ReturnType<typeof run>, id: string) => rs.find((x) => x.id === id)?.level;
-const fails = (rs: ReturnType<typeof run>) => rs.filter((x) => x.level === "fail").map((x) => x.id);
 
 describe("a correct production environment", () => {
-  it("has no failures and only the expected LINE warning", () => {
-    const rs = run(goodProd);
-    expect(fails(rs)).toEqual([]);
-    expect(rs.filter((x) => x.level === "warn").map((x) => x.id)).toEqual(["line"]);
+  it("passes every check", () => {
+    expect(run(goodProd).filter((x) => x.level !== "pass")).toEqual([]);
   });
 });
 
@@ -68,10 +67,25 @@ describe("catches the mistakes that break or endanger a deployment", () => {
     expect(rs.find((x) => x.id === "public-secrets")?.message).toContain("NEXT_PUBLIC_API_KEY");
     expect(level(run({ ...goodProd, NEXT_PUBLIC_APP_URL: goodProd.NEXT_PUBLIC_APP_URL }), "public-secrets")).toBe("pass");
   });
-  it("fails on an old Node and on a real AI provider without a key", () => {
+  it("fails on an old Node", () => {
     expect(level(run(goodProd, "production", "v20.11.0"), "node")).toBe("fail");
-    expect(level(run({ ...goodProd, AI_PROVIDER: "claude" }), "ai")).toBe("fail");
-    expect(level(run({ ...goodProd, AI_PROVIDER: "claude", AI_API_KEY: "k" }), "ai")).toBeUndefined();
+  });
+  it("fails on a real AI without a key or a model, and on an unknown one", () => {
+    const real = { ...goodProd, AI_PROVIDER: "anthropic" };
+    expect(level(run(real), "ai")).toBe("fail");
+    expect(level(run({ ...real, AI_API_KEY: "k" }), "ai")).toBe("fail");
+    expect(level(run({ ...real, AI_API_KEY: "k", AI_MODEL: "m" }), "ai")).toBe("pass");
+    expect(level(run({ ...goodProd, AI_PROVIDER: "typo", AI_API_KEY: "k", AI_MODEL: "m" }), "ai")).toBe("fail");
+    expect(level(run({ ...goodProd, AI_PROVIDER: "mock" }), "ai")).toBeUndefined();
+  });
+  it("needs LINE sign-in in Production, and no half-finished LINE setup anywhere", () => {
+    const none = { ...goodProd, LINE_CHANNEL_ID: "", LINE_LIFF_ID: undefined };
+    expect(level(run(none), "line-login")).toBe("fail");
+    expect(level(run(none, "preview"), "line-login")).toBeUndefined();
+    expect(level(run({ ...goodProd, LINE_LIFF_ID: "" }, "preview"), "line-login")).toBe("fail");
+    expect(level(run(goodProd), "line-bot")).toBeUndefined();
+    expect(level(run({ ...goodProd, LINE_CHANNEL_SECRET: "s" }), "line-bot")).toBe("fail");
+    expect(level(run({ ...goodProd, LINE_CHANNEL_SECRET: "s", LINE_CHANNEL_ACCESS_TOKEN: "t" }), "line-bot")).toBe("pass");
   });
 });
 
@@ -84,6 +98,7 @@ describe("output safety", () => {
     }
   });
   it("summarize counts levels", () => {
-    expect(summarize(run(goodProd))).toMatchObject({ fail: 0, warn: 1 });
+    expect(summarize(run(goodProd))).toMatchObject({ fail: 0, warn: 0 });
+    expect(summarize(run({ ...goodProd, ALLOW_DEV_LOGIN: "true" }, "preview"))).toMatchObject({ fail: 0, warn: 1 });
   });
 });

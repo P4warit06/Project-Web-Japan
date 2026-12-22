@@ -71,6 +71,14 @@ describe("crisisReply", () => {
     expect(phonesIn(danger)).toContain("1300");
   });
 
+  it.each(LOCALES)("says how to remove the chat where it was written (%s)", (locale) => {
+    const [app, line] = [crisisReply("danger", locale), crisisReply("danger", locale, "line")];
+    expect(app).not.toContain("LINE");
+    expect(line).toContain("LINE");
+    expect(line).not.toMatch(/[{}]|undefined/);
+    expect(phonesIn(line)).toEqual(phonesIn(app));
+  });
+
   it("offers several numbers in both languages", () => {
     for (const locale of LOCALES) for (const kind of ["self_harm", "danger"] as const) expect(phonesIn(crisisReply(kind, locale)).length).toBeGreaterThan(4);
   });

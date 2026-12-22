@@ -14,6 +14,8 @@ export async function resetDb(db: Db) {
   await db.trip.deleteMany();
   await db.coupleSpace.deleteMany();
   await db.user.deleteMany();
+  // These belong to nobody, so nothing above takes them along.
+  await db.$transaction([db.fileDeletion.deleteMany(), db.lineWebhookEvent.deleteMany(), db.rateLimit.deleteMany()]);
 }
 
 /** Two separate couple spaces, each with one trip, one place and one memory. */

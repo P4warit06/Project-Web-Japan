@@ -118,14 +118,29 @@ export function evaluateEnv(env: Env, target: Target, nodeVersion: string): Resu
     ? r("public-secrets", "fail", `Secret-looking variable(s) exposed to the browser: ${leaks.join(", ")}`, "Variables starting with NEXT_PUBLIC_ are shipped to every visitor. Rename them.")
     : r("public-secrets", "pass", "No secret-looking NEXT_PUBLIC_ variables"));
 
-  // ---- optional features
-  if ((env.AI_PROVIDER || "mock") !== "mock" && !has(env.AI_API_KEY)) {
-    out.push(r("ai", "fail", `AI_PROVIDER is "${env.AI_PROVIDER}" but AI_API_KEY is missing`));
+  // ---- chatbot
+  const ai = env.AI_PROVIDER || "mock";
+  const missing = (names: string[]) => names.filter((k) => !has(env[k])).join(", ");
+  if (!["mock", "anthropic"].includes(ai)) {
+    out.push(r("ai", "fail", `AI_PROVIDER "${ai}" is not "mock" or "anthropic"`));
+  } else if (ai !== "mock") {
+    const gaps = missing(["AI_API_KEY", "AI_MODEL"]);
+    out.push(gaps
+      ? r("ai", "fail", `AI_PROVIDER is "${ai}" but these are missing: ${gaps}`, "See docs/CHATBOT.md, or set AI_PROVIDER to mock.")
+      : r("ai", "pass", `AI_PROVIDER is "${ai}" and has a key and a model`));
   }
-  const line = ["LINE_CHANNEL_ID", "LINE_CHANNEL_SECRET", "LINE_LIFF_ID"].every((k) => has(env[k]));
-  if (target === "production" && !line) {
-    out.push(r("line", "warn", "LINE is not configured", "Expected until milestone M7. Production has no way to log in until then."));
-  }
+
+  // ---- LINE: two channels, each complete or not used at all
+  const pair = (id: string, what: string, names: string[], empty?: Result) => {
+    const gaps = missing(names);
+    if (!gaps) out.push(r(id, "pass", `${what} is configured`));
+    else if (names.some((k) => has(env[k]))) out.push(r(id, "fail", `${what} is only half configured, missing: ${gaps}`, "See docs/LINE-SETUP.md."));
+    else if (empty) out.push(empty);
+  };
+  pair("line-login", "LINE sign-in", ["LINE_CHANNEL_ID", "LINE_LIFF_ID"], target === "production"
+    ? r("line-login", "fail", "LINE sign-in is not configured, so nobody can sign in", "It is the only way in on Production. See docs/LINE-SETUP.md.")
+    : undefined);
+  pair("line-bot", "The LINE bot", ["LINE_CHANNEL_SECRET", "LINE_CHANNEL_ACCESS_TOKEN"]);
 
   return out;
 }

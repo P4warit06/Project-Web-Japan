@@ -1,9 +1,13 @@
-// Fixed-window rate limiter, in memory. Best effort: on serverless every instance has its
-// own counters, so this stops accidents and casual abuse, not a determined attacker.
-// Milestone M9 replaces it with a shared store (e.g. Redis).
+// Rate limits: at most `limit` calls per key in a fixed window of time.
+export interface RateLimiter {
+  /** Counts one call and says whether it is still within the limit. */
+  allow(key: string): Promise<boolean>;
+}
+
 type Bucket = { count: number; resetAt: number };
 
-export class RateLimiter {
+/** Counts in this process only. For tests; the app uses DbRateLimiter (shared-rate-limit.ts). */
+export class MemoryRateLimiter implements RateLimiter {
   private readonly buckets = new Map<string, Bucket>();
 
   constructor(
@@ -11,20 +15,14 @@ export class RateLimiter {
     private readonly windowMs: number,
   ) {}
 
-  /** Returns true if the call is allowed. */
-  allow(key: string, now = Date.now()): boolean {
+  async allow(key: string): Promise<boolean> {
+    const now = Date.now();
     const bucket = this.buckets.get(key);
-    if (!bucket || bucket.resetAt <= now) {
-      this.buckets.set(key, { count: 1, resetAt: now + this.windowMs });
-      if (this.buckets.size > 1000) this.sweep(now);
-      return true;
+    if (bucket && bucket.resetAt > now) {
+      bucket.count += 1;
+      return bucket.count <= this.limit;
     }
-    if (bucket.count >= this.limit) return false;
-    bucket.count += 1;
-    return true;
-  }
-
-  private sweep(now: number) {
-    for (const [key, b] of this.buckets) if (b.resetAt <= now) this.buckets.delete(key);
+    this.buckets.set(key, { count: 1, resetAt: now + this.windowMs });
+    return this.limit >= 1;
   }
 }

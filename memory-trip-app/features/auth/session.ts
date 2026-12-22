@@ -4,8 +4,8 @@ import "server-only";
 // takes effect immediately. Pattern: node_modules/next/dist/docs/01-app/02-guides/authentication.md
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from "@/lib/security/session-cookie";
 
-export const SESSION_COOKIE = "session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 function secretKey(): Uint8Array {
@@ -26,13 +26,7 @@ export async function createSession(userId: string): Promise<void> {
     .setExpirationTime(`${MAX_AGE_SECONDS}s`)
     .sign(secretKey());
 
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: MAX_AGE_SECONDS,
-  });
+  (await cookies()).set(SESSION_COOKIE, token, { ...SESSION_COOKIE_OPTIONS, maxAge: MAX_AGE_SECONDS });
 }
 
 /** Returns the user id from a valid, unexpired cookie, otherwise null. */
@@ -50,5 +44,5 @@ export async function readSession(): Promise<{ userId: string } | null> {
 }
 
 export async function deleteSession(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  (await cookies()).delete({ name: SESSION_COOKIE, ...SESSION_COOKIE_OPTIONS });
 }

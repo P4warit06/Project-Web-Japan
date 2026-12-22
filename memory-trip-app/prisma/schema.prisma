@@ -21,31 +21,58 @@ model User {
   createdAt   DateTime       @default(now())
   memberships CoupleMember[]
   chats       ChatSession[]
+  photos      MediaAsset[]
+  aiMemories  AiMemory[]
+  auditLogs   AuditLog[]
 }
 
 model CoupleSpace {
-  id        String         @id @default(cuid())
-  name      String
-  ownerId   String
-  createdAt DateTime       @default(now())
-  members   CoupleMember[]
-  trips     Trip[]
-  tags      Tag[]
-  media     MediaAsset[]
-  chats     ChatSession[]
+  id                    String         @id @default(cuid())
+  name                  String
+  // Null until the first person has joined a new book (scripts/book/create.ts).
+  ownerId               String?
+  // Set while one person wants to delete the whole book and the other has not agreed yet.
+  deletionRequestedById String?
+  deletionRequestedAt   DateTime?
+  createdAt             DateTime       @default(now())
+  members               CoupleMember[]
+  trips                 Trip[]
+  tags                  Tag[]
+  media                 MediaAsset[]
+  chats                 ChatSession[]
+  invites               Invite[]
+  auditLogs             AuditLog[]
 }
 
 model CoupleMember {
   id            String      @id @default(cuid())
   coupleSpaceId String
-  userId        String
-  // "owner" | "partner". Validated with zod in the service layer.
+  // Unique: a person belongs to one book only.
+  userId        String      @unique
+  // "owner" | "partner" (a CHECK in the migration allows nothing else). With the unique pair
+  // below, a book can never hold more than two people, even if two invites are used at once.
   role          String
   coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
   user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([coupleSpaceId, userId])
-  @@index([userId])
+  @@unique([coupleSpaceId, role])
+}
+
+// A code that lets one person join a book, once. Only a hash is stored, so someone who reads
+// the database still cannot join.
+model Invite {
+  id            String      @id @default(cuid())
+  coupleSpaceId String
+  codeHash      String      @unique
+  // The place in the book it gives: "owner" (first person of a new book) or "partner".
+  role          String
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime    @default(now())
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+
+  @@index([coupleSpaceId])
 }
 
 model Trip {
@@ -83,18 +110,19 @@ model Place {
 }
 
 model MemoryEntry {
-  id         String   @id @default(cuid())
+  id         String       @id @default(cuid())
   tripId     String
   title      String
   content    String
   happenedAt DateTime
   // "happy" | "calm" | "excited" | "tired" | "sad". Validated with zod.
   mood       String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  trip       Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  trip       Trip         @relation(fields: [tripId], references: [id], onDelete: Cascade)
   tags       Tag[]
   media      MediaAsset[]
+  aiMemories AiMemory[]
 
   @@index([tripId, happenedAt])
 }
@@ -117,7 +145,8 @@ model MediaAsset {
   tripId        String
   // Optional: the memory this photo illustrates. Deleting the memory keeps the photo on the trip.
   memoryEntryId String?
-  uploadedById  String
+  // Null after that person deleted their account and left the photo in the book.
+  uploadedById  String?
   storageKey    String       @unique
   thumbnailKey  String       @unique
   mimeType      String
@@ -128,11 +157,20 @@ model MediaAsset {
   coupleSpace   CoupleSpace  @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
   trip          Trip         @relation("TripMedia", fields: [tripId], references: [id], onDelete: Cascade)
   memory        MemoryEntry? @relation(fields: [memoryEntryId], references: [id], onDelete: SetNull)
+  uploadedBy    User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   coverFor      Trip[]       @relation("TripCover")
 
   @@index([coupleSpaceId, createdAt])
   @@index([tripId, createdAt])
   @@index([memoryEntryId])
+  @@index([uploadedById])
+}
+
+// Stored files whose rows are gone. Written in the same transaction that deletes the rows, so a
+// crash or a storage outage can delay the deletion of a private photo, but never forget it.
+model FileDeletion {
+  key       String   @id
+  createdAt DateTime @default(now())
 }
 
 // The chat between ONE person and the bot. It belongs to that person, not to the couple:
@@ -141,6 +179,8 @@ model ChatSession {
   id            String        @id @default(cuid())
   coupleSpaceId String
   userId        String
+  // The person's main switch: off = the bot gets no saved memories at all, whatever AiMemory says.
+  memoryEnabled Boolean       @default(true)
   createdAt     DateTime      @default(now())
   coupleSpace   CoupleSpace   @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -151,15 +191,74 @@ model ChatSession {
 }
 
 model ChatMessage {
-  id        String      @id @default(cuid())
-  sessionId String
+  id            String      @id @default(cuid())
+  sessionId     String
   // Order of writing. Two messages of one exchange can share the same createdAt.
-  seq       Int         @default(autoincrement())
+  seq           Int         @default(autoincrement())
   // "user" | "assistant" | "system" (system = the fixed safety message, never the bot's own words).
-  role      String
-  content   String
-  createdAt DateTime    @default(now())
-  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role          String
+  content       String
+  // LINE's id of the message, on the message AND on its answer, so that "unsend" in LINE can
+  // delete both here. Null for messages written in the app.
+  lineMessageId String?
+  createdAt     DateTime    @default(now())
+  session       ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId, seq])
+  @@index([lineMessageId])
+}
+
+// "This person lets the bot use this memory." No row = not allowed. It is a permission, not a copy:
+// the bot reads the memory as it is now, so editing or deleting the memory needs no clean-up here.
+// Personal, like the chat: the partner neither sees it nor is affected by it.
+model AiMemory {
+  id            String      @id @default(cuid())
+  userId        String
+  memoryEntryId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memory        MemoryEntry @relation(fields: [memoryEntryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, memoryEntryId])
+  @@index([memoryEntryId])
+}
+
+// LINE can deliver the same event twice. A row here means "already taken care of".
+model LineWebhookEvent {
+  // LINE's own webhookEventId.
+  id              String   @id
+  // For an "unsend" event: the message that was taken back. Looked up after an answer was saved,
+  // because both events can be worked on at the same moment.
+  unsentMessageId String?
+  createdAt       DateTime @default(now())
+
+  @@index([unsentMessageId])
+  @@index([createdAt])
+}
+
+// Who did what and when, never any content: no titles, no messages, no file names.
+// features/audit/core.ts lists the actions and says what is left out on purpose.
+model AuditLog {
+  id            String      @id @default(cuid())
+  coupleSpaceId String
+  // Null after that person deleted their account.
+  userId        String?
+  action        String
+  resourceType  String?
+  resourceId    String?
+  createdAt     DateTime    @default(now())
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([coupleSpaceId, createdAt])
+  @@index([userId])
+}
+
+// Counters for rate limits, shared by all server instances (lib/security/shared-rate-limit.ts).
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }

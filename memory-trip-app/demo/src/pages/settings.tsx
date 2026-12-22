@@ -1,4 +1,5 @@
 import { LOCALES } from "@/lib/i18n/config";
+import { SettingsSection } from "@/components/settings/settings-section";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { PageHeader } from "@/components/ui/page-header";
 import { resetDemoAction } from "../actions";
@@ -14,11 +15,7 @@ export function SettingsPage() {
     <>
       <PageHeader title={t("nav.settings")} />
       <div className="flex flex-col gap-10">
-        <section aria-labelledby="set-lang">
-          <h2 id="set-lang" className="mb-1 text-lg font-semibold">
-            {t("settings.language")}
-          </h2>
-          <p className="mb-3 text-soft">{t("settings.languageHint")}</p>
+        <SettingsSection id="set-lang" title={t("settings.language")} hint={t("settings.languageHint")}>
           <div className="flex flex-wrap gap-2">
             {LOCALES.map((code) => (
               <button
@@ -33,13 +30,9 @@ export function SettingsPage() {
               </button>
             ))}
           </div>
-        </section>
+        </SettingsSection>
 
-        <section aria-labelledby="set-demo">
-          <h2 id="set-demo" className="mb-1 text-lg font-semibold">
-            {d.demoAccount}
-          </h2>
-          <p className="mb-2 text-soft">{d.demoAccountBody}</p>
+        <SettingsSection id="set-demo" title={d.demoAccount} hint={d.demoAccountBody}>
           <p className="mb-3 text-soft">{d.storageNote}</p>
           <ConfirmDelete
             action={resetDemoAction}
@@ -52,7 +45,7 @@ export function SettingsPage() {
             cancelLabel={t("common.cancel")}
             triggerClassName="btn btn-secondary"
           />
-        </section>
+        </SettingsSection>
       </div>
     </>
   );
