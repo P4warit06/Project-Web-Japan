@@ -1,0 +1,242 @@
+// The chat: storage, privacy and the POST route, through the real handler with injected parts.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CurrentUser } from "@/features/auth/dal";
+import { clearHistoryFor, listMessagesFor, recentTurnsFor, saveExchangeFor, type ChatOwner } from "@/features/chat/core";
+import { handleSendMessage, type ChatHttpDeps } from "@/features/chat/http";
+import { MAX_MESSAGE_LENGTH } from "@/features/chat/types";
+import { PAGE_SIZE } from "@/features/common/pagination";
+import { MockProvider } from "@/lib/ai/mock";
+import type { ChatProvider } from "@/lib/ai/provider";
+import { RateLimiter } from "@/lib/security/rate-limit";
+import { parseChat } from "../demo/src/chat-store";
+import { resetDb, seedTwoCouples, testDb } from "./support/db";
+
+const db = testDb();
+let alex: ChatOwner; // couple A
+let sam: ChatOwner; // couple A, Alex's partner
+let other: ChatOwner; // couple B
+
+beforeEach(async () => {
+  await resetDb(db);
+  const s = await seedTwoCouples(db);
+  const partner = await db.user.create({ data: { displayName: "Partner of A" } });
+  await db.coupleMember.create({ data: { coupleSpaceId: s.a.space.id, userId: partner.id, role: "partner" } });
+  alex = { coupleSpaceId: s.a.space.id, userId: s.a.user.id };
+  sam = { coupleSpaceId: s.a.space.id, userId: partner.id };
+  other = { coupleSpaceId: s.b.space.id, userId: s.b.user.id };
+});
+
+const save = (owner: ChatOwner, text: string) => saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` });
+const texts = async (owner: ChatOwner) => (await listMessagesFor(db, owner)).items.map((m) => m.content);
+
+describe("chat storage", () => {
+  it("keeps the conversation in order", async () => {
+    await save(alex, "one");
+    await save(alex, "two");
+    expect(await texts(alex)).toEqual(["one", "re: one", "two", "re: two"]);
+    expect(await recentTurnsFor(db, alex, 3)).toEqual([
+      { role: "assistant", content: "re: one" },
+      { role: "user", content: "two" },
+      { role: "assistant", content: "re: two" },
+    ]);
+  });
+
+  it("uses one chat per person, even when the first messages arrive together", async () => {
+    await Promise.all(["a", "b", "c", "d"].map((x) => save(alex, x)));
+    expect(await db.chatSession.count({ where: { userId: alex.userId } })).toBe(1);
+    expect(await texts(alex)).toHaveLength(8);
+  });
+
+  it("pages backwards from the newest message", async () => {
+    for (let i = 0; i < PAGE_SIZE / 2 + 2; i++) await save(alex, `m${i}`);
+    const newest = await listMessagesFor(db, alex);
+    expect(newest.items).toHaveLength(PAGE_SIZE);
+    expect(newest.items.at(-1)!.content).toBe(`re: m${PAGE_SIZE / 2 + 1}`);
+    const older = await listMessagesFor(db, alex, newest.nextCursor!);
+    expect(older.items.map((m) => m.content)).toEqual(["m0", "re: m0", "m1", "re: m1"]);
+    expect(older.nextCursor).toBeNull();
+  });
+});
+
+describe("chat privacy", () => {
+  it("hides the chat from the partner and from other couples", async () => {
+    const [mine] = await save(alex, "secret");
+    for (const who of [sam, other]) {
+      expect(await texts(who)).toEqual([]);
+      expect(await recentTurnsFor(db, who, 10)).toEqual([]);
+      expect(await listMessagesFor(db, who, mine.id)).toEqual({ items: [], nextCursor: null });
+    }
+    // The right person with the wrong couple gets nothing either.
+    expect(await texts({ coupleSpaceId: other.coupleSpaceId, userId: alex.userId })).toEqual([]);
+  });
+
+  it("clears only your own messages, and really deletes them", async () => {
+    await save(alex, "mine");
+    await save(sam, "partner's");
+    expect(await clearHistoryFor(db, sam)).toBe(2);
+    expect(await texts(alex)).toEqual(["mine", "re: mine"]);
+    expect(await clearHistoryFor(db, alex)).toBe(2);
+    expect(await db.chatMessage.count()).toBe(0);
+  });
+
+  it("goes away with the person or the couple", async () => {
+    await save(alex, "x");
+    await save(other, "y");
+    await db.user.delete({ where: { id: alex.userId } });
+    await db.coupleSpace.delete({ where: { id: other.coupleSpaceId } });
+    expect(await db.chatMessage.count()).toBe(0);
+  });
+});
+
+describe("POST /api/chat/messages", () => {
+  let user: CurrentUser | null;
+  let deps: ChatHttpDeps;
+
+  beforeEach(() => {
+    user = { id: alex.userId, displayName: "Alex", coupleSpaceId: alex.coupleSpaceId };
+    deps = {
+      getUser: async () => user,
+      getLocale: async () => "en",
+      getProvider: () => new MockProvider(),
+      db,
+      limiter: new RateLimiter(20, 60_000),
+    };
+  });
+
+  type Opts = { origin?: string | null; type?: string; length?: string | null };
+  function post(body: unknown, o: Opts = {}) {
+    const raw = typeof body === "string" ? body : JSON.stringify(body);
+    const headers = new Headers({ host: "app.test", "content-type": o.type ?? "application/json" });
+    if (o.origin !== null) headers.set("origin", o.origin ?? "http://app.test");
+    if (o.length !== null) headers.set("content-length", o.length ?? String(Buffer.byteLength(raw)));
+    return handleSendMessage(new Request("http://app.test/api/chat/messages", { method: "POST", headers, body: raw }), deps);
+  }
+  const broken: ChatProvider = { reply: () => Promise.reject(new Error("provider is down")) };
+
+  it("saves the message and the answer, trimmed, and returns both", async () => {
+    const res = await post({ content: "  hello  " });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const { messages } = await res.json();
+    expect(messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
+      ["user", "hello"],
+      ["assistant", "Hello, Alex. How was today?"],
+    ]);
+    expect(await texts(alex)).toEqual(["hello", "Hello, Alex. How was today?"]);
+  });
+
+  it("gives the bot the recent conversation, but only this person's", async () => {
+    await save(alex, "earlier");
+    await save(sam, "partner's secret");
+    const reply = vi.fn(async () => "ok");
+    deps.getProvider = () => ({ reply });
+    await post({ content: "now" });
+    expect(reply.mock.calls[0]).toEqual([
+      [
+        { role: "user", content: "earlier" },
+        { role: "assistant", content: "re: earlier" },
+        { role: "user", content: "now" },
+      ],
+      { locale: "en", displayName: "Alex" },
+    ]);
+  });
+
+  it("403 without an Origin header or from another site (CSRF)", async () => {
+    expect((await post({ content: "hi" }, { origin: null })).status).toBe(403);
+    expect((await post({ content: "hi" }, { origin: "https://evil.example" })).status).toBe(403);
+    expect(await db.chatMessage.count()).toBe(0);
+  });
+
+  it("401 when signed out", async () => {
+    user = null;
+    const res = await post({ content: "hi" });
+    expect(res.status).toBe(401);
+    expect((await res.json()).error).toBe("errors.signedOut");
+  });
+
+  it("refuses wrong formats and sizes", async () => {
+    expect((await post("content=hi", { type: "application/x-www-form-urlencoded" })).status).toBe(415);
+    expect((await post({ content: "hi" }, { length: null })).status).toBe(411);
+    expect((await post({ content: "hi" }, { length: "20000" })).status).toBe(413);
+    expect((await post("{not json")).status).toBe(400);
+    for (const bad of [{}, { content: "" }, { content: "   " }, { content: 5 }, { content: ["hi"] }, null]) {
+      expect((await post(bad)).status).toBe(400);
+    }
+    const long = await post({ content: "x".repeat(MAX_MESSAGE_LENGTH + 1) });
+    expect([long.status, (await long.json()).error]).toEqual([400, "errors.tooLong"]);
+    expect(await db.chatMessage.count()).toBe(0);
+  });
+
+  it("accepts the longest message in Thai (three bytes per letter)", async () => {
+    expect((await post({ content: "ก".repeat(MAX_MESSAGE_LENGTH) })).status).toBe(201);
+  });
+
+  it("429 after too many messages, for that person only", async () => {
+    deps.limiter = new RateLimiter(1, 60_000);
+    expect((await post({ content: "one" })).status).toBe(201);
+    const res = await post({ content: "two" });
+    expect([res.status, (await res.json()).error]).toEqual([429, "errors.chatTooFast"]);
+    user = { id: sam.userId, displayName: "Sam", coupleSpaceId: sam.coupleSpaceId };
+    expect((await post({ content: "three" })).status).toBe(201);
+  });
+
+  it("saves nothing and logs no message text when the bot fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    deps.getProvider = () => broken;
+    const res = await post({ content: "my private words" });
+    expect([res.status, (await res.json()).error]).toEqual([500, "errors.chatFailed"]);
+    expect(await db.chatMessage.count()).toBe(0);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("private words");
+    log.mockRestore();
+  });
+
+  describe("safety message", () => {
+    const expectSafety = async (res: Response) => {
+      expect(res.ok).toBe(true);
+      const { messages } = await res.json();
+      expect(messages[1].role).toBe("system");
+      expect(messages[1].content).toContain("1323");
+    };
+
+    it("replaces the bot, in the language of the message, and is kept in the history", async () => {
+      const getProvider = vi.fn();
+      deps.getProvider = getProvider;
+      const res = await post({ content: "อยากตาย" });
+      expect(getProvider).not.toHaveBeenCalled();
+      await expectSafety(res);
+      expect((await texts(alex))[1]).toMatch(/สายด่วนสุขภาพจิต: 1323/);
+    });
+
+    it("comes even when the AI is not set up", async () => {
+      deps.getProvider = () => {
+        throw new Error("AI_PROVIDER is not supported");
+      };
+      await expectSafety(await post({ content: "I want to die" }));
+    });
+
+    it("comes even over the rate limit", async () => {
+      deps.limiter = new RateLimiter(0, 60_000);
+      await post({ content: "hi" }); // the first call opens the window
+      expect((await post({ content: "hi" })).status).toBe(429);
+      await expectSafety(await post({ content: "I want to die" }));
+    });
+
+    it("comes even when it cannot be saved", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      deps.db = { $transaction: () => Promise.reject(new Error("I want to die")) } as unknown as typeof db;
+      await expectSafety(await post({ content: "I want to die" }));
+      expect(JSON.stringify(log.mock.calls)).not.toContain("want to die");
+      log.mockRestore();
+    });
+  });
+});
+
+describe("demo chat storage", () => {
+  it("reads back good data and starts empty from anything else", () => {
+    const good = [{ id: "1", role: "user", content: "hi", createdAt: "2030-01-01T00:00:00.000Z" }];
+    expect(parseChat(JSON.stringify(good))).toEqual(good);
+    for (const bad of [null, "", "{", "{}", "[1]", "[null]", JSON.stringify([{ ...good[0], role: "admin" }])]) {
+      expect(parseChat(bad)).toEqual([]);
+    }
+  });
+});

@@ -12,6 +12,7 @@ Address: `https://<your-github-user>.github.io/Project-Web-Japan/` (for this rep
 | Validation of forms | **the same rules** (`features/*/schema.ts`, zod) | same |
 | Data | sample trips, kept in **your browser** (localStorage) | database |
 | Photos | nine real CC0 photos of Japan attractions from Wikimedia Commons, shipped as small JPEG files (credits: `demo/public/photos/CREDITS.md`); your uploads are shrunk and kept in the browser (about 20 fit) | re-encoded, stored in R2, private |
+| Chat | the same rule-based bot and safety message, running in the browser; history kept in localStorage | same rules on the server, history in the database |
 | Login, couple isolation, rate limits | **none** (nothing to protect: no server, no real data) | yes |
 
 Why not run the real app on GitHub Pages? Pages can only serve files ([About GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages)), and the real app needs a server for login, the database and photo processing. Next.js static export drops exactly those features ([Static Exports](https://nextjs.org/docs/app/guides/static-exports)).
@@ -22,7 +23,7 @@ Do not put real personal photos or secrets in the demo. The page is public, and 
 
 - `demo/` is a small Vite app. Its vite config swaps two Next.js imports (`next/link`, `next/navigation`) for tiny stand-ins, so the real components run unchanged.
 - Pages use the URL hash (`#/trips/abc`) because GitHub Pages cannot rewrite paths ([hashchange](https://developer.mozilla.org/docs/Web/API/Window/hashchange_event)).
-- `demo/src/data.ts` is the "database" (pure functions, tested in `tests/demo-data.test.ts`); `demo/src/store.ts` saves it to localStorage; `demo/src/fake-api.ts` answers the uploader's `POST /api/media` inside the browser.
+- `demo/src/data.ts` is the "database" (pure functions, tested in `tests/demo-data.test.ts`); `demo/src/store.ts` saves it to localStorage; `demo/src/fake-api.ts` answers the uploader's `POST /api/media` and the chat's `POST /api/chat/messages` inside the browser.
 - Security: a Content-Security-Policy meta tag (own scripts only, no network requests), `no-referrer`, `noindex`, fonts self-hosted, saved data validated on load, internal-only navigation targets.
 
 ## Commands (from `memory-trip-app/`)

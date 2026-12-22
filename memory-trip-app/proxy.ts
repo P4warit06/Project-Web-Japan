@@ -10,6 +10,10 @@ export function proxy(request: NextRequest) {
   const hasCookie = request.cookies.has(SESSION_COOKIE);
 
   if (!hasCookie && pathname !== "/login") {
+    // A script calling the API cannot use a login page: give it an error it can show.
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "errors.signedOut", status: 401 }, { status: 401 });
+    }
     return NextResponse.redirect(new URL("/login", request.url));
   }
   return NextResponse.next();

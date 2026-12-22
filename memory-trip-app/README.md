@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos, with a companion chatbot planned. Thai and English. Built to run inside the LINE in-app browser.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos, plus a small rule-based chatbot. Thai and English. Built to run inside the LINE in-app browser.
 
 Requirements and plan: [`CLAUDE_HANDOFF.md`](./CLAUDE_HANDOFF.md) (original brief), [`docs/PLAN.md`](./docs/PLAN.md) (milestones). Deploying: [`docs/DEPLOY.md`](./docs/DEPLOY.md). Clickable UI demo (GitHub Pages): [`docs/DEMO.md`](./docs/DEMO.md).
 
@@ -41,7 +41,7 @@ app/            pages and API routes (route group (liff) = signed-in area)
 components/     UI (ui, shell, trip, place, memory, media)
 features/       business logic per feature: core.ts (database), schema.ts (validation),
                 actions.ts (Server Actions), service.ts (reads for pages)
-lib/            db, i18n, storage (local / R2), security helpers
+lib/            db, i18n, storage (local / R2), ai (chat providers), security helpers
 prisma/         schema and migrations
 tests/          Vitest suites (isolation between couples, uploads, forms)
 ```
@@ -51,4 +51,5 @@ tests/          Vitest suites (isolation between couples, uploads, forms)
 - Every page, action and API route calls `requireMember()` (`features/auth/dal.ts`); the couple space always comes from the session, never from user input.
 - All input is validated on the server with zod; error messages are i18n keys.
 - Photos are re-encoded (EXIF/GPS removed), stored with random keys outside `public/`, and served only through `/api/media/[id]` after a membership check.
+- The chat belongs to one person: the partner cannot read it. Every message is checked for self-harm or danger first (`lib/security/crisis.ts`); then the bot is skipped and helplines are shown. Message text is never logged.
 - Secrets live in environment variables only (`.env.local` is git-ignored).

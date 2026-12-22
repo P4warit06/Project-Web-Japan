@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { m } from "motion/react";
 import {
   BrandMark,
+  ChatIcon,
   HomeIcon,
   GalleryIcon,
   MemoriesIcon,
@@ -13,17 +14,18 @@ import {
   TripsIcon,
 } from "@/components/ui/icons";
 
-export type TabKey = "home" | "trips" | "memories" | "gallery" | "places" | "settings";
+export type TabKey = "home" | "trips" | "memories" | "gallery" | "places" | "chat" | "settings";
 
-// Six destinations do not fit a 360px bar with 44px+ targets and Thai labels, so phones get
-// five tabs: Places is reached from the Trips page (and counts as "Trips" while open).
-// The desktop rail has room for all six.
-const TABS: { key: TabKey; href: string; Icon: typeof HomeIcon; desktopOnly?: boolean; mobileGroup?: string }[] = [
+// Seven destinations do not fit a 360px bar with 44px+ targets and Thai labels, so phones get
+// five tabs. The other two are reached from another page, and light up that page's tab while
+// open (`onPhones`): Places from Trips, Chat from Home. The desktop bar has room for all seven.
+const TABS: { key: TabKey; href: string; Icon: typeof HomeIcon; onPhones?: TabKey }[] = [
   { key: "home", href: "/", Icon: HomeIcon },
   { key: "trips", href: "/trips", Icon: TripsIcon },
   { key: "memories", href: "/memories", Icon: MemoriesIcon },
   { key: "gallery", href: "/gallery", Icon: GalleryIcon },
-  { key: "places", href: "/places", Icon: PlacesIcon, desktopOnly: true },
+  { key: "places", href: "/places", Icon: PlacesIcon, onPhones: "trips" },
+  { key: "chat", href: "/chat", Icon: ChatIcon, onPhones: "home" },
   { key: "settings", href: "/settings", Icon: SettingsIcon },
 ];
 
@@ -54,16 +56,15 @@ export function TabBar({
           <span className="display text-[1.875rem] leading-none">{brand}</span>
         </Link>
         <ul className="grid grid-cols-5 lg:flex lg:items-center lg:gap-1">
-          {TABS.map(({ key, href, Icon, desktopOnly }) => {
+          {TABS.map(({ key, href, Icon, onPhones }) => {
             const active = isActive(href);
-            // On phones Places has no tab of its own: highlight Trips while on /places.
-            const mobileActive = active || (key === "trips" && pathname.startsWith("/places"));
+            const mobileActive = active || TABS.some((tab) => tab.onPhones === key && isActive(tab.href));
             return (
-              <li key={key} className={desktopOnly ? "hidden lg:block" : undefined}>
+              <li key={key} className={onPhones ? "hidden lg:block" : undefined}>
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`relative isolate flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-xs leading-tight font-medium lg:min-h-11 lg:flex-row lg:rounded-[var(--radius-control)] lg:px-4 lg:text-base ${
+                  className={`relative isolate flex min-h-[3.75rem] flex-col items-center justify-center gap-0.5 px-1 text-xs leading-tight font-medium lg:min-h-11 lg:flex-row lg:rounded-[var(--radius-control)] lg:px-3 lg:text-base xl:px-4 ${
                     active
                       ? "text-accent lg:text-ink lg:font-semibold"
                       : mobileActive

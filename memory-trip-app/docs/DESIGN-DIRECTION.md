@@ -39,10 +39,14 @@ Paper `#F4F4F1`, band `#E6E6E2`, ink `#17171A`, night `#27282B`, deep purple `#8
 - Motion (typing, drifting letters, floating cursors, caret blink) only runs when the system does not ask for reduced motion.
 - Fonts are self-hosted (Next.js font loading in the app, Fontsource in the demo); doodles are inline SVG (no requests).
 
+## Chat
+
+A written page, not a messenger. Your words are set in Taviraj, the serif used for the couple's own words everywhere else; the program answers in the plain interface type. So the letters themselves show who is a person and who is not, and the line "This is an AI, not your partner" always stays under the writing box. The safety message is the only framed block: it starts with one black call button, before any text, so the number is on screen even on a 360 x 640 phone.
+
 ## Sample pictures in the demo
 
 Nine real photos of Japan attractions (Fushimi Inari, Kamo river sakura, Gion, Dotonbori, Osaka Castle, Otaru canal and more), all CC0 from Wikimedia Commons, cropped to 4:3 or 3:4 and shrunk (960 px and 400 px wide). They replaced the generated soft-focus scenes. Credits: `demo/public/photos/CREDITS.md`. Photos with clear faces of strangers or a camera date stamp were cropped or swapped out. Upload your own photos to judge the real look.
 
 ## Not done yet
 
-Station-stamp motif for places, "print the trip as a book" export, the reference's dropdown navigation (we have six flat links), and any sections of the reference below the hero (not seen).
+Station-stamp motif for places, "print the trip as a book" export, the reference's dropdown navigation (we have seven flat links), and any sections of the reference below the hero (not seen).

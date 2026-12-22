@@ -243,12 +243,12 @@ Each task is small enough to finish and verify on its own. **Verify** lines are 
 - **Verify:** no horizontal scroll at 360px; Lighthouse targets met; lint + build pass.
 
 ### M5 — Rule-based chatbot
-- [ ] **5.1** `ChatSession`, `ChatMessage` models + migration (`role` ∈ user|assistant|system).
-- [ ] **5.2** `lib/ai/provider.ts` interface `ChatProvider { reply(messages, ctx) }` with `MockProvider` (canned replies by simple keyword rules; Thai + English).
-- [ ] **5.3** **Safety rule first:** `lib/security/crisis.ts` detects self-harm/danger phrases → stop roleplay, reply with a fixed message urging contact with someone nearby / a local helpline. Make helpline text configurable and **verify the number for the user's country before shipping** (e.g. Thailand's Department of Mental Health line is commonly cited as 1323 — confirm). Unit-test with Thai and English phrases.
-- [ ] **5.4** `/chat` page + `POST /api/chat/messages`; persist both sides; persistent banner "This is an AI, not your partner".
-- [ ] **5.5** "Clear history" Server Action (hard delete) with confirmation.
-- [ ] **5.6** Rate limit (simple in-memory token bucket per user for dev; Redis/Upstash later) and 2,000-char message cap.
+- [x] **5.1** `ChatSession`, `ChatMessage` models + migration (`role` ∈ user|assistant|system; `system` = the fixed safety message). One session per **person**: the partner cannot read it.
+- [x] **5.2** `lib/ai/provider.ts` interface `ChatProvider { reply(messages, ctx) }` with `MockProvider` (canned replies by simple keyword rules; Thai + English). It says it is a program and never plays the partner.
+- [x] **5.3** **Safety rule first:** `lib/security/crisis.ts` detects self-harm/danger phrases → the bot is skipped and a fixed message with helplines is sent. It runs before the rate limit and before any provider, still answers when saving fails, and runs again in the browser when the server cannot be reached. Numbers live in one file, `lib/security/helplines.ts`, checked 2026-12-22 with sources (Thailand 1323, 1300, 191, 1669; Japan 110, 119): **check them again once a year**. It is a word list, not a diagnosis: it will miss some messages and sometimes show up for no reason. Tests: over 110 Thai and English examples in `tests/crisis.test.ts`.
+- [x] **5.4** `/chat` page + `POST /api/chat/messages`; persist both sides; banner "This is an AI, not your partner" always visible under the writing box. On phones the chat opens from Home (five tabs is the most that fits).
+- [x] **5.5** "Clear chat" Server Action (hard delete) with confirmation.
+- [x] **5.6** Rate limit (20 messages per minute per person, with the existing in-memory limiter; shared store later, 9.5) and 2,000-char message cap.
 - **Verify:** crisis phrase bypasses mock persona; history persists across reload; clear removes rows; other users cannot read my session.
 
 ### M6 — Real AI provider

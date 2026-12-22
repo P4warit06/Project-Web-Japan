@@ -20,6 +20,7 @@ model User {
   avatarUrl   String?
   createdAt   DateTime       @default(now())
   memberships CoupleMember[]
+  chats       ChatSession[]
 }
 
 model CoupleSpace {
@@ -31,6 +32,7 @@ model CoupleSpace {
   trips     Trip[]
   tags      Tag[]
   media     MediaAsset[]
+  chats     ChatSession[]
 }
 
 model CoupleMember {
@@ -131,4 +133,33 @@ model MediaAsset {
   @@index([coupleSpaceId, createdAt])
   @@index([tripId, createdAt])
   @@index([memoryEntryId])
+}
+
+// The chat between ONE person and the bot. It belongs to that person, not to the couple:
+// the partner must never read it, so every query checks userId as well as coupleSpaceId.
+model ChatSession {
+  id            String        @id @default(cuid())
+  coupleSpaceId String
+  userId        String
+  createdAt     DateTime      @default(now())
+  coupleSpace   CoupleSpace   @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages      ChatMessage[]
+
+  @@unique([coupleSpaceId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  // Order of writing. Two messages of one exchange can share the same createdAt.
+  seq       Int         @default(autoincrement())
+  // "user" | "assistant" | "system" (system = the fixed safety message, never the bot's own words).
+  role      String
+  content   String
+  createdAt DateTime    @default(now())
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, seq])
 }

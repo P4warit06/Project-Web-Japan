@@ -322,6 +322,13 @@ h3 {
     min-height: 8rem;
     resize: vertical;
   }
+  /* The chat box: one line that grows with the text, up to about five lines. */
+  textarea.chat-input {
+    min-height: 2.875rem;
+    max-height: 9rem;
+    field-sizing: content;
+    resize: none;
+  }
   .control:hover {
     border-color: var(--soft);
   }

@@ -52,13 +52,16 @@ export default async function DashboardPage() {
                 memories: countLabel(t, locale, "memories", data.counts.memories),
               })}
         </p>
-        {!isEmpty && (
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+          {!isEmpty && (
             <LinkButton href="/trips/new" variant="secondary">
               {t("trips.new")}
             </LinkButton>
-          </div>
-        )}
+          )}
+          <LinkButton href="/chat" variant="secondary">
+            {t("chat.open")}
+          </LinkButton>
+        </div>
       </header>
 
       {isEmpty ? (

@@ -6,6 +6,7 @@ import { createMemorySchema, deleteSchema as deleteMemorySchema, updateMemorySch
 import { createPlaceSchema, deleteSchema as deletePlaceSchema, updatePlaceSchema } from "@/features/places/schema";
 import { createTripSchema, deleteSchema as deleteTripSchema, updateTripSchema } from "@/features/trips/schema";
 import { z } from "zod";
+import { chatStore } from "./chat-store";
 import * as data from "./data";
 import { navigate } from "./router";
 import { demoStore } from "./store";
@@ -117,7 +118,12 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
   navigate(safeTo(back, `/trips/${tripId}`));
 }
 
+export async function clearChatAction(): Promise<void> {
+  chatStore.set([]);
+}
+
 export async function resetDemoAction(): Promise<void> {
   demoStore.reset();
+  chatStore.set([]);
   navigate("/");
 }

@@ -24,6 +24,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
           memories: t("nav.memories"),
           gallery: t("nav.gallery"),
           places: t("nav.places"),
+          chat: t("nav.chat"),
           settings: t("nav.settings"),
         }}
       />

@@ -28,7 +28,7 @@ cd memory-trip-app
 DIRECT_URL="<direct string of the branch>" DATABASE_URL="<same string>" npm run db:deploy
 ```
 
-Run it once for `production` and once for `preview`. It applies the migrations in `prisma/migrations` and nothing else.
+Run it once for `production` and once for `preview`. It applies the migrations in `prisma/migrations` and nothing else. Run it again **before** you deploy a version that has a new folder in `prisma/migrations` (the chat needs `*_chat`); it skips the ones already applied.
 
 > **Heads-up:** Neon's free plan may delete projects that were inactive for 90 days ([regions page](https://neon.com/docs/introduction/regions)). Keep a backup of anything you care about, see "Backups" below.
 

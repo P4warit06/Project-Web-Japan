@@ -4,6 +4,7 @@ import { TabBar } from "@/components/shell/tab-bar";
 import { Routes, type Route } from "./router";
 import { demoText } from "./strings";
 import { NotFound, useView } from "./view";
+import { ChatPage } from "./pages/chat";
 import { GalleryPage, PhotoPage } from "./pages/gallery";
 import { HomePage } from "./pages/home";
 import { EditMemoryPage, MemoriesPage, MemoryPage, NewMemoryPage } from "./pages/memories";
@@ -26,6 +27,7 @@ const routes: Route[] = [
   { path: "/memories/:memoryId/edit", render: (p) => <EditMemoryPage memoryId={p.memoryId} /> },
   { path: "/gallery", render: () => <GalleryPage /> },
   { path: "/gallery/:mediaId", render: (p) => <PhotoPage mediaId={p.mediaId} /> },
+  { path: "/chat", render: () => <ChatPage /> },
   { path: "/settings", render: () => <SettingsPage /> },
 ];
 
@@ -57,6 +59,7 @@ function Shell() {
           memories: t("nav.memories"),
           gallery: t("nav.gallery"),
           places: t("nav.places"),
+          chat: t("nav.chat"),
           settings: t("nav.settings"),
         }}
       />

@@ -1,10 +1,17 @@
-// The real photo uploader POSTs to /api/media. GitHub Pages has no server, so the demo
-// answers that one request itself: it shrinks the photo again (small enough for the
-// browser's ~5 MB of storage) and keeps it in the demo store. Every other request goes
-// to the real network function untouched.
+// GitHub Pages has no server, so the demo answers the app's two API requests itself:
+//  - POST /api/media (photo uploader): shrinks the photo again (small enough for the
+//    browser's ~5 MB of storage) and keeps it in the demo store;
+//  - POST /api/chat/messages (chat): the same safety rule and rule-based bot as the server.
+// Every other request goes to the real network function untouched.
+import { botReply, safetyReply } from "@/features/chat/respond";
+import { sendMessageSchema } from "@/features/chat/schema";
+import type { ChatMessageDTO } from "@/features/chat/types";
+import { MockProvider } from "@/lib/ai/mock";
 import { addMedia, type MediaRec } from "./data";
 import { newId } from "./actions";
-import { demoStore } from "./store";
+import { chatStore } from "./chat-store";
+import { demoStore, localeStore } from "./store";
+import { DEMO_USER_NAME } from "./view";
 
 const FULL_SIDE = 1280;
 const THUMB_SIDE = 360;
@@ -65,13 +72,34 @@ async function handleUpload(body: BodyInit | null | undefined): Promise<Response
   }
 }
 
+const bot = new MockProvider();
+
+async function handleChat(body: BodyInit | null | undefined): Promise<Response> {
+  const parsed = sendMessageSchema.safeParse(typeof body === "string" ? JSON.parse(body) : null);
+  if (!parsed.success) return fail("errors.invalid", 400);
+  const { content } = parsed.data;
+  const locale = localeStore.get();
+  const history = chatStore.get();
+  const reply =
+    safetyReply(content, locale) ?? (await botReply(bot, history, content, { locale, displayName: DEMO_USER_NAME }));
+  const createdAt = new Date().toISOString();
+  const messages: ChatMessageDTO[] = [
+    { id: newId(), role: "user", content, createdAt },
+    { id: newId(), ...reply, createdAt },
+  ];
+  chatStore.set([...history, ...messages]);
+  return json({ ok: true, messages }, 201);
+}
+
 export function installFakeApi() {
   const realFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (init?.method ?? "GET").toUpperCase();
     if (method === "POST") {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (new URL(raw, window.location.href).pathname.endsWith("/api/media")) return handleUpload(init?.body);
+      const { pathname } = new URL(raw, window.location.href);
+      if (pathname.endsWith("/api/media")) return handleUpload(init?.body);
+      if (pathname.endsWith("/api/chat/messages")) return handleChat(init?.body);
     }
     return realFetch(input, init);
   };

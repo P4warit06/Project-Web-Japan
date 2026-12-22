@@ -14,6 +14,9 @@ export const en = {
   "errors.unsupportedImage": "This file is not a photo we can use. Choose a JPEG, PNG or WebP image.",
   "errors.uploadFailed": "The upload did not finish. Check your connection and try again.",
   "errors.tooManyRequests": "Too many uploads at once. Wait a moment and try again.",
+  "errors.signedOut": "You are signed out. Sign in again to continue.",
+  "errors.chatTooFast": "That was a lot of messages at once. Wait a minute and send it again.",
+  "errors.chatFailed": "The message was not sent. Check your connection and try again.",
 
   "a11y.skip": "Skip to content",
 
@@ -178,6 +181,41 @@ export const en = {
   "media.delete.title": "Delete this photo?",
   "media.delete.body": "The photo will be deleted for both of you. This cannot be undone.",
   "media.delete.confirm": "Yes, delete photo",
+
+  "nav.chat": "Chat",
+  "chat.open": "Talk to the bot",
+  "chat.banner": "This is an AI, not your partner. Only you can see this chat.",
+  "chat.log": "Conversation",
+  "chat.you": "You",
+  "chat.bot": "Bot",
+  "chat.empty.title": "Tell it about your day",
+  "chat.empty.body": "A trip, a meal, a small argument. It has a short list of answers for now, and what you write stays in this app.",
+  "chat.suggest.help": "What can you do?",
+  "chat.suggest.trip": "We just got back from a trip",
+  "chat.suggest.tired": "I'm tired today",
+  "chat.input": "Your message",
+  "chat.placeholder": "Write a message",
+  "chat.send": "Send",
+  "chat.typing": "Writing an answer…",
+  "chat.older": "Earlier messages",
+  "chat.clear": "Clear chat",
+  "chat.clear.title": "Clear this chat?",
+  "chat.clear.body": "All your messages here will be deleted for good. This cannot be undone.",
+  "chat.clear.confirm": "Yes, clear it",
+  "chat.cleared": "The chat is cleared.",
+  "chat.safety.title": "Please read this first",
+  "chat.safety.call": "Call {phone}, {line}",
+  "chat.line.thMentalHealth": "mental health line",
+  "chat.line.thAbuse": "abuse and violence line",
+  "chat.line.thPolice": "police",
+  "chat.line.thAmbulance": "ambulance",
+  "chat.line.jpPolice": "police in Japan",
+  "chat.line.jpAmbulance": "ambulance in Japan",
+  // The fixed safety messages (lib/security/crisis.ts). Numbers come from lib/security/helplines.ts.
+  "chat.safety.selfHarm":
+    "I'm glad you told me. I'm only a computer program, so I can't keep you safe, but a person can.\n\nPlease talk to someone now: a friend, family, or anyone near you. You can also call, day or night.\n\nThailand, mental health line: {thMentalHealth} (free)\nThailand, danger right now: {thAmbulance} ambulance, {thPolice} police\nJapan: {jpAmbulance} ambulance, {jpPolice} police\n\nAnywhere else, call the local emergency number. If I misunderstood, that's fine. You can keep writing.",
+  "chat.safety.danger":
+    "If you or someone else could get hurt, please get help from a person now. I'm only a computer program and I can't call anyone for you.\n\nIf you can, go where there are other people, and call:\n\nThailand: {thPolice} police, {thAmbulance} ambulance\nThailand, violence or abuse at home: {thAbuse} (free, 24 hours)\nJapan: {jpPolice} police, {jpAmbulance} ambulance\n\nAnyone holding your phone can read this chat. “Clear chat” deletes it. If I misunderstood, that's fine. You can keep writing.",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;
