@@ -21,3 +21,22 @@ The app lives in `memory-trip-app/`; CI is `.github/workflows/ci.yml`.
    without the owner asking.
 7. **Subagents**: give each one a self-contained prompt (goal, files, definition of done). Treat
    their report as a claim to verify, not a fact.
+
+The roles live in `.claude/agents/`: `ai-engineer`, `line-engineer`, `security-engineer`,
+`privacy-engineer`, `project-reviewer`.
+
+## Side by side (several agents at once)
+
+- **Own place.** Each agent works in its own git worktree, with its own databases and its own port.
+  Never edit the main checkout or another agent's worktree.
+- **The shared base is fixed** while others build on it: `prisma/schema.prisma` and the migrations,
+  the dependencies and the lockfile, `docs/PLAN.md`, `README.md`. If you think it must change, do not
+  change it: say so in your report.
+- **Stay inside the files your task names.** If a small edit elsewhere cannot be avoided, keep it
+  minimal and list it in your report.
+- **Words on screen**: add keys only under your milestone's heading in `lib/i18n/messages/en.ts` and
+  `th.ts`, always in both. Write short, natural Thai, not a word-for-word translation.
+- **Commit in small steps on your own branch. Never push and never open a pull request**: the lead
+  merges.
+- **Report facts**: what works and which command or browser check proves it, what you did not do or
+  could not check, edits outside your files, decisions the owner should know about.

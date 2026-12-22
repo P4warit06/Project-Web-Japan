@@ -1,6 +1,6 @@
 // Both limiters must follow the same rules; the one in the database must also hold under load.
 import { beforeEach, describe, expect, it } from "vitest";
-import { clientKey } from "@/lib/security/client-key";
+import { clientKey, hashedKey } from "@/lib/security/client-key";
 import { MemoryRateLimiter, type RateLimiter } from "@/lib/security/rate-limit";
 import { DbRateLimiter } from "@/lib/security/shared-rate-limit";
 import { resetDb, testDb } from "./support/db";
@@ -71,6 +71,10 @@ describe("clientKey", () => {
     expect(key).not.toBe(clientKey(from("203.0.113.7"), "another secret"));
     expect(key).not.toContain("203");
     expect(clientKey(from(), "secret")).toBeTruthy();
+  });
+
+  it("keeps an address and a LINE user with the same text apart", () => {
+    expect(hashedKey("ip", "x", "secret")).not.toBe(hashedKey("line-user", "x", "secret"));
   });
 
   it("refuses to work without a secret, because then the address could be guessed", () => {
