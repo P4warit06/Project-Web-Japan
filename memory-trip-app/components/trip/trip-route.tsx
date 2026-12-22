@@ -50,10 +50,12 @@ export function TripRouteLink({
   trip,
   t,
   locale,
+  headingLevel,
 }: {
   trip: TripSummary;
   t: TFunction;
   locale: Locale;
+  headingLevel?: 2 | 3;
 }) {
   return (
     <Link
@@ -61,7 +63,7 @@ export function TripRouteLink({
       className="-my-2 flex items-center gap-4 rounded py-2 hover:bg-surface-2/60 active:bg-surface-2"
     >
       <div className="min-w-0 flex-1">
-        <TripRouteBody trip={trip} t={t} locale={locale} />
+        <TripRouteBody trip={trip} t={t} locale={locale} headingLevel={headingLevel} />
       </div>
       {trip.coverThumbUrl && <CoverThumb url={trip.coverThumbUrl} className="h-[5.5rem] w-[5.5rem]" />}
     </Link>
@@ -72,16 +74,19 @@ export function TripRouteList({
   trips,
   t,
   locale,
+  headingLevel,
 }: {
   trips: TripSummary[];
   t: TFunction;
   locale: Locale;
+  /** 2 when the list stands directly under the page title, 3 (the default) inside a section. */
+  headingLevel?: 2 | 3;
 }) {
   return (
     <ul className="flex flex-col gap-8">
       {trips.map((trip) => (
         <li key={trip.id}>
-          <TripRouteLink trip={trip} t={t} locale={locale} />
+          <TripRouteLink trip={trip} t={t} locale={locale} headingLevel={headingLevel} />
         </li>
       ))}
     </ul>

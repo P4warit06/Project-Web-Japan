@@ -33,18 +33,23 @@ export function Photo({
   );
 }
 
+const FIRST_ROWS = 6; // two rows on a phone
+
 /** Grid of photo prints linking to the photo page. Alt text comes from titles. */
 export function PhotoGrid({
   items,
   t,
   altTitle = "",
   coverThumbUrl,
+  atTop = false,
 }: {
   items: (MediaDTO & { tripTitle?: string })[];
   t: TFunction;
   /** Alt text base for photos that carry no tripTitle of their own (trip or memory title). */
   altTitle?: string;
   coverThumbUrl?: string | null;
+  /** The grid is the first thing on the page: load its first rows at once, not lazily. */
+  atTop?: boolean;
 }) {
   return (
     <Stagger className="grid grid-cols-3 gap-3 md:grid-cols-4">
@@ -53,6 +58,7 @@ export function PhotoGrid({
           key={m.id}
           media={m}
           index={i}
+          eager={atTop && i < FIRST_ROWS}
           alt={t("media.alt", { title: m.tripTitle ?? altTitle, n: i + 1 })}
           badge={coverThumbUrl && m.thumbUrl === coverThumbUrl ? t("media.cover.badge") : undefined}
         />

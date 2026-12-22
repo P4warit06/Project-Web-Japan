@@ -12,11 +12,14 @@ export function PrintTile({
   media,
   index,
   alt,
+  eager,
   badge,
 }: {
   media: Pick<MediaDTO, "id" | "thumbUrl" | "fullUrl" | "width" | "height" | "createdAt">;
   index: number;
   alt: string;
+  /** Load at once instead of when scrolled near: for photos visible from the start. */
+  eager: boolean;
   /** Text of the "cover" badge, when this photo is the trip cover. */
   badge?: string;
 }) {
@@ -37,7 +40,7 @@ export function PrintTile({
           alt={alt}
           width={media.width}
           height={media.height}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
           decoding="async"
           className="block h-full w-full object-cover"
         />

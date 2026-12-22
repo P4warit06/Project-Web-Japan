@@ -44,7 +44,7 @@ export default async function TripsPage({
           action={{ href: "/trips/new", label: t("trips.new") }}
         />
       ) : (
-        <TripRouteList trips={page.items} t={t} locale={locale} />
+        <TripRouteList trips={page.items} t={t} locale={locale} headingLevel={2} />
       )}
       <Pager
         basePath="/trips"

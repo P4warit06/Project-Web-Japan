@@ -50,7 +50,7 @@ export function TripsPage() {
           action={{ href: "/trips/new", label: t("trips.new") }}
         />
       ) : (
-        <TripRouteList trips={trips} t={t} locale={locale} />
+        <TripRouteList trips={trips} t={t} locale={locale} headingLevel={2} />
       )}
     </>
   );

@@ -49,7 +49,7 @@ export default async function GalleryPage({
           action={{ href: trip ? `/trips/${trip.id}` : "/trips", label: trip ? trip.title : t("nav.trips") }}
         />
       ) : (
-        <PhotoGrid items={page.items} t={t} coverThumbUrl={undefined} />
+        <PhotoGrid items={page.items} t={t} atTop />
       )}
       <Pager
         basePath={basePath}

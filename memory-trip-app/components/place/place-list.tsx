@@ -11,15 +11,17 @@ export function PlaceList({
 }: {
   places: (PlaceDTO | PlaceWithTrip)[];
   t: TFunction;
+  /** For the page of all places: names the trip, and the list stands directly under the page title. */
   showTrip?: boolean;
 }) {
+  const Heading = showTrip ? "h2" : "h3";
   return (
     <ul className="border-t border-rule">
       {places.map((p) => (
         <li key={p.id} className="border-b border-rule py-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="voice text-lg leading-[1.4] font-semibold [overflow-wrap:anywhere]">{p.name}</h3>
+              <Heading className="voice text-lg leading-[1.4] font-semibold [overflow-wrap:anywhere]">{p.name}</Heading>
               {showTrip && "tripTitle" in p && (
                 <Link
                   href={`/trips/${p.tripId}`}

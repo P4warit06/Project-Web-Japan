@@ -39,7 +39,7 @@ export function GalleryPage() {
           action={{ href: trip ? `/trips/${trip.id}` : "/trips", label: trip ? trip.title : t("nav.trips") }}
         />
       ) : (
-        <PhotoGrid items={items} t={t} coverThumbUrl={undefined} />
+        <PhotoGrid items={items} t={t} atTop />
       )}
     </>
   );
@@ -68,12 +68,11 @@ export function PhotoPage({ mediaId }: { mediaId: string }) {
 
       <p className="mt-4 text-[0.9375rem] text-soft">{t("media.addedOn", { date: formatDate(media.createdAt, locale) })}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5">
-        <Link
-          href={`/trips/${media.tripId}`}
-          className="voice inline-flex min-h-11 items-center text-lg font-semibold text-accent underline underline-offset-2 [overflow-wrap:anywhere]"
-        >
-          {media.tripTitle}
-        </Link>
+        <h1 className="voice text-lg font-semibold [overflow-wrap:anywhere]">
+          <Link href={`/trips/${media.tripId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+            {media.tripTitle}
+          </Link>
+        </h1>
         {media.memoryId && (
           <Link href={`/memories/${media.memoryId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
             {t("media.fromMemory")}

@@ -117,8 +117,9 @@ export function Hero({
     px.set((e.clientX - r.left) / r.width - 0.5);
     py.set((e.clientY - r.top) / r.height - 0.5);
   };
-  // The line under the headline and the button arrive once the typing is nearly done.
-  const settle = Math.min(chars.length * 0.07, 1.4);
+  // The line under the headline and the button arrive once the typing is nearly done. They start
+  // dimmed, never invisible: on a slow phone the script can take a while (see reveal.tsx).
+  const settle = reduce ? 0 : Math.min(chars.length * 0.07, 1.4);
 
   return (
     <section
@@ -144,7 +145,7 @@ export function Hero({
         </h1>
         <m.p
           className="mt-8 max-w-[32rem] text-[1.1875rem] leading-snug sm:text-[1.5rem]"
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0.4, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: settle, ease: [0.22, 0.8, 0.3, 1] }}
         >
@@ -152,7 +153,7 @@ export function Hero({
         </m.p>
         <m.div
           className="mt-10"
-          initial={{ opacity: 0, y: 18, scale: 0.96 }}
+          initial={{ opacity: 0.4, y: 18, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: "spring", stiffness: 260, damping: 20, delay: settle + 0.25 }}
         >

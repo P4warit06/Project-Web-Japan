@@ -54,12 +54,11 @@ export default async function PhotoPage({ params }: Props) {
         {t("media.addedOn", { date: formatDate(media.createdAt, locale) })}
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5">
-        <Link
-          href={`/trips/${media.tripId}`}
-          className="voice inline-flex min-h-11 items-center text-lg font-semibold text-accent underline underline-offset-2 [overflow-wrap:anywhere]"
-        >
-          {media.tripTitle}
-        </Link>
+        <h1 className="voice text-lg font-semibold [overflow-wrap:anywhere]">
+          <Link href={`/trips/${media.tripId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+            {media.tripTitle}
+          </Link>
+        </h1>
         {media.memoryId && (
           <Link
             href={`/memories/${media.memoryId}`}
