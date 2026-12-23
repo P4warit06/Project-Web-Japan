@@ -4,6 +4,7 @@
 //    one person, and a line like "chat cleared, 22:31" can put someone at risk whose partner
 //    checks up on them.
 //  - No page shows the log, for the same reason. It is read in the database.
+//  - It is kept for one year.
 import type { Db } from "@/lib/db-client";
 
 export type AuditAction =
@@ -19,6 +20,9 @@ export type AuditAction =
   | "book.delete-request"
   | "book.delete-cancel";
 
+/** Who does something, and in which book. Always from the session, never from the request. */
+export type Actor = { coupleSpaceId: string; userId: string };
+
 export type AuditEntry = {
   coupleSpaceId: string;
   /** Null when the person is already gone (they just deleted their account). */
@@ -28,10 +32,14 @@ export type AuditEntry = {
   resource?: { type: "trip" | "place" | "memory" | "photo"; id: string };
 };
 
+const KEEP_MS = 365 * 24 * 60 * 60_000; // one year
+
 /** Writes one line. Pass the transaction of the change itself, so that neither exists alone. */
 export async function recordAudit(db: Pick<Db, "auditLog">, entry: AuditEntry): Promise<void> {
   const { coupleSpaceId, userId, action, resource } = entry;
   await db.auditLog.create({
     data: { coupleSpaceId, userId, action, resourceType: resource?.type, resourceId: resource?.id },
   });
+  // Old lines leave when a new one arrives. The index on book and time makes this one quick look.
+  await db.auditLog.deleteMany({ where: { coupleSpaceId, createdAt: { lt: new Date(Date.now() - KEEP_MS) } } });
 }

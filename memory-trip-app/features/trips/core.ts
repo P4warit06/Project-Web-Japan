@@ -1,7 +1,9 @@
 // Trip data logic (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
+import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
+import { deletePhotoRows } from "@/features/media/files";
 import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
 import { thumbUrl } from "@/features/media/urls";
 import { memorySelect, pruneUnusedTags, toMemoryDTO } from "@/features/memories/core";
@@ -128,16 +130,18 @@ export async function updateTripFor(
   return count > 0;
 }
 
-/** Deletes the trip with its places and memories (database cascade). False if not found. */
-export async function deleteTripFor(
-  db: Db,
-  coupleSpaceId: string,
-  id: string,
-): Promise<boolean> {
-  const deleted = await db.$transaction(async (tx) => {
-    const { count } = await tx.trip.deleteMany({ where: { id, coupleSpaceId } });
-    if (count > 0) await pruneUnusedTags(tx, coupleSpaceId);
-    return count > 0;
+/** Deletes the trip with its places, memories and photos. False if not in this couple space. */
+export async function deleteTripFor(db: Db, actor: Actor, id: string): Promise<boolean> {
+  const { coupleSpaceId } = actor;
+  return db.$transaction(async (tx) => {
+    // The lock lets an upload to this trip finish first, or fail: no photo can slip in unseen.
+    const [trip] = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM "Trip" WHERE "id" = ${id} AND "coupleSpaceId" = ${coupleSpaceId} FOR UPDATE`;
+    if (!trip) return false;
+    await deletePhotoRows(tx, { coupleSpaceId, tripId: id });
+    await tx.trip.delete({ where: { id } }); // places and memories go with it (database cascade)
+    await pruneUnusedTags(tx, coupleSpaceId);
+    await recordAudit(tx, { ...actor, action: "trip.delete", resource: { type: "trip", id } });
+    return true;
   });
-  return deleted;
 }

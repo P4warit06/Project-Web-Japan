@@ -1,0 +1,157 @@
+// How fast is the app with 600 photos? Makes a book of its own in the LOCAL database and storage,
+// measures, and deletes the book again. Start the production build first (npm run build, npm start).
+//   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
+//   npm run load:check -- --keep             (leaves the book, prints its session cookie)
+// It refuses to run against anything that is not on this computer.
+import http from "node:http";
+import { gunzipSync } from "node:zlib";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { config } from "dotenv";
+import { SignJWT } from "jose";
+import sharp from "sharp";
+import { PrismaClient } from "../app/generated/prisma/client";
+import { createMediaFor, listMediaFor } from "../features/media/core";
+import { deleteMarkedFiles } from "../features/media/files";
+import { getTripFor } from "../features/trips/core";
+import { readBookFor } from "../features/privacy/export-data";
+import { leaveBookFor } from "../features/privacy/core";
+import { LocalStorage } from "../lib/storage/local";
+
+config({ path: [".env.local", ".env"], quiet: true });
+
+const PHOTOS_PER_TRIP = [300, 100, 80, 60, 40, 20];
+const { DATABASE_URL = "", NEXT_PUBLIC_APP_URL: SERVER = "", SESSION_SECRET = "", STORAGE_PROVIDER = "local" } = process.env;
+
+const isHere = (url: string) => URL.canParse(url) && ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
+if (!isHere(DATABASE_URL) || !isHere(SERVER) || STORAGE_PROVIDER !== "local" || process.env.VERCEL || process.env.NODE_ENV === "production") {
+  console.error("Refused: the load check only runs with a database, a server and a photo storage on this computer.");
+  process.exit(2);
+}
+
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DATABASE_URL }), log: [{ emit: "event", level: "query" }] });
+const queries: { sql: string; params: string }[] = [];
+db.$on("query", (e) => queries.push({ sql: e.query, params: e.params }));
+const storage = new LocalStorage();
+
+/** Different noise in every photo, so that the files are about as large as real ones. */
+const photo = () =>
+  sharp({ create: { width: 1200, height: 900, channels: 3, background: "#789", noise: { type: "gaussian", mean: 128, sigma: 40 } } })
+    .blur(2)
+    .jpeg()
+    .toBuffer();
+
+async function makeBook() {
+  const user = await db.user.create({ data: { displayName: "Load check" } });
+  const book = await db.coupleSpace.create({ data: { name: "Load check", ownerId: user.id, members: { create: { userId: user.id, role: "owner" } } } });
+  const actor = { coupleSpaceId: book.id, userId: user.id };
+  const trips: string[] = [];
+  for (const [i, count] of PHOTOS_PER_TRIP.entries()) {
+    const { id } = await db.trip.create({ data: { coupleSpaceId: book.id, title: `Trip ${i + 1}` } });
+    trips.push(id);
+    for (let done = 0; done < count; done += 10) {
+      await Promise.all(Array.from({ length: 10 }, async () => createMediaFor(db, storage, actor, { tripId: id, memoryId: null, file: await photo() })));
+    }
+  }
+  await db.$executeRaw`ANALYZE "MediaAsset"`;
+  return { actor, bigTrip: trips[0] };
+}
+
+/** Runs it five times and prints the middle time, and the queries of one run. */
+async function measure<T>(what: string, run: () => Promise<T>): Promise<T> {
+  const times: number[] = [];
+  let result!: T;
+  for (let i = 0; i < 5; i++) {
+    queries.length = 0;
+    const start = performance.now();
+    result = await run();
+    times.push(performance.now() - start);
+  }
+  console.log(`${what}: ${queries.length} queries, ${middle(times)} ms`);
+  return result;
+}
+const middle = (times: number[]) => times.sort((a, b) => a - b)[Math.floor(times.length / 2)].toFixed(1);
+
+/** What the database does for the last query on the photos. */
+async function explainPhotoQuery() {
+  const main = queries.filter((q) => q.sql.includes('FROM "public"."MediaAsset"')).at(-1)!;
+  const plan = await db.$queryRawUnsafe<{ "QUERY PLAN": string }[]>(`EXPLAIN (ANALYZE, BUFFERS) ${main.sql}`, ...JSON.parse(main.params));
+  console.log(plan.map((row) => `    ${row["QUERY PLAN"]}`).join("\n"));
+}
+
+/** Bytes as they go over the wire (compressed), and the time until the last one. */
+function request(method: string, path: string, cookie: string) {
+  return new Promise<{ status?: number; bytes: number; ms: number; body: Buffer }>((resolve, reject) => {
+    const start = performance.now();
+    const headers = { cookie, origin: new URL(SERVER).origin, "accept-encoding": path.startsWith("/api/") ? "identity" : "gzip" };
+    http
+      .request(new URL(path, SERVER), { method, headers }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("error", reject);
+        res.on("end", () => {
+          const body = Buffer.concat(chunks);
+          resolve({ status: res.statusCode, bytes: body.length, ms: performance.now() - start, body });
+        });
+      })
+      .on("error", reject)
+      .end();
+  });
+}
+
+const kB = (bytes: number) => `${Math.round(bytes / 1000)} kB`;
+
+async function measurePage(what: string, path: string, cookie: string) {
+  await request("GET", path, cookie); // the first call loads the code
+  const calls = [];
+  for (let i = 0; i < 5; i++) calls.push(await request("GET", path, cookie));
+  const [page] = calls;
+  if (page.status !== 200) throw new Error(`${path} answered ${page.status}. Is the server running with the same .env.local?`);
+  const html = gunzipSync(page.body).toString();
+  const photos = [...new Set([...html.matchAll(/<img[^>]*?src="(\/api\/media\/[^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&")))];
+  const sizes = await Promise.all(photos.map(async (src) => (await request("GET", src, cookie)).bytes));
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  console.log(`${what}: ${middle(calls.map((call) => call.ms))} ms, page ${kB(page.bytes)}, ${photos.length} photos ${kB(total)}`);
+}
+
+async function main() {
+  console.log(`Making a book with ${PHOTOS_PER_TRIP.reduce((a, b) => a + b)} photos …`);
+  const { actor, bigTrip } = await makeBook();
+  const { coupleSpaceId } = actor;
+  try {
+    console.log("\nReading the data, without the network:");
+    await measure("Gallery, page 1", () => listMediaFor(db, coupleSpaceId));
+    await explainPhotoQuery();
+    let cursor: string | undefined;
+    for (let page = 1; page < 20; page++) cursor = (await listMediaFor(db, coupleSpaceId, { cursor })).nextCursor!;
+    await measure("Gallery, page 20", () => listMediaFor(db, coupleSpaceId, { cursor }));
+    await explainPhotoQuery();
+    await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
+    await explainPhotoQuery();
+    await measure("Rows for the download", () => readBookFor(db, actor));
+
+    console.log(`\nWhole pages from ${SERVER}:`);
+    // The same token as in features/auth/session.ts. The name depends on how the server was built.
+    const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(actor.userId).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(SESSION_SECRET));
+    const cookie = `session=${token}; __Host-session=${token}`;
+    await measurePage("Gallery, page 1", "/gallery", cookie);
+    await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
+    await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
+    await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
+    const zip = await request("POST", "/api/export?part=1", cookie);
+    console.log(`Download, part 1: status ${zip.status}, ${zip.ms.toFixed(0)} ms, ${kB(zip.bytes)}`);
+    if (process.argv.includes("--keep")) console.log(`\nKept. Cookie: ${cookie}`);
+  } finally {
+    if (!process.argv.includes("--keep")) {
+      const start = performance.now();
+      await leaveBookFor(db, actor, { alone: true, deleteMyPhotos: false });
+      const { deleted, failed } = await deleteMarkedFiles(db, storage);
+      console.log(`\nDeleted the book again: ${(performance.now() - start).toFixed(0)} ms, ${deleted} files, ${failed} failed`);
+    }
+    await db.$disconnect();
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

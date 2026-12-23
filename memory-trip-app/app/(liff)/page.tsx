@@ -8,6 +8,7 @@ import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { MemoryStops } from "@/components/memory/memory-stops";
+import { DeletionNotice } from "@/components/privacy/deletion-notice";
 import { Hero } from "@/components/shell/hero";
 import { Statement } from "@/components/shell/statement";
 import { TripRouteList } from "@/components/trip/trip-route";
@@ -25,6 +26,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <DeletionNotice />
       <div>
         <Hero
           title={t("dashboard.hero.title")}

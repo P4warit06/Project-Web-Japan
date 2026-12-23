@@ -2,9 +2,8 @@ import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { collectTripMediaKeys, createMediaFor, deleteMediaFor, deleteStoredKeys, getMediaFor, listMediaFor, readMediaFileFor, setTripCoverFor } from "@/features/media/core";
+import { createMediaFor, deleteMediaFor, getMediaFor, listMediaFor, readMediaFileFor, setTripCoverFor } from "@/features/media/core";
 import { deleteMemoryFor } from "@/features/memories/core";
-import { deleteTripFor } from "@/features/trips/core";
 import { LocalStorage } from "@/lib/storage/local";
 import { makeJpeg } from "./support/images";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
@@ -57,14 +56,6 @@ describe("upload", () => {
     const otherTrip = await db.trip.create({ data: { coupleSpaceId: s.a.space.id, title: "Other" } });
     await expect(upload(otherTrip.id, s.a.memory.id)).rejects.toMatchObject({ status: 404 });
   });
-
-  it("removes the files again if saving the row fails", async () => {
-    const broken = { ...db, mediaAsset: { create: async () => { throw new Error("db down"); } }, trip: db.trip, memoryEntry: db.memoryEntry } as unknown as typeof db;
-    await expect(createMediaFor(broken, storage, ctxA(), { tripId: s.a.trip.id, memoryId: null, file: await makeJpeg() })).rejects.toThrow("db down");
-    await expect(access(join(dir, s.a.space.id))).resolves.toBeUndefined(); // folder may exist...
-    const { readdir } = await import("node:fs/promises");
-    expect(await readdir(join(dir, s.a.space.id))).toEqual([]); // ...but holds no orphan files
-  });
 });
 
 describe("SECURITY: one couple cannot touch another couple's photos", () => {
@@ -77,12 +68,13 @@ describe("SECURITY: one couple cannot touch another couple's photos", () => {
   it("cannot read, list, delete or cover with someone else's photo", async () => {
     const mine = await upload();
     const b = s.b.space.id;
+    const actorB = { coupleSpaceId: b, userId: s.b.user.id };
     expect(await readMediaFileFor(db, storage, b, mine.id, "full")).toBeNull();
     expect(await readMediaFileFor(db, storage, b, mine.id, "thumb")).toBeNull();
     expect(await getMediaFor(db, b, mine.id)).toBeNull();
     expect((await listMediaFor(db, b)).items).toEqual([]);
     expect(await listMediaFor(db, b, { cursor: mine.id })).toEqual({ items: [], nextCursor: null });
-    expect(await deleteMediaFor(db, storage, b, mine.id)).toBeNull();
+    expect(await deleteMediaFor(db, actorB, mine.id)).toBeNull();
     expect(await setTripCoverFor(db, b, s.b.trip.id, mine.id)).toBe(false);
     expect(await setTripCoverFor(db, b, s.a.trip.id, null)).toBe(false);
     expect(await exists((await keysOf(mine.id)).storageKey)).toBe(true);
@@ -97,12 +89,10 @@ describe("SECURITY: one couple cannot touch another couple's photos", () => {
 });
 
 describe("delete and cover", () => {
-  it("deleting a photo removes both files and clears it as cover", async () => {
+  it("deleting a photo clears it as cover", async () => {
     const dto = await upload();
-    const keys = await keysOf(dto.id);
-    expect(await deleteMediaFor(db, storage, s.a.space.id, dto.id)).toBe(s.a.trip.id);
-    expect(await exists(keys.storageKey)).toBe(false);
-    expect(await exists(keys.thumbnailKey)).toBe(false);
+    expect(await deleteMediaFor(db, ctxA(), dto.id)).toBe(s.a.trip.id);
+    expect(await getMediaFor(db, s.a.space.id, dto.id)).toBeNull();
     expect((await db.trip.findUniqueOrThrow({ where: { id: s.a.trip.id } })).coverMediaId).toBeNull();
   });
 
@@ -117,33 +107,10 @@ describe("delete and cover", () => {
     expect((await db.trip.findUniqueOrThrow({ where: { id: s.a.trip.id } })).coverMediaId).toBeNull();
   });
 
-  it("deleting a trip removes its photos and files; the other couple's stay", async () => {
-    const a = await upload();
-    const bDto = await createMediaFor(db, storage, { coupleSpaceId: s.b.space.id, userId: s.b.user.id }, { tripId: s.b.trip.id, memoryId: null, file: await makeJpeg() });
-    const aKeys = await keysOf(a.id);
-    const bKeys = await keysOf(bDto.id);
-
-    const keys = await collectTripMediaKeys(db, s.a.space.id, s.a.trip.id);
-    expect(keys.sort()).toEqual([aKeys.storageKey, aKeys.thumbnailKey].sort());
-    expect(await collectTripMediaKeys(db, s.a.space.id, s.b.trip.id)).toEqual([]); // foreign trip: nothing
-    expect(await deleteTripFor(db, s.a.space.id, s.a.trip.id)).toBe(true);
-    await deleteStoredKeys(storage, keys);
-
-    expect(await db.mediaAsset.count({ where: { id: a.id } })).toBe(0);
-    expect(await exists(aKeys.storageKey)).toBe(false);
-    expect(await exists(bKeys.storageKey)).toBe(true);
-    expect(await db.mediaAsset.count({ where: { id: bDto.id } })).toBe(1);
-  });
-
   it("deleting a memory keeps its photos on the trip", async () => {
     const dto = await upload(s.a.trip.id, s.a.memory.id);
-    await deleteMemoryFor(db, s.a.space.id, s.a.memory.id);
+    await deleteMemoryFor(db, ctxA(), s.a.memory.id);
     expect((await getMediaFor(db, s.a.space.id, dto.id))?.memoryId).toBeNull();
-  });
-
-  it("a failing file delete is swallowed, not thrown", async () => {
-    const failing = { put: async () => {}, get: async () => null, delete: async () => { throw new Error("disk error"); } };
-    await expect(deleteStoredKeys(failing, ["a/b.webp"])).resolves.toBeUndefined();
   });
 });
 

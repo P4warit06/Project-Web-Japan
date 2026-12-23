@@ -19,6 +19,8 @@ beforeEach(async () => {
   s = await seedTwoCouples(db);
 });
 
+const actorA = () => ({ coupleSpaceId: s.a.space.id, userId: s.a.user.id });
+
 describe("trips", () => {
   it("lists only own trips", async () => {
     const page = await listTripsFor(db, s.a.space.id);
@@ -32,7 +34,7 @@ describe("trips", () => {
     expect((await db.trip.findUniqueOrThrow({ where: { id: s.b.trip.id } })).title).toBe("Trip B");
   });
   it("cannot delete another couple's trip", async () => {
-    expect(await deleteTripFor(db, s.a.space.id, s.b.trip.id)).toBe(false);
+    expect(await deleteTripFor(db, actorA(), s.b.trip.id)).toBe(false);
     expect(await db.trip.count({ where: { id: s.b.trip.id } })).toBe(1);
   });
   it("ignores a cursor that belongs to another couple", async () => {
@@ -52,7 +54,7 @@ describe("places", () => {
   });
   it("cannot update or delete another couple's place", async () => {
     expect(await updatePlaceFor(db, s.a.space.id, s.b.place.id, placeInput)).toBeNull();
-    expect(await deletePlaceFor(db, s.a.space.id, s.b.place.id)).toBeNull();
+    expect(await deletePlaceFor(db, actorA(), s.b.place.id)).toBeNull();
     expect((await db.place.findUniqueOrThrow({ where: { id: s.b.place.id } })).name).toBe("Place B");
   });
 });
@@ -70,7 +72,7 @@ describe("memories", () => {
   });
   it("cannot update or delete another couple's memory", async () => {
     expect(await updateMemoryFor(db, s.a.space.id, s.b.memory.id, memoryInput)).toBeNull();
-    expect(await deleteMemoryFor(db, s.a.space.id, s.b.memory.id)).toBeNull();
+    expect(await deleteMemoryFor(db, actorA(), s.b.memory.id)).toBeNull();
     expect((await db.memoryEntry.findUniqueOrThrow({ where: { id: s.b.memory.id } })).title).toBe("Memory B");
   });
 });
@@ -83,7 +85,7 @@ describe("dashboard and tags", () => {
   });
   it("keeps tags separate per couple", async () => {
     expect(await db.tag.count({ where: { name: "food" } })).toBe(2);
-    await deleteMemoryFor(db, s.a.space.id, s.a.memory.id);
+    await deleteMemoryFor(db, actorA(), s.a.memory.id);
     // A's unused tag is pruned; B's identical tag name must survive.
     expect(await db.tag.count({ where: { coupleSpaceId: s.a.space.id } })).toBe(0);
     expect(await db.tag.count({ where: { coupleSpaceId: s.b.space.id } })).toBe(1);

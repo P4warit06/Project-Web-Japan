@@ -1,0 +1,103 @@
+# Your data
+
+For the two people who use this book. It says what is stored, who can see it, how long it stays, and how you get it out or delete it. Checked in December 2026.
+
+## In short
+
+- Trips, places, memories and photos belong to **both of you**. Both can see, change and delete them.
+- Your chat with the bot, and what you allow the bot to use, belong to **you alone**. The app never shows them to your partner.
+- You can download everything, and you can leave at any time without asking.
+- The whole book is deleted only if both of you agree, or when the last person leaves.
+- Deleted means deleted. There is no trash folder.
+
+## What is stored, and where
+
+| What | Where |
+|---|---|
+| Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
+| Trips, places, memories, tags | Database |
+| Your chat, and which memories the bot may use | Database |
+| Photos: one large and one small copy of each | File storage at [Cloudflare R2](https://developers.cloudflare.com/r2/reference/data-security/) |
+| A short log of important events (see below) | Database |
+| How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
+| A cookie that keeps you signed in for 7 days, and your language | Your browser |
+
+Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
+
+There are no ads, and the app has no tracking or statistics about you.
+
+## Who can see what
+
+**Your partner** sees everything that belongs to both of you. Your partner does not see your chat or what you allow the bot to use, and the app does not show anyone the log.
+
+**Whoever runs the app** (the person with the passwords for the database and the file storage) could read everything, including both chats. The app cannot prevent that. The data is encrypted on the disks of [Neon](https://neon.com/docs/security/compliance) and [Cloudflare](https://developers.cloudflare.com/r2/reference/data-security/), but that protects against a stolen disk, not against someone who has the password. If one of you runs the app, talk about it.
+
+**The companies behind the app** each handle a part:
+
+| Company | What it gets |
+|---|---|
+| [Vercel](https://vercel.com/legal/privacy-notice) | Runs the app, so everything you open or send passes through it. It also sees your IP address (your address on the internet). |
+| [Neon](https://neon.com/security) | Keeps the database. |
+| [Cloudflare](https://developers.cloudflare.com/r2/reference/data-security/) | Keeps the photos. |
+| LINE | Knows that you use this app when you sign in with LINE. If you talk to the bot inside LINE, those messages are also in LINE. |
+| An AI company, only if the real chatbot is switched on | Gets what you write to the bot, and the memories you allow it to use. [CHATBOT.md](CHATBOT.md) explains this part. |
+
+## How long it stays
+
+| What | How long |
+|---|---|
+| Trips, places, memories, photos, chat | Until you delete them |
+| The log | One year |
+| Error messages of the app at Vercel. They are written so that they hold no names, texts or photos | [One hour](https://vercel.com/docs/logs/runtime) on the free plan |
+| Photos you have looked at, in your own browser | Up to one day |
+
+## The log
+
+It answers "who deleted this trip, and when?". It holds the time, the person, the kind of event, and the internal number of the thing. It never holds a title, a text, a file name or an IP address.
+
+These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request.
+
+Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. Only someone with the password for the database can read it.
+
+## Download everything
+
+*Settings → Your data → Download.* You get a ZIP file ([how to open one](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/zip-and-unzip-files)) with:
+
+- `photos`: all photos in full size, one folder for each trip
+- `memories.txt`: trips, places and memories, to read
+- `data.json`: the same for computer programs, and **your own** chat and bot settings
+- `README.txt`: what is inside, and which photos could not be found, if any
+
+Your partner's chat is not in it. Your own chat is, so delete `data.json` before you give the folder to anyone.
+
+- A book with more than 500 photos comes in parts. Unpack them all into the same folder.
+- You can download five times an hour.
+- If the connection breaks, the browser shows that the download failed. Start it again.
+- The browser inside LINE cannot always save files. Open the site in Safari or Chrome.
+
+## Leave the book
+
+*Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
+
+- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, and open invites to the book.
+- **Stays with your partner:** all trips, places, memories and photos. If you want, the photos you added are deleted too.
+- If you are the only person in the book, the **whole book** is deleted.
+
+The log then still says that someone left, and when, but no longer who. LINE keeps its own list of the apps you have signed in to. You can remove this app there: [how to do it](https://help.line.me/line/smartphone/?contentId=200001131). Messages with the bot inside LINE stay in LINE until you delete them there.
+
+## Delete the whole book
+
+This needs both of you.
+
+1. One of you asks: *Settings → Your data → Leave or delete the book*.
+2. The other one sees the question on the home page and can keep the book or agree. There is no time limit, and no answer means that nothing is deleted.
+3. Until then, the one who asked can take it back.
+4. If the other one agrees, everything is deleted at once: trips, places, memories, photos, the log, both chats and both accounts.
+
+## What can remain for a while after a deletion
+
+- **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files and tries again after the next deletion. Whoever runs the app can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
+- **The database** at Neon can be set back to an earlier moment for up to [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan (longer on a paid plan). After that, deleted entries are gone there too.
+- **Your browser** can keep photos you have looked at for up to a day. Clearing the browser data removes them at once.
+- **Copies made by hand:** whoever runs the app may keep [backups](DEPLOY.md#7-backups) of the database and the photos. The app does not know about them and cannot delete them. Ask that person, and agree on how long they are kept.
+- **ZIP files** that one of you has downloaded stay wherever they were saved.

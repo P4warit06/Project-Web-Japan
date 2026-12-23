@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import type { Actor } from "@/features/audit/core";
 import { PAGE_SIZE } from "@/features/common/pagination";
 import { createMemoryFor, deleteMemoryFor, getMemoryFor, listMemoriesFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, listPlacesFor, updatePlaceFor } from "@/features/places/core";
@@ -7,10 +8,13 @@ import { resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const db = testDb();
 let space: string;
+let actor: Actor;
 
 beforeEach(async () => {
   await resetDb(db);
-  space = (await seedTwoCouples(db)).a.space.id;
+  const { a } = await seedTwoCouples(db);
+  space = a.space.id;
+  actor = { coupleSpaceId: space, userId: a.user.id };
   await db.trip.deleteMany({ where: { coupleSpaceId: space } }); // start A empty
 });
 
@@ -55,11 +59,11 @@ describe("trips", () => {
     const id = await createTripFor(db, space, trip("Kyoto", "2026-05-01"));
     await createPlaceFor(db, space, id, { name: "Temple", address: null, note: null, latitude: 35, longitude: 135 });
     await createMemoryFor(db, space, id, { title: "m", content: "c", happenedAt: new Date(), mood: "happy", tags: ["temple"] });
-    expect(await deleteTripFor(db, space, id)).toBe(true);
+    expect(await deleteTripFor(db, actor, id)).toBe(true);
     expect(await db.place.count()).toBe(1); // only couple B's place remains
     expect(await db.memoryEntry.count({ where: { tripId: id } })).toBe(0);
     expect(await db.tag.count({ where: { coupleSpaceId: space } })).toBe(0);
-    expect(await deleteTripFor(db, space, id)).toBe(false); // already gone
+    expect(await deleteTripFor(db, actor, id)).toBe(false); // already gone
   });
 });
 
@@ -70,7 +74,7 @@ describe("places", () => {
     expect((await listPlacesFor(db, space)).items[0]).toMatchObject({ name: "Castle", tripTitle: "Osaka" });
     expect(await updatePlaceFor(db, space, id, { name: "Osaka Castle", address: null, note: "n", latitude: 34.6, longitude: 135.5 })).toBe(tripId);
     expect((await getTripFor(db, space, tripId))?.places[0]).toMatchObject({ name: "Osaka Castle", latitude: 34.6 });
-    expect(await deletePlaceFor(db, space, id)).toBe(tripId);
+    expect(await deletePlaceFor(db, actor, id)).toBe(tripId);
     expect((await getTripFor(db, space, tripId))?.places).toEqual([]);
   });
 });
@@ -95,7 +99,7 @@ describe("memories", () => {
     await updateMemoryFor(db, space, id, input(["food", "ramen"]));
     expect((await getMemoryFor(db, space, id))?.tags).toEqual(["food", "ramen"]);
     expect(await db.tag.count({ where: { coupleSpaceId: space, name: "night" } })).toBe(0);
-    await deleteMemoryFor(db, space, id);
+    await deleteMemoryFor(db, actor, id);
     expect(await db.tag.count({ where: { coupleSpaceId: space } })).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 // Place data logic. Pure of Next.js: `db` and `coupleSpaceId` are arguments so tests can
 // prove tenant isolation. Every query is scoped through the trip's coupleSpaceId.
 import type { Db } from "@/lib/db-client";
+import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import type { PlaceDTO, PlaceWithTrip } from "./types";
@@ -100,16 +101,15 @@ export async function updatePlaceFor(
 }
 
 /** Returns the trip id (for redirects), or null if not found in this couple space. */
-export async function deletePlaceFor(
-  db: Db,
-  coupleSpaceId: string,
-  id: string,
-): Promise<string | null> {
+export async function deletePlaceFor(db: Db, actor: Actor, id: string): Promise<string | null> {
   const place = await db.place.findFirst({
-    where: { id, trip: { coupleSpaceId } },
+    where: { id, trip: { coupleSpaceId: actor.coupleSpaceId } },
     select: { tripId: true },
   });
   if (!place) return null;
-  await db.place.delete({ where: { id } });
+  await db.$transaction(async (tx) => {
+    const { count } = await tx.place.deleteMany({ where: { id } });
+    if (count > 0) await recordAudit(tx, { ...actor, action: "place.delete", resource: { type: "place", id } });
+  });
   return place.tripId;
 }

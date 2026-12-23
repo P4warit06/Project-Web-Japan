@@ -1,8 +1,11 @@
 import "server-only";
+import { after } from "next/server";
 import { requireMember } from "@/features/auth/dal";
 import type { Page } from "@/features/common/types";
 import { db } from "@/lib/db";
+import { getStorage } from "@/lib/storage";
 import { getMediaFor, listMediaFor } from "./core";
+import { deleteMarkedFiles } from "./files";
 import type { MediaWithTrip } from "./types";
 
 /** Newest first. Optional tripId filter. Scoped to the logged-in couple automatically. */
@@ -15,4 +18,13 @@ export async function listMedia(opts?: { tripId?: string; cursor?: string }): Pr
 export async function getMedia(id: string): Promise<MediaWithTrip | null> {
   const { coupleSpaceId } = await requireMember();
   return getMediaFor(db, coupleSpaceId, id);
+}
+
+/** Call it after every deletion of photos. It runs once the answer is sent, so that nobody waits for
+ *  the storage, and also tries again what failed earlier. */
+export function deleteMarkedFilesLater(): void {
+  after(async () => {
+    const { failed } = await deleteMarkedFiles(db, getStorage());
+    if (failed) console.error(`media: ${failed} stored file(s) could not be deleted yet, they stay marked`);
+  });
 }
