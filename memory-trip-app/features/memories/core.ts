@@ -1,6 +1,7 @@
 // Memory data logic (see places/core.ts for the design notes).
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
+import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
@@ -128,11 +129,14 @@ export async function createMemoryFor(
   });
   if (!trip) return null;
   const { tags, ...data } = input;
-  const memory = await db.memoryEntry.create({
-    data: { ...data, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
-    select: { id: true },
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const memory = await tx.memoryEntry.create({
+      data: { ...data, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
+      select: { id: true },
+    });
+    return memory.id;
   });
-  return memory.id;
 }
 
 /** Returns the trip id (for redirects), or null if not found in this couple space. */
@@ -149,6 +153,7 @@ export async function updateMemoryFor(
   if (!existing) return null;
   const { tags, ...data } = input;
   await db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
     await tx.memoryEntry.update({ where: { id }, data: { ...data, tags: { set: [] } } });
     await tx.memoryEntry.update({
       where: { id },
@@ -169,6 +174,7 @@ export async function deleteMemoryFor(db: Db, actor: Actor, id: string): Promise
   });
   if (!memory) return null;
   await db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
     const { count } = await tx.memoryEntry.deleteMany({ where: { id } });
     if (count === 0) return; // deleted by the other person a moment ago
     await pruneUnusedTags(tx, coupleSpaceId);

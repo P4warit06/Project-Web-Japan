@@ -46,11 +46,9 @@ async function isMemoryUseOnFor(db: Db, { coupleSpaceId, userId }: ChatOwner): P
 }
 
 export async function setMemoryUseFor(db: Db, { coupleSpaceId, userId }: ChatOwner, on: boolean): Promise<void> {
-  await db.chatSession.upsert({
-    where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
-    create: { coupleSpaceId, userId, memoryEnabled: on },
-    update: { memoryEnabled: on },
-  });
+  // Two steps, not an upsert: two of those at the same moment collide when there is no chat yet.
+  await db.chatSession.createMany({ data: { coupleSpaceId, userId }, skipDuplicates: true });
+  await db.chatSession.updateMany({ where: { coupleSpaceId, userId }, data: { memoryEnabled: on } });
 }
 
 /** For the Settings page. */

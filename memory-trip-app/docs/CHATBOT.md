@@ -14,8 +14,8 @@ The LINE bot uses the same brain, the same rules and the same limits as the chat
 1. **Safety first.** A list of words (`lib/security/crisis.ts`) looks for signs of danger. If it finds one, the app shows its own fixed message with phone numbers. The AI is not asked. This also works when the AI, the database or the internet connection is down.
 2. **Limits.** At most 20 messages per minute per person. With the real AI also 200 per day, counted for 24 hours from the first one.
 3. **The bot answers.** With the real AI, the text appears on the page while it is written. An answer has 25 seconds in total, one second try included. After that the person sees an error and gets the text back.
-4. **A second look at safety.** The real AI is told to answer with only a fixed code when it notices danger that the word list missed. The app catches the code and shows the same fixed message. The code itself is never shown.
-5. **Saving.** Message and answer are saved together, also when the person has closed the page.
+4. **A second look at safety.** The real AI is told to answer with only a fixed code when it notices danger that the word list missed. The app catches the code, also when it is not copied exactly or the answer breaks off after it, and shows the same fixed message. The code itself is never shown.
+5. **Saving.** Message and answer are saved together, also when the person has closed the page. If the chat is cleared while the answer is being written, neither is saved.
 
 The AI's instructions are in `lib/ai/prompts.ts`, in plain English. The most important ones: it says that it is an AI, it never plays the partner, it takes no sides, it does not guess what the partner thinks, and it says "I don't know" about things it was not told.
 
@@ -23,9 +23,11 @@ The AI's instructions are in `lib/ai/prompts.ts`, in plain English. The most imp
 
 This is about the real AI. With `mock` nothing is sent.
 
-**Sent with every message:** the message itself, the last part of this person's chat (at most 20 messages and about 8,000 characters), the nickname, the language of the app, and the memories this person allowed.
+**Sent with every message:** the message itself, the last part of this person's chat (at most 20 messages and about 8,000 characters), the person's name in the app (it comes from LINE), the language of the app, and the memories this person allowed.
 
 **Never sent:** photos, places, other memories, the partner's chat, LINE IDs, passwords or keys.
+
+**Nothing from before is sent.** The simple program promises that it sends nothing anywhere, so what was written to it stays here, also after you switch the real AI on. In LINE, everybody first gets a message that says where their words go from now on. The message they had just written is not sent; they send it again if they want to. In the app, a line under the writing box says it all the time.
 
 **Memories are off until someone allows them.** Every memory has a switch on its page. The Settings page has the list and one main switch for all.
 
@@ -39,6 +41,8 @@ This is about the real AI. With `mock` nothing is sent.
 **In this app** the chat is in the database as normal text. The partner cannot open it in the app. Whoever has the password of the database can read it. The chat page says so.
 
 ## Switch the real AI on
+
+Tell your partner before you do it. What they write goes to the company too, not only what you write.
 
 1. Make an account in the [Claude Console](https://platform.claude.com/) and buy some credit on the [Billing page](https://platform.claude.com/spending/billing). It is paid in advance. Without credit the bot stops answering ([how paying works](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage)). Leave "auto-reload" off if you do not want it to buy more by itself.
 2. Set a [monthly spend limit](https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit). This is the safest limit, because it does not depend on this app.

@@ -7,7 +7,7 @@ import { AiError, type ChatProvider } from "@/lib/ai/provider";
 import type { Db } from "@/lib/db-client";
 import type { Locale } from "@/lib/i18n/config";
 import type { RateLimiter } from "@/lib/security/rate-limit";
-import { recentTurnsFor, saveExchangeFor } from "./core";
+import { clearsFor, forgetAiNoticeFor, noteAiFor, recentTurnsFor, saveExchangeFor } from "./core";
 import { HISTORY_TURNS, botReply, safetyReply, type Reply } from "./respond";
 import type { ChatMessageDTO } from "./types";
 
@@ -33,8 +33,8 @@ export type AnswerOptions = {
 type Exchange = [ChatMessageDTO, ChatMessageDTO];
 
 export type Answer =
-  /** The person's message, then the answer. `saved` is false only for a safety message that could
-   *  not be stored: show it all the same. */
+  /** The person's message, then the answer. `saved` is false when the chat was cleared in the meantime,
+   *  and for a safety message that could not be stored: show it all the same. */
   | { ok: true; messages: Exchange; saved: boolean }
   /** `daily` is set when "tooFast" means the limit per day, not the one per minute. */
   | { ok: false; reason: "tooFast" | "failed"; daily?: true };
@@ -72,7 +72,7 @@ export async function answerMessage(
 ): Promise<Answer> {
   const owner = { coupleSpaceId: person.coupleSpaceId, userId: person.id };
   const place = lineMessageId ? "line" : "app";
-  const save = (reply: Reply) => saveExchangeFor(db, owner, content, reply, lineMessageId);
+  const save = (reply: Reply, clears?: number) => saveExchangeFor(db, owner, content, reply, { lineMessageId, clears });
 
   // SAFETY FIRST: nothing below may stand between a cry for help and this answer, not the rate
   // limit, not the database, not the bot.
@@ -82,19 +82,25 @@ export async function answerMessage(
   }
 
   try {
+    const clears = await clearsFor(db, owner);
     if (!(await limiter.allow(person.id))) return { ok: false, reason: "tooFast" };
     const provider = getProvider();
     if (provider.external && dailyLimiter && !(await dailyLimiter.allow(person.id))) {
       return { ok: false, reason: "tooFast", daily: true };
     }
+    // The chat page says all the time where messages go, so writing there counts as knowing it. In LINE
+    // the bot has said it before it comes here (features/line-bot/handle.ts).
+    const since = provider.external ? (await noteAiFor(db, person.id)).since : undefined;
     const [history, memories] = await Promise.all([
-      recentTurnsFor(db, owner, HISTORY_TURNS),
+      recentTurnsFor(db, owner, HISTORY_TURNS, since),
       provider.external ? memoryNotesFor(db, owner) : undefined,
     ]);
     const ctx = { locale, displayName: person.displayName, memories, onText };
     const reply = await botReply(provider, history, content, ctx, place);
-    if (reply.role === "system") return showSafety(content, reply, () => save(reply));
-    return { ok: true, saved: true, messages: await save(reply) };
+    if (reply.role === "system") return showSafety(content, reply, () => save(reply, clears));
+    if (!provider.external) await forgetAiNoticeFor(db, person.id);
+    const messages = await save(reply, clears);
+    return messages ? { ok: true, saved: true, messages } : { ok: true, saved: false, messages: unsaved(content, reply) };
   } catch (err) {
     logFailure("answering", err);
     return { ok: false, reason: "failed" };

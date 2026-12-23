@@ -51,6 +51,7 @@ export function ChatRoom({
   initial,
   olderHref,
   realAi = false,
+  name,
   clearAction,
 }: {
   /** The newest messages, oldest first. */
@@ -59,6 +60,8 @@ export function ChatRoom({
   olderHref?: string;
   /** Messages go to an AI company. The page has to say so. */
   realAi?: boolean;
+  /** Who is signed in. Shown, so that nobody writes into the wrong chat on a shared phone. */
+  name?: string;
   clearAction: () => Promise<void>;
 }) {
   const t = useT();
@@ -72,6 +75,7 @@ export function ChatRoom({
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true);
+  const clears = useRef(0); // an answer to something written before the last clearing is not shown any more
 
   // Someone who scrolls up while an answer is being written wants to read there: do not pull them back.
   useEffect(() => {
@@ -113,7 +117,11 @@ export function ChatRoom({
     setCleared(false);
     setPending({ content, answer: "" });
     following.current = true;
-    const result = await post(content, (piece) => setPending((p) => p && { ...p, answer: p.answer + piece }));
+    const before = clears.current;
+    const result = await post(content, (piece) => {
+      if (clears.current === before) setPending((p) => p && { ...p, answer: p.answer + piece });
+    });
+    if (clears.current !== before) return;
     setPending(null);
     if (result.ok) {
       setMessages((prev) => [...prev, ...result.messages]);
@@ -133,6 +141,8 @@ export function ChatRoom({
 
   const clear = async () => {
     await clearAction();
+    clears.current += 1;
+    setPending(null);
     setMessages([]);
     setCleared(true);
   };
@@ -146,7 +156,7 @@ export function ChatRoom({
       <PageHeader
         title={t("nav.chat")}
         actions={
-          messages.length > 0 && (
+          shown.length > 0 && (
             <ConfirmDelete
               action={clear}
               id="chat"
@@ -163,7 +173,9 @@ export function ChatRoom({
 
       {/* Tall enough to push the writing box to the bottom of the screen in a short chat. */}
       <div className="min-h-[calc(100dvh-20.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] lg:min-h-[calc(100dvh-25.5rem)]">
-        <p className="mb-6 max-w-[36rem] text-[0.9375rem] text-soft">{t("chat.private")}</p>
+        <p className="mb-6 max-w-[36rem] text-[0.9375rem] text-soft">
+          {name && t("chat.writingAs", { name })} {t("chat.private")}
+        </p>
         {olderHref && messages.length > 0 && (
           <p className="mb-6">
             <Link href={olderHref} className={buttonClass("secondary")}>

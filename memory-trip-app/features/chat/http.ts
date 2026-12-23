@@ -23,7 +23,7 @@ const fail = (error: string, status: number) =>
 
 function toResponse(answer: Answer): SendMessageResponse {
   if (answer.ok) return { ok: true, messages: answer.messages };
-  if (answer.reason === "failed") return { ok: false, error: "errors.chatFailed", status: 500 };
+  if (answer.reason === "failed") return { ok: false, error: "errors.botFailed", status: 500 };
   return { ok: false, error: answer.daily ? "errors.chatDaily" : "errors.chatTooFast", status: 429 };
 }
 

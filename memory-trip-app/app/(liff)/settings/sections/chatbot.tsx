@@ -10,6 +10,7 @@ import { SaveSwitch } from "@/components/ai-memory/save-switch";
 import { formatDate } from "@/components/format";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { buttonClass } from "@/components/ui/button";
+import { KeepFocus } from "@/components/ui/keep-focus";
 
 /** What the chatbot may know about you: the main switch, and the memories it may use. */
 export async function ChatbotSection() {
@@ -18,16 +19,22 @@ export async function ChatbotSection() {
   return (
     <SettingsSection id="set-ai" title={t("ai.title")} hint={t("ai.hint")}>
       <SaveSwitch action={setMemoryUseAction} on={memories.on} label={t("ai.use")} hint={t("ai.useOff")} />
-      <AllowedMemories items={memories.allowed} t={t} locale={locale} />
+      <AllowedMemories items={memories.allowed} on={memories.on} t={t} locale={locale} />
     </SettingsSection>
   );
 }
 
-function AllowedMemories({ items, t, locale }: { items: ChatbotMemories["allowed"]; t: TFunction; locale: Locale }) {
+function AllowedMemories({ items, on, t, locale }: {
+  items: ChatbotMemories["allowed"];
+  /** The main switch. Off: a memory has no switch of its own, so there is nothing to choose. */
+  on: boolean;
+  t: TFunction;
+  locale: Locale;
+}) {
   return (
-    <div className="mt-6 max-w-[36rem]">
-      <h3 className="font-semibold">{t("ai.allowed", { count: items.length, max: MAX_ALLOWED })}</h3>
-      {items.length === 0 && (
+    <KeepFocus className="mt-6 max-w-[36rem]" heading={t("ai.allowed", { count: items.length, max: MAX_ALLOWED })}>
+      {items.length === 0 && !on && <p className="mt-1 text-soft">{t("ai.noneOff")}</p>}
+      {items.length === 0 && on && (
         <>
           <p className="mt-1 mb-3 text-soft">{t("ai.none")}</p>
           <Link href="/memories" className={buttonClass("secondary")}>
@@ -53,6 +60,6 @@ function AllowedMemories({ items, t, locale }: { items: ChatbotMemories["allowed
           </li>
         ))}
       </ul>
-    </div>
+    </KeepFocus>
   );
 }

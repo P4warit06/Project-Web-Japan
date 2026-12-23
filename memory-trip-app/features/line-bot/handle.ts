@@ -3,6 +3,7 @@
 // even when something fails.
 import { memberByLineId, type CurrentUser } from "@/features/auth/members";
 import { answerMessage, type AnswerDeps } from "@/features/chat/answer";
+import { noteAiFor } from "@/features/chat/core";
 import { safetyReply } from "@/features/chat/respond";
 import { MAX_MESSAGE_LENGTH } from "@/features/chat/types";
 import { languageOf } from "@/lib/ai/language";
@@ -73,10 +74,12 @@ async function respond(event: AnswerableEvent, deps: LineBotDeps): Promise<void>
 /** What to answer. Null = say nothing. */
 async function answerFor(event: AnswerableEvent, text: string | undefined, deps: LineBotDeps): Promise<string | null> {
   if (!(await claimEvent(deps.db, event))) return null;
-  if (event.type === "follow") return hello(deps.realAi);
-
   const { userId } = event.source;
   const person = await memberByLineId(deps.db, userId);
+  if (event.type === "follow") {
+    if (person && deps.realAi) await noteAiFor(deps.db, person.id); // the hello says it
+    return hello(deps.realAi);
+  }
   // A stranger's text goes nowhere: not to the bot and not into the database.
   if (!person) return (await deps.strangers.allow(hashedKey("line-user", userId))) ? say("line.stranger", text) : null;
   if (!text || text.length > MAX_MESSAGE_LENGTH) return say("line.onlyText", text);
@@ -86,10 +89,14 @@ async function answerFor(event: AnswerableEvent, text: string | undefined, deps:
 /** Asks the bot, unless the person takes the message back: before, or while the answer is written. */
 async function answerText(person: CurrentUser, messageId: string, text: string, deps: LineBotDeps): Promise<string | null> {
   if (await isUnsent(deps.db, messageId)) return null;
+  // They may know the bot from the time when it was a simple program. Say it before anything is sent.
+  if (deps.realAi && (await noteAiFor(deps.db, person.id)).isNew) return say("line.aiFirst", text);
   const answer = await answerMessage(deps, person, text, { locale: DEFAULT_LOCALE, lineMessageId: messageId });
   // Here: save, then look for the marker. In takeBack(): set the marker, then delete. So at least one
   // of the two sees what the other did, whichever is faster.
-  if (await isUnsent(deps.db, messageId)) {
+  // If looking fails, the answer goes out all the same: it may be the safety message.
+  const unsent = await isUnsent(deps.db, messageId).catch((err) => logFailure("looking for an unsend", err));
+  if (unsent) {
     await deleteExchangeFor(deps.db, person, messageId);
     return null;
   }

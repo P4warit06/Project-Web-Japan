@@ -26,11 +26,20 @@ export async function botReply(
   place?: ChatPlace,
 ): Promise<Reply> {
   const turns: ChatTurn[] = [...history.slice(-HISTORY_TURNS), { role: "user", content }];
-  const onText = ctx.onText && withoutMarker(ctx.onText);
-  const text = (await provider.reply(turns, { ...ctx, onText })).trim();
+  const show = ctx.onText && withoutMarker(ctx.onText);
+  let written = "";
+  const onText = (piece: string) => {
+    written += piece;
+    show?.(piece);
+  };
+  const answer = await provider.reply(turns, { ...ctx, onText }).catch((err: unknown) => {
+    if (markedDanger(written)) return written; // it broke off, but what matters had already arrived
+    throw err;
+  });
+  const text = answer.trim();
   if (!text) throw new AiError("empty answer");
   // A real AI noticed danger that the word list above missed.
-  const danger = markedDanger(text);
+  const danger = markedDanger(text) ?? markedDanger(written);
   if (danger) return { role: "system", content: crisisReply(danger, languageOf(content, ctx.locale), place) };
   return { role: "assistant", content: text.slice(0, MAX_REPLY_LENGTH) };
 }

@@ -135,7 +135,8 @@ describe("the safety marker", () => {
   };
 
   it("is never shown, however it is cut into pieces", () => {
-    for (const marker of [...Object.values(SAFETY_MARKERS), "[[safety:self_harm]]"]) {
+    const inexact = ["[[safety:self_harm]]", "[SAFETY:SELF_HARM]", "[[ SAFETY : DANGER ]]", "SAFETY:SELF_HARM"];
+    for (const marker of [...Object.values(SAFETY_MARKERS), ...inexact]) {
       for (let size = 1; size <= marker.length; size++) {
         expect(shown(marker, size)).toBe("");
         expect(shown(`Hm. ${marker} Take care`, size)).toBe("Hm. ");
@@ -144,7 +145,7 @@ describe("the safety marker", () => {
   });
 
   it("holds nothing back from an ordinary answer", () => {
-    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip"]) {
+    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip", "Safety first, says Sam", "ดีsafe"]) {
       for (const size of [1, 3, 100]) expect(shown(`${answer}.`, size)).toBe(`${answer}.`);
     }
   });
@@ -153,9 +154,19 @@ describe("the safety marker", () => {
     expect(markedDanger("Good night.")).toBeNull();
     expect(markedDanger(`Oh no. ${SAFETY_MARKERS.danger}`)).toBe("danger");
     expect(markedDanger("[[Safety: self harm]]")).toBe("self_harm");
+    expect(markedDanger("SAFETY:SELF_HARM")).toBe("self_harm");
+    expect(markedDanger("[ safety: danger ]")).toBe("danger");
+    expect(markedDanger("[[SAFETY]]")).toBe("self_harm");
+    expect(markedDanger("Road safety: wear a helmet.")).toBeNull();
     const reply = await ask({ pieces: ["[[SAFETY:", "DANGER]]"] }, "he waits outside again");
     expect(reply.role).toBe("system");
     expect(reply.content).toMatch(/191 police/);
+  });
+
+  it("counts when the answer breaks off right after it", async () => {
+    const reply = await ask({ pieces: ["[[SAFETY:", "SELF_HARM]]"], error: new Error("cut off") }, "goodnight forever");
+    expect(reply.role).toBe("system");
+    await expect(ask({ pieces: ["Hello"], error: new Error("cut off") }, "hi")).rejects.toThrow();
   });
 });
 
@@ -211,10 +222,11 @@ describe("the real SDK against a server on this machine", () => {
     for (const stream of [process.stdout, process.stderr]) {
       vi.spyOn(stream, "write").mockImplementation((chunk) => (out.push(String(chunk)), true));
     }
-    const empty = { findMany: async () => [] };
+    const empty = { findMany: async () => [], findUnique: async () => null };
+    const user = { findUniqueOrThrow: async () => ({ aiNoticeAt: new Date() }) };
     const save = [{ role: "user" }, { role: "assistant" }];
     const deps = {
-      db: { chatMessage: empty, aiMemory: empty, $transaction: async () => save } as never,
+      db: { chatMessage: empty, chatSession: empty, aiMemory: empty, user, $transaction: async () => save } as never,
       limiter: { allow: async () => true },
       getProvider: () => getChatProvider("anthropic"),
     };

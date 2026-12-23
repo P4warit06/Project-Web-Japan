@@ -5,6 +5,7 @@ import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import type { Db } from "@/lib/db-client";
+import { holdBook } from "@/lib/db-lock";
 import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
 import { deletePhotoRows, expectUpload, finishUpload, undoUpload } from "./files";
@@ -52,6 +53,7 @@ export async function createMediaFor(
     await storage.put(storageKey, image.full, image.mimeType);
     await storage.put(thumbnailKey, image.thumb, image.mimeType);
     const row = await db.$transaction(async (tx) => {
+      await holdBook(tx, coupleSpaceId);
       const photo = await tx.mediaAsset.create({
         data: {
           coupleSpaceId,
@@ -130,6 +132,7 @@ export async function deleteMediaFor(db: Db, actor: Actor, id: string): Promise<
   const photo = await db.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: { tripId: true } });
   if (!photo) return null;
   await db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
     // Trips pointing at it as cover are cleared by the database (SetNull).
     const count = await deletePhotoRows(tx, { coupleSpaceId, id });
     if (count > 0) await recordAudit(tx, { ...actor, action: "photo.delete", resource: { type: "photo", id } });

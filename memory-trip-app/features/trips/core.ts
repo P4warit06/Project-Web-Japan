@@ -1,5 +1,6 @@
 // Trip data logic (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
+import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
@@ -134,6 +135,7 @@ export async function updateTripFor(
 export async function deleteTripFor(db: Db, actor: Actor, id: string): Promise<boolean> {
   const { coupleSpaceId } = actor;
   return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
     // The lock lets an upload to this trip finish first, or fail: no photo can slip in unseen.
     const [trip] = await tx.$queryRaw<unknown[]>`
       SELECT 1 FROM "Trip" WHERE "id" = ${id} AND "coupleSpaceId" = ${coupleSpaceId} FOR UPDATE`;

@@ -1,6 +1,7 @@
 // Chat data logic (see places/core.ts for the design notes). One difference from the other
 // features: a chat is private to ONE person, so every query is limited to the user as well as
 // the couple. The partner gets nothing back, exactly like a stranger.
+import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { CHAT_ROLES, type ChatRole, type ChatTurn } from "@/lib/ai/provider";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
@@ -44,10 +45,10 @@ export async function listMessagesFor(
   return { ...page, items: page.items.reverse() };
 }
 
-/** The last `limit` messages, oldest first: what the bot gets to see. */
-export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number): Promise<ChatTurn[]> {
+/** The last `limit` messages, oldest first: what the bot gets to see. With `since`, nothing older. */
+export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number, since?: Date): Promise<ChatTurn[]> {
   const rows = await db.chatMessage.findMany({
-    where: ownedBy(owner),
+    where: { ...ownedBy(owner), createdAt: { gte: since } },
     select: { role: true, content: true },
     orderBy: { seq: "desc" },
     take: limit,
@@ -55,31 +56,75 @@ export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number): P
   return rows.reverse().map((m) => ({ role: toRole(m.role), content: m.content }));
 }
 
-/** Saves a message and its answer together: both or neither. Starts the chat if there is none.
- *  `lineMessageId` is set for messages from LINE and marks both rows (see schema.prisma). */
+/** The person's chat, for one change at a time: exchanges that arrive together do not get mixed, and
+ *  clearing and saving take turns. Starts the chat if there is none (not with an upsert: two of those
+ *  at the same moment collide). */
+async function lockChat(tx: Prisma.TransactionClient, { coupleSpaceId, userId }: ChatOwner) {
+  await tx.chatSession.createMany({ data: { coupleSpaceId, userId }, skipDuplicates: true });
+  const [chat] = await tx.$queryRaw<{ id: string; clears: number }[]>`
+    SELECT "id", "clears" FROM "ChatSession"
+    WHERE "coupleSpaceId" = ${coupleSpaceId} AND "userId" = ${userId} FOR NO KEY UPDATE`;
+  return chat;
+}
+
+/** How often this chat was cleared. Look before asking the bot, and hand it to saveExchangeFor. */
+export async function clearsFor(db: Db, { coupleSpaceId, userId }: ChatOwner): Promise<number> {
+  const chat = await db.chatSession.findUnique({
+    where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
+    select: { clears: true },
+  });
+  return chat?.clears ?? 0;
+}
+
+type SaveOptions = {
+  /** Set for messages from LINE; marks both rows (see schema.prisma). */
+  lineMessageId?: string;
+  /** What clearsFor() said before the bot was asked. */
+  clears?: number;
+};
+
+/** Saves a message and its answer together: both or neither. Null when the chat was cleared while the
+ *  answer was being written: whoever clears it wants this message gone too. */
 export async function saveExchangeFor(
   db: Db,
   owner: ChatOwner,
   content: string,
   reply: ChatTurn,
-  lineMessageId?: string,
-): Promise<[ChatMessageDTO, ChatMessageDTO]> {
-  const { coupleSpaceId, userId } = owner;
+  { lineMessageId, clears }: SaveOptions = {},
+): Promise<[ChatMessageDTO, ChatMessageDTO] | null> {
   return db.$transaction(async (tx) => {
-    const { id: sessionId } = await tx.chatSession.upsert({
-      where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
-      create: { coupleSpaceId, userId },
-      update: {},
-      select: { id: true },
-    });
+    const chat = await lockChat(tx, owner);
+    if (clears !== undefined && clears !== chat.clears) return null;
+    const sessionId = chat.id;
     const save = async (turn: ChatTurn) =>
       toMessageDTO(await tx.chatMessage.create({ data: { sessionId, lineMessageId, ...turn }, select: messageSelect }));
     return [await save({ role: "user", content }), await save(reply)];
   });
 }
 
-/** Deletes the messages for good (no "deleted" flag, no copy). Returns how many. */
+/** Deletes the messages for good (no "deleted" flag, no copy), and the one that is being answered right
+ *  now is not saved any more. Returns how many were deleted. */
 export async function clearHistoryFor(db: Db, owner: ChatOwner): Promise<number> {
-  const { count } = await db.chatMessage.deleteMany({ where: ownedBy(owner) });
-  return count;
+  return db.$transaction(async (tx) => {
+    const { id: sessionId } = await lockChat(tx, owner);
+    await tx.chatSession.update({ where: { id: sessionId }, data: { clears: { increment: 1 } } });
+    const { count } = await tx.chatMessage.deleteMany({ where: { sessionId } });
+    return count;
+  });
+}
+
+/** Since when this person has known that messages go to an AI company. `isNew`: nobody had told them
+ *  yet, and it is noted now, so the caller has to say it. */
+export async function noteAiFor(db: Db, userId: string): Promise<{ since: Date; isNew: boolean }> {
+  const { aiNoticeAt } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { aiNoticeAt: true } });
+  if (aiNoticeAt) return { since: aiNoticeAt, isNew: false };
+  const since = new Date();
+  await db.user.update({ where: { id: userId }, data: { aiNoticeAt: since } });
+  return { since, isNew: true };
+}
+
+/** The simple program has answered. It promises to send nothing anywhere, so what is written to it must
+ *  not go to a company later, when the real AI is switched on (again). */
+export async function forgetAiNoticeFor(db: Db, userId: string): Promise<void> {
+  await db.user.updateMany({ where: { id: userId, aiNoticeAt: { not: null } }, data: { aiNoticeAt: null } });
 }

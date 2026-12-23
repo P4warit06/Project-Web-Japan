@@ -277,6 +277,9 @@ describe("a stranger", () => {
   });
 });
 
+/** The tables of a client one by one, so that a test can break some of them. */
+const tables = ({ user, coupleMember, chatMessage, chatSession, aiMemory }: Db) => ({ user, coupleMember, chatMessage, chatSession, aiMemory });
+
 describe("hello", () => {
   it("says in Thai and English that it is a program and who may read along", async () => {
     await deliver(event("follow", ALEX, { follow: { isUnblocked: false } }), event("follow", STRANGER, {}));
@@ -288,6 +291,33 @@ describe("hello", () => {
     deps.realAi = true;
     await deliver(event("follow", ALEX, {}));
     expect(said()[0]).toMatch(/บริษัท AI[^]*an AI company/);
+  });
+});
+
+describe("a real AI, switched on later", () => {
+  it("tells everybody once before anything is sent, also who has known the bot for long", async () => {
+    await deliver(event("follow", ALEX, {}), text(ALEX, "thanks"));
+    deps.realAi = true;
+    const reply = vi.fn(async () => "Hi.");
+    deps.getProvider = () => ({ external: true, reply });
+    await deliver(text(ALEX, "a secret"));
+    expect(reply).not.toHaveBeenCalled();
+    expect(said().at(-1)).toMatch(/AI company[^]*have not sent/);
+    expect((await saved()).join()).not.toContain("a secret");
+
+    await deliver(text(ALEX, "good morning"));
+    expect(said().at(-1)).toBe("Hi.");
+    expect(JSON.stringify(reply.mock.lastCall)).not.toMatch(/thanks|a secret/);
+    await deliver(text(SAM, "hello")); // each person for themselves
+    expect(said().at(-1)).toMatch(/AI company/);
+  });
+
+  it("does not repeat what the hello has said", async () => {
+    deps.realAi = true;
+    deps.getProvider = () => ({ external: true, reply: async () => "Hi." });
+    await deliver(event("follow", ALEX, {}));
+    await deliver(text(ALEX, "good morning"));
+    expect(said().at(-1)).toBe("Hi.");
   });
 });
 
@@ -324,6 +354,18 @@ describe("somebody in danger", () => {
     expect(replies).toHaveLength(4);
     isSafetyText(said()[3]);
     expect(await saved()).toEqual([]);
+  });
+
+  it("gets them when only the AI notices, even if the database is gone by then", async () => {
+    quiet();
+    let gone = false;
+    const without = (table: object) =>
+      new Proxy(table, { get: (t, key) => (gone ? () => Promise.reject(new Error("down")) : Reflect.get(t, key)) });
+    deps.db = { ...tables(db), lineWebhookEvent: without(db.lineWebhookEvent), $transaction: () => Promise.reject(new Error("down")) } as unknown as Db;
+    deps.getProvider = () => provider(async () => ((gone = true), "[[SAFETY:SELF_HARM]]"));
+    await deliver(text(ALEX, "tonight I say goodbye to everything"));
+    expect(said()).toHaveLength(1);
+    isSafetyText(said()[0]);
   });
 
   it("gets them without a database, member or not", async () => {

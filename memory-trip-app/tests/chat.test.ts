@@ -29,7 +29,8 @@ beforeEach(async () => {
   other = { coupleSpaceId: s.b.space.id, userId: s.b.user.id };
 });
 
-const save = (owner: ChatOwner, text: string) => saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` });
+const save = async (owner: ChatOwner, text: string) =>
+  (await saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` }))!;
 /** What the page gets: the response, line by line. */
 async function linesOf(res: Response): Promise<ChatLine[]> {
   const lines: ChatLine[] = [];
@@ -57,9 +58,14 @@ describe("chat storage", () => {
   });
 
   it("uses one chat per person, even when the first messages arrive together", async () => {
-    await Promise.all(["a", "b", "c", "d"].map((x) => save(alex, x)));
-    expect(await db.chatSession.count({ where: { userId: alex.userId } })).toBe(1);
-    expect(await texts(alex)).toHaveLength(8);
+    for (let round = 0; round < 10; round++) {
+      await db.chatSession.deleteMany();
+      await Promise.all(["a", "b", "c", "d"].map((x) => save(alex, x)));
+      expect(await db.chatSession.count({ where: { userId: alex.userId } })).toBe(1);
+      const all = await texts(alex);
+      expect(all).toHaveLength(8);
+      for (let i = 0; i < 8; i += 2) expect(all[i + 1]).toBe(`re: ${all[i]}`); // every answer follows its message
+    }
   });
 
   it("pages backwards from the newest message", async () => {
@@ -201,7 +207,7 @@ describe("POST /api/chat/messages", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     deps.getProvider = () => broken;
     const res = await post({ content: "my private words" });
-    expect([res.status, (await res.json()).error]).toEqual([500, "errors.chatFailed"]);
+    expect([res.status, (await res.json()).error]).toEqual([500, "errors.botFailed"]);
     expect(await db.chatMessage.count()).toBe(0);
     expect(JSON.stringify(log.mock.calls)).not.toContain("private words");
     log.mockRestore();
@@ -239,7 +245,7 @@ describe("POST /api/chat/messages", () => {
       deps.getProvider = () => writing(["Go"], () => Promise.reject(new Error("broken")));
       expect(await linesOf(await post({ content: "hi" }))).toEqual([
         { text: "Go" },
-        { ok: false, error: "errors.chatFailed", status: 500 },
+        { ok: false, error: "errors.botFailed", status: 500 },
       ]);
       expect(await db.chatMessage.count()).toBe(0);
       log.mockRestore();
@@ -255,6 +261,45 @@ describe("POST /api/chat/messages", () => {
       expect(await texts(alex)).toEqual(["hi", "Good"]);
     });
 
+    it("saves nothing when the chat is cleared in the middle, not even in a brand-new chat", async () => {
+      for (const before of [[], ["earlier"]]) {
+        for (const words of before) await save(alex, words);
+        const end = Promise.withResolvers<string>();
+        deps.getProvider = () => writing(["Go"], () => end.promise);
+        const res = await post({ content: "I want to leave him" });
+        await clearHistoryFor(db, alex);
+        end.resolve("Good");
+        await linesOf(res);
+        await Promise.all(work);
+        expect(await texts(alex)).toEqual([]);
+        deps.getProvider = () => writing(["ok"]);
+        await exchangeOf(await post({ content: "later" })); // the next one is kept again
+        expect(await texts(alex)).toEqual(["later", "ok"]);
+        await clearHistoryFor(db, alex);
+      }
+    });
+
+    it("sends the company nothing that was written before the person knew about it", async () => {
+      const seen = vi.fn(async () => "ok");
+      const simple = () => writing(["simple"]);
+      const real = (): ChatProvider => ({ external: true, reply: seen });
+      const sent = () => (seen.mock.lastCall as unknown as [{ content: string }[]])[0].map((turn) => turn.content);
+      const say = async (content: string) => void (await exchangeOf(await post({ content })));
+
+      deps.getProvider = simple;
+      await say("only for the simple program");
+      deps.getProvider = real;
+      await say("one");
+      expect(sent()).toEqual(["one"]);
+      await say("two");
+      expect(sent()).toEqual(["one", "ok", "two"]);
+      deps.getProvider = simple; // switched off, and on again
+      await say("also only for the simple program");
+      deps.getProvider = real;
+      await say("three");
+      expect(sent()).toEqual(["three"]);
+    });
+
     it("shows the safety message, and never the marker, when the AI notices danger", async () => {
       const marker = SAFETY_MARKERS.self_harm;
       deps.getProvider = () => writing([...marker]);
@@ -267,7 +312,7 @@ describe("POST /api/chat/messages", () => {
 
     it("shows that safety message even when it cannot be saved", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      deps.db = { chatMessage: db.chatMessage, $transaction: () => Promise.reject(new Error("down")) } as unknown as typeof db;
+      deps.db = { chatMessage: db.chatMessage, chatSession: db.chatSession, user: db.user, $transaction: () => Promise.reject(new Error("down")) } as unknown as typeof db;
       deps.getProvider = () => writing([SAFETY_MARKERS.danger]);
       const [, reply] = await exchangeOf(await post({ content: "he took my keys" }));
       expect([reply.role, reply.content.includes("191")]).toEqual(["system", true]);
