@@ -2,16 +2,15 @@
 // The partner's chat and chatbot permissions are never read here, and nothing says that they exist.
 import type { Actor } from "@/features/audit/core";
 import type { Db } from "@/lib/db-client";
-import { numberedName } from "./file-names";
-
-/** One download may take 5 minutes (app/api/export/route.ts). 500 photos are about 250 MB, which
- *  needs a connection of 7 Mbit/s. A bigger book comes in several parts. */
-export const PHOTOS_PER_PART = 500;
-export const partsFor = (photoCount: number) => Math.max(1, Math.ceil(photoCount / PHOTOS_PER_PART));
+import { safeName } from "./file-names";
 
 export type ExportedBook = Awaited<ReturnType<typeof readBookFor>>;
 
-/** Reads the rows of all tables at one moment, and gives every photo its name in the ZIP. */
+/** Reads the rows of all tables at one moment, and gives every photo its name in the ZIP.
+ *
+ *  People unpack all parts of a large book into one folder, and between two parts somebody may
+ *  change the book. So the names are made of what does not change: the moment a photo was added, and
+ *  the order in which the trips were made. A new title gives a second copy, never a lost photo. */
 export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
   const [book, tripRows, photoRows, chat, allowed] = await db.$transaction(
@@ -24,7 +23,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
         where: { coupleSpaceId },
         orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, ...oldestFirst],
         select: {
-          id: true, title: true, description: true, startDate: true, endDate: true,
+          id: true, title: true, description: true, startDate: true, endDate: true, createdAt: true,
           places: { orderBy: oldestFirst, select: { name: true, address: true, note: true, latitude: true, longitude: true } },
           memories: {
             orderBy: [{ happenedAt: "asc" }, { id: "asc" }],
@@ -50,12 +49,15 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   );
 
   const photosByTrip = Map.groupBy(photoRows, (photo) => photo.tripId);
-  const trips = tripRows.map((trip, i) => {
-    const folder = `photos/${numberedName(i + 1, 2, trip.title)}`;
+  const oldestTripFirst = tripRows.toSorted((a, b) => +a.createdAt - +b.createdAt || (a.id < b.id ? -1 : 1));
+  const trips = tripRows.map((trip) => {
+    const number = String(oldestTripFirst.indexOf(trip) + 1).padStart(2, "0");
+    const folder = `photos/${safeName(number, trip.title)}`;
     const titles = new Map(trip.memories.map((memory) => [memory.id, memory.title]));
-    const photos = (photosByTrip.get(trip.id) ?? []).map((photo, n) => ({
+    const rows = photosByTrip.get(trip.id) ?? [];
+    const photos = rows.map((photo, i) => ({
       ...photo,
-      file: `${folder}/${numberedName(n + 1, 3, titles.get(photo.memoryEntryId ?? ""))}.webp`,
+      file: `${folder}/${safeName(momentAdded(rows, i), titles.get(photo.memoryEntryId ?? ""))}.webp`,
     }));
     const memories = trip.memories.map((memory) => ({
       ...memory,
@@ -77,4 +79,12 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
       memories: allowed.map(({ memory }) => ({ trip: memory.trip.title, title: memory.title })),
     },
   };
+}
+
+/** "2026-12-23 17.13.57.123" (UTC, as in data.json). Photos of the same millisecond get "-2", "-3". */
+function momentAdded(rows: { createdAt: Date }[], i: number): string {
+  const moment = rows[i].createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");
+  let first = i;
+  while (first > 0 && +rows[first - 1].createdAt === +rows[i].createdAt) first--;
+  return first === i ? moment : `${moment}-${i - first + 1}`;
 }

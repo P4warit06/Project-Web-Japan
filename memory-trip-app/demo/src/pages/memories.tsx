@@ -134,7 +134,7 @@ export function MemoryPage({ memoryId }: { memoryId: string }) {
           id={memory.id}
           triggerLabel={t("memories.delete")}
           title={t("memories.delete.title")}
-          body={t("memories.delete.body", { title: memory.title })}
+          body={t(memory.media.length > 0 ? "memories.delete.bodyPhotos" : "memories.delete.body", { title: memory.title })}
           confirmLabel={t("memories.delete.confirm")}
           pendingLabel={t("common.deleting")}
           cancelLabel={t("common.cancel")}

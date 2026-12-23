@@ -12,6 +12,7 @@ const goodProd: Env = {
   R2_SECRET_ACCESS_KEY: "secret",
   R2_BUCKET: "memory-trip-photos",
   NEXT_PUBLIC_APP_URL: "https://keepmemoryiceandjapan.vercel.app",
+  CRON_SECRET: GOOD_SECRET,
   LINE_CHANNEL_ID: "1234567890",
   LINE_LIFF_ID: "1234567890-AbcdEfgh",
 };
@@ -31,6 +32,11 @@ describe("catches the mistakes that break or endanger a deployment", () => {
     expect(level(run({ ...goodProd, DATABASE_URL: "mysql://u:p@h/db" }), "database-url")).toBe("fail");
     expect(level(run({ ...goodProd, DATABASE_URL: "postgresql://u:p@localhost:5432/db" }), "database-url")).toBe("fail");
     expect(level(run({ ...goodProd, DATABASE_URL: "postgresql://u:p@localhost:5432/db" }, "local"), "database-url")).toBe("pass");
+  });
+  it("warns when the daily clean-up cannot run, only on production", () => {
+    expect(level(run({ ...goodProd, CRON_SECRET: undefined }), "cron-secret")).toBe("warn");
+    expect(level(run({ ...goodProd, CRON_SECRET: "short" }), "cron-secret")).toBe("warn");
+    expect(level(run({ ...goodProd, CRON_SECRET: undefined }, "preview"), "cron-secret")).toBeUndefined();
   });
   it("warns about missing SSL or a non-pooled app URL, fails a pooled DIRECT_URL", () => {
     const noSsl = { ...goodProd, DATABASE_URL: "postgresql://u:p@ep-1-pooler.neon.tech/db" };

@@ -15,6 +15,7 @@ const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   LOGIN_PATH,
   "/api/auth/line", // checks the ID token with LINE
   "/api/line/webhook", // checks LINE's signature on every call
+  "/api/cron/cleanup", // checks CRON_SECRET
 ]);
 
 export function proxy(request: NextRequest) {

@@ -94,6 +94,15 @@ export function evaluateEnv(env: Env, target: Target, nodeVersion: string): Resu
     }
   }
 
+  // ---- daily clean-up
+  if (has(env.CRON_SECRET)) {
+    out.push(env.CRON_SECRET!.length >= 16
+      ? r("cron-secret", "pass", "CRON_SECRET is set, so the daily clean-up can run")
+      : r("cron-secret", "warn", "CRON_SECRET is shorter than 16 characters", "Generate one: openssl rand -base64 32"));
+  } else if (target === "production") {
+    out.push(r("cron-secret", "warn", "CRON_SECRET is missing, so the daily clean-up never runs", "Photo files that could not be deleted at once then wait for the next deletion. After the whole book was deleted, that never comes and they stay stored. openssl rand -base64 32"));
+  }
+
   // ---- mock login
   const dev = env.ALLOW_DEV_LOGIN;
   if (target === "production" && has(dev)) {

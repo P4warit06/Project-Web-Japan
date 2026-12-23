@@ -17,6 +17,8 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
 | Trips, places, memories, tags | Database |
 | Your chat, and which memories the bot may use | Database |
+| When you were told that messages go to an AI company | Database |
+| A person who has entered your invite code: LINE user ID and name, until you say yes or no, 7 days at most | Database |
 | Photos: one large and one small copy of each | File storage at [Cloudflare R2](https://developers.cloudflare.com/r2/reference/data-security/) |
 | A short log of important events (see below) | Database |
 | How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
@@ -40,7 +42,7 @@ There are no ads, and the app has no tracking or statistics about you.
 | [Neon](https://neon.com/security) | Keeps the database. |
 | [Cloudflare](https://developers.cloudflare.com/r2/reference/data-security/) | Keeps the photos. |
 | LINE | Knows that you use this app when you sign in with LINE. If you talk to the bot inside LINE, those messages are also in LINE. |
-| An AI company, only if the real chatbot is switched on | Gets what you write to the bot, and the memories you allow it to use. [CHATBOT.md](CHATBOT.md) explains this part. |
+| An AI company, only if the real chatbot is switched on | Gets what you write to the bot, your name in the app, and the memories you allow it to use. [CHATBOT.md](CHATBOT.md) explains this part. |
 
 ## How long it stays
 
@@ -48,6 +50,7 @@ There are no ads, and the app has no tracking or statistics about you.
 |---|---|
 | Trips, places, memories, photos, chat | Until you delete them |
 | The log | One year |
+| An invite code, and who has entered it | Until it is used or cancelled, about 7 days at most |
 | Error messages of the app at Vercel. They are written so that they hold no names, texts or photos | [One hour](https://vercel.com/docs/logs/runtime) on the free plan |
 | Photos you have looked at, in your own browser | Up to one day |
 
@@ -57,21 +60,21 @@ It answers "who deleted this trip, and when?". It holds the time, the person, th
 
 These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request.
 
-Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. Only someone with the password for the database can read it.
+Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. The app only looks up in it what concerns you both, to tell you that your partner wants to keep the book or has left it. Everything else can only be read by someone with the password for the database.
 
 ## Download everything
 
 *Settings → Your data → Download.* You get a ZIP file ([how to open one](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/zip-and-unzip-files)) with:
 
-- `photos`: all photos in full size, one folder for each trip
+- `photos`: all photos as the app keeps them, one folder for each trip. A name begins with the date and time at which the photo was added ([UTC](https://en.wikipedia.org/wiki/Coordinated_Universal_Time)). The app makes large photos smaller when you add them (at most 2048 pixels on the long side), so keep your originals too
 - `memories.txt`: trips, places and memories, to read
 - `data.json`: the same for computer programs, and **your own** chat and bot settings
-- `README.txt`: what is inside, and which photos could not be found, if any
+- `README.txt`: how it is arranged, and which photos could not be found, if any
 
 Your partner's chat is not in it. Your own chat is, so delete `data.json` before you give the folder to anyone.
 
-- A book with more than 500 photos comes in parts. Unpack them all into the same folder.
-- You can download five times an hour.
+- A book with more than 500 photos comes in parts. Download all of them before you leave the page, and unpack them into the same folder. If one of you changes something in between, a photo can be in there twice, but none is missing.
+- You can download everything five times an hour.
 - If the connection breaks, the browser shows that the download failed. Start it again.
 - The browser inside LINE cannot always save files. Open the site in Safari or Chrome.
 
@@ -91,12 +94,12 @@ This needs both of you.
 
 1. One of you asks: *Settings → Your data → Leave or delete the book*.
 2. The other one sees the question on the home page and can keep the book or agree. There is no time limit, and no answer means that nothing is deleted.
-3. Until then, the one who asked can take it back.
+3. Until then, the one who asked can take it back. If the other one keeps the book, *Settings* says so for seven days.
 4. If the other one agrees, everything is deleted at once: trips, places, memories, photos, the log, both chats and both accounts.
 
 ## What can remain for a while after a deletion
 
-- **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files and tries again after the next deletion. Whoever runs the app can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
+- **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files. It tries again after the next deletion and once a day, also when nobody is left in the book. The person who runs the app has to switch the daily run on ([`CRON_SECRET`](DEPLOY.md#3-vercel-project)), and can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
 - **The database** at Neon can be set back to an earlier moment for up to [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan (longer on a paid plan). After that, deleted entries are gone there too.
 - **Your browser** can keep photos you have looked at for up to a day. Clearing the browser data removes them at once.
 - **Copies made by hand:** whoever runs the app may keep [backups](DEPLOY.md#7-backups) of the database and the photos. The app does not know about them and cannot delete them. Ask that person, and agree on how long they are kept.

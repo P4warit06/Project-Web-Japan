@@ -7,10 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/features/auth/dal";
 import { createMediaFor } from "@/features/media/core";
 import { createMemoryFor } from "@/features/memories/core";
-import { PHOTOS_PER_PART } from "@/features/privacy/export-data";
-import { numberedName } from "@/features/privacy/file-names";
+import { MAX_PHOTOS_IN_PART, partBordersFor, partQuery, PHOTOS_PER_PART, readPart } from "@/features/privacy/export-parts";
+import { safeName } from "@/features/privacy/file-names";
 import { handleExport, type ExportDeps } from "@/features/privacy/http";
-import { MemoryRateLimiter } from "@/lib/security/rate-limit";
+import { deleteMediaFor } from "@/features/media/core";
+import { deleteTripFor, updateTripFor } from "@/features/trips/core";
+import { DbRateLimiter } from "@/lib/security/shared-rate-limit";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 import { makeJpeg } from "./support/images";
 import { TestStorage } from "./support/storage";
@@ -31,7 +33,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "mt-export-"));
   storage = new TestStorage(dir);
   user = { id: s.a.user.id, displayName: "User A", coupleSpaceId: s.a.space.id };
-  deps = { getUser: async () => user, getLocale: async () => "en", db, storage, limiter: new MemoryRateLimiter(5, 60_000) };
+  deps = { getUser: async () => user, getLocale: async () => "en", db, storage, limiter: (limit) => new DbRateLimiter(db, "export", limit, 60_000) };
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
@@ -39,12 +41,14 @@ const upload = async (tripId = s.a.trip.id, memoryId: string | null = null, coup
   createMediaFor(db, storage, { coupleSpaceId, userId }, { tripId, memoryId, file: await makeJpeg(64, 48) });
 const request = (query = "", origin: string | null = "http://app.test") =>
   handleExport(new Request(`http://app.test/api/export${query}`, { method: "POST", headers: { host: "app.test", ...(origin && { origin }) } }), deps);
+/** The moment a photo was added, as it stands in its name. */
+const added = ({ createdAt }: { createdAt: Date }) => createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");
 const bytes = async (query = "") => Buffer.from(await (await request(query)).arrayBuffer());
 const chat = (userId: string, content: string, role = "user") =>
   db.chatSession.create({ data: { coupleSpaceId: s.a.space.id, userId, memoryEnabled: false, messages: { create: { role, content } } } });
 
 describe("what is in the ZIP", () => {
-  it("holds everything that is ours: trips, places, memories with tags, and all photos in full size", async () => {
+  it("holds everything that is ours: trips, places, memories with tags, and all photos as they are stored", async () => {
     await db.trip.update({ where: { id: s.a.trip.id }, data: { title: "Kyoto / Nara", startDate: new Date("2026-04-01"), endDate: new Date("2026-04-05") } });
     await upload(s.a.trip.id, s.a.memory.id);
     await upload();
@@ -55,9 +59,9 @@ describe("what is in the ZIP", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
 
     const files = openZip(Buffer.from(await res.arrayBuffer()));
-    const photos = ["photos/01 Kyoto Nara/001 Memory A.webp", "photos/01 Kyoto Nara/002.webp"];
-    expect([...files.keys()]).toEqual(["data.json", "memories.txt", ...photos, "README.txt"]);
     const stored = await db.mediaAsset.findMany({ where: { coupleSpaceId: s.a.space.id }, orderBy: { createdAt: "asc" } });
+    const photos = [`photos/01 Kyoto Nara/${added(stored[0])} Memory A.webp`, `photos/01 Kyoto Nara/${added(stored[1])}.webp`];
+    expect([...files.keys()]).toEqual(["data.json", "memories.txt", ...photos, "README.txt"]);
     for (const [i, file] of photos.entries()) expect(files.get(file)!.equals((await storage.get(stored[i].storageKey))!)).toBe(true);
 
     const data = JSON.parse(files.get("data.json")!.toString());
@@ -77,6 +81,7 @@ describe("what is in the ZIP", () => {
     const readme = openZip(await bytes()).get("README.txt")!;
     expect(readme.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf])); // the UTF-8 mark
     expect(readme.toString()).toContain("ดาวน์โหลดให้ User A");
+    expect(readme.toString()).toContain("ด้านยาวไม่เกิน 2048 พิกเซล");
   });
 
   it("works for an empty book", async () => {
@@ -91,10 +96,10 @@ describe("what is in the ZIP", () => {
     const names = [...openZip(await bytes()).keys()].filter((name) => name.startsWith("photos/"));
     expect(names).toHaveLength(titles.length);
     for (const name of names) {
-      expect(name).toMatch(/^photos\/\d\d( [^/\\:*?"<>|\p{C}]*[^ .])?\/001\.webp$/u);
+      expect(name).toMatch(/^photos\/\d\d( [^/\\:*?"<>|\p{C}]*[^ .])?\/[\d-]{10} [\d.]{12}\.webp$/u);
       expect(name).not.toContain("..");
     }
-    expect(names).toContain("photos/08 ทริปฮอกไกโดหน้าหนาว ❄️/001.webp");
+    expect(names.some((name) => name.startsWith("photos/08 ทริปฮอกไกโดหน้าหนาว ❄️/"))).toBe(true);
   });
 });
 
@@ -137,11 +142,11 @@ describe("SECURITY: what must never be in the ZIP", () => {
 describe("when something fails", () => {
   it("a photo that is missing in the storage is named in the README, the rest is complete", async () => {
     const [gone] = [await upload(), await upload()];
-    const { storageKey } = await db.mediaAsset.findUniqueOrThrow({ where: { id: gone.id } });
-    await storage.delete(storageKey);
+    const row = await db.mediaAsset.findUniqueOrThrow({ where: { id: gone.id } });
+    await storage.delete(row.storageKey);
     const files = openZip(await bytes());
-    expect([...files.keys()].filter((name) => name.startsWith("photos/"))).toEqual(["photos/01 Trip A/002.webp"]);
-    expect(files.get("README.txt")!.toString()).toMatch(/missing here:\nphotos\/01 Trip A\/001\.webp\n$/);
+    expect([...files.keys()].filter((name) => name.startsWith("photos/"))).toHaveLength(1);
+    expect(files.get("README.txt")!.toString()).toMatch(new RegExp(`missing here:\nphotos/01 Trip A/${added(row)}\\.webp\n$`));
   });
 
   it("a storage that fails in the middle breaks the download, it never looks complete", async () => {
@@ -155,7 +160,7 @@ describe("when something fails", () => {
     };
     await expect(readAll()).rejects.toThrow("storage is down");
     const partial = Buffer.concat(chunks);
-    expect(partial.includes("photos/01 Trip A/001.webp")).toBe(true);
+    expect(partial.includes("photos/01 Trip A/")).toBe(true);
     expect(() => openZip(partial)).toThrow("not a complete ZIP");
   });
 
@@ -167,25 +172,112 @@ describe("when something fails", () => {
 });
 
 describe("a book with more photos than one download can carry", () => {
-  it("comes in parts that together hold every photo once, under the same names", async () => {
-    await upload();
-    const row = await db.mediaAsset.findFirstOrThrow();
-    const later = Array.from({ length: PHOTOS_PER_PART + 1 }, (_, i) => ({
-      ...row, id: undefined, storageKey: `x/${i}.webp`, thumbnailKey: `x/${i}-thumb.webp`, createdAt: new Date(row.createdAt.getTime() + i + 1),
-    }));
-    await db.mediaAsset.createMany({ data: later });
+  const START = Date.UTC(2026, 0, 1);
+  const addPhotos = (tripId: string, count: number, from: number, name: string) =>
+    db.mediaAsset.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        coupleSpaceId: s.a.space.id, tripId, uploadedById: s.a.user.id, storageKey: `${name}/${i}`, thumbnailKey: `${name}/${i}t`,
+        mimeType: "image/webp", sizeBytes: 1, width: 1, height: 1, createdAt: new Date(from + i * 1000),
+      })),
+    });
+  const borders = () => partBordersFor(db, s.a.space.id);
+  /** Downloads one part, and returns the names of the photos in it with what is in them: their storage key. */
+  const part = async (from: number[], number: number) => {
+    const files = [...openZip(await bytes(`?${partQuery(from, number)}`))];
+    return new Map(files.filter(([name]) => name.startsWith("photos/")).map(([name, content]) => [name, content.toString()]));
+  };
+  /** Unpacks parts into one folder: a file with the same name replaces the one before. */
+  const unpacked = (...parts: Map<string, string>[]) => new Set(new Map(parts.flatMap((files) => [...files])).values());
+  const keysInBook = async () => (await db.mediaAsset.findMany({ where: { coupleSpaceId: s.a.space.id } })).map((row) => row.storageKey);
+  let later: { id: string };
+
+  // 700 photos: "Osaka" (400), then "Kyoto" (300), added in this order and with the dates in this order.
+  beforeEach(async () => {
     storage.get = async (key) => Buffer.from(key);
-    const parts = [openZip(await bytes("?part=1")), openZip(await bytes("?part=2"))];
-    const photos = parts.map((files) => [...files.keys()].filter((name) => name.startsWith("photos/")));
-    expect(photos.map((names) => names.length)).toEqual([PHOTOS_PER_PART, 2]);
-    expect(new Set(photos.flat()).size).toBe(PHOTOS_PER_PART + 2);
-    expect(photos[1]).toEqual(["photos/01 Trip A/501.webp", "photos/01 Trip A/502.webp"]);
-    expect(parts[1].get("README.txt")!.toString()).toContain("part 2 of 2");
-    expect((await request("?part=2")).headers.get("content-disposition")).toContain("-part-2-of-2.zip");
+    await db.trip.update({ where: { id: s.a.trip.id }, data: { title: "Osaka", startDate: new Date("2025-01-01") } });
+    later = await db.trip.create({ data: { coupleSpaceId: s.a.space.id, title: "Kyoto", startDate: new Date("2025-06-01") } });
+    await addPhotos(s.a.trip.id, 400, START, "osaka");
+    await addPhotos(later.id, 300, START + 3600_000, "kyoto");
   });
 
-  it.each(["0", "2", "1.5", "x", "-1"])("a part that does not exist (%s) is refused", async (part) => {
-    const res = await request(`?part=${part}`);
+  it("comes in parts that together hold every photo once", async () => {
+    const page = await borders();
+    expect(page).toEqual([START + 3600_000 + 100_000]); // the 501st photo
+    const [first, second] = [await part(page, 1), await part(page, 2)];
+    expect([first.size, second.size]).toEqual([PHOTOS_PER_PART, 200]);
+    expect(unpacked(first, second)).toEqual(new Set(await keysInBook()));
+    const files = openZip(await bytes(`?${partQuery(page, 2)}`));
+    expect(files.get("README-part-2-of-2.txt")!.toString()).toContain("part 2 of 2");
+    expect((await request(`?${partQuery(page, 2)}`)).headers.get("content-disposition")).toContain("-part-2-of-2.zip");
+  });
+
+  const changes: [string, () => Promise<unknown>][] = [
+    ["the date of a trip is corrected", () => updateTripFor(db, s.a.space.id, later.id, { title: "Kyoto", description: null, startDate: new Date("2024-06-01"), endDate: null })],
+    ["a trip gets a new name", () => updateTripFor(db, s.a.space.id, later.id, { title: "Nara", description: null, startDate: null, endDate: null })],
+    ["a photo of the first part is deleted", async () => {
+      const first = await db.mediaAsset.findFirstOrThrow({ where: { storageKey: "osaka/0" } });
+      await deleteMediaFor(db, { coupleSpaceId: s.a.space.id, userId: partner.id }, first.id);
+    }],
+    ["the photo at the border is deleted", async () => {
+      const atBorder = await db.mediaAsset.findFirstOrThrow({ where: { storageKey: "kyoto/100" } });
+      await deleteMediaFor(db, { coupleSpaceId: s.a.space.id, userId: partner.id }, atBorder.id);
+    }],
+    ["the first trip is deleted, with 400 photos", () => deleteTripFor(db, { coupleSpaceId: s.a.space.id, userId: partner.id }, s.a.trip.id)],
+    ["a photo is added", () => addPhotos(s.a.trip.id, 1, Date.now(), "new")],
+  ];
+  it.each(changes)("no photo is lost when, between two parts, %s", async (_, change) => {
+    const page = await borders();
+    const first = await part(page, 1);
+    await change();
+    const second = await part(page, 2);
+    const have = unpacked(first, second);
+    expect((await keysInBook()).filter((key) => !have.has(key))).toEqual([]);
+    expect(second.size).toBeGreaterThan(0);
+  });
+
+  it("two photos of the same moment never share a name, and are never cut apart", async () => {
+    await db.mediaAsset.updateMany({ where: { storageKey: { in: ["kyoto/98", "kyoto/99", "kyoto/100"] } }, data: { createdAt: new Date(START + 3600_000 + 100_000) } });
+    const page = await borders();
+    const [first, second] = [await part(page, 1), await part(page, 2)];
+    expect([first.size, second.size]).toEqual([498, 202]);
+    expect(unpacked(first, second).size).toBe(700);
+  });
+
+  it("asks to look again when many photos were added since the page was opened", async () => {
+    const page = await borders();
+    await addPhotos(s.a.trip.id, MAX_PHOTOS_IN_PART - 200 + 1, Date.now(), "new");
+    const res = await request(`?${partQuery(page, 2)}`);
+    expect([res.status, res.headers.get("location")]).toEqual([303, "/settings?data=changed#your-data"]);
+  });
+
+  it("the whole book can be downloaded five times an hour, however many parts it has", async () => {
+    const page = await borders();
+    for (let i = 0; i < 10; i++) expect((await request(`?${partQuery(page, (i % 2) + 1)}`)).status).toBe(200);
+    expect((await request(`?${partQuery(page, 1)}`)).headers.get("location")).toBe("/settings?data=too-many#your-data");
+  });
+
+  it("borders in the address choose a time, never whose photos", async () => {
+    await upload(s.b.trip.id, null, s.b.space.id, s.b.user.id);
+    const res = await request("?part=2&borders=1"); // all 700 at once
+    expect(res.headers.get("location")).toBe("/settings?data=changed#your-data");
+    const kyoto = await part([1, START + 3600_000], 3);
+    expect(new Set([...kyoto.values()].map((key) => key.split("/")[0]))).toEqual(new Set(["kyoto"]));
+  });
+});
+
+describe("readPart", () => {
+  it("knows the first, a middle and the last part", () => {
+    expect(readPart(new URLSearchParams())).toEqual({ number: 1, parts: 1, from: -Infinity, to: Infinity });
+    const read = (number: number) => readPart(new URLSearchParams(partQuery([10, 20], number)));
+    expect([read(1), read(2), read(3)]).toEqual([
+      { number: 1, parts: 3, from: -Infinity, to: 10 },
+      { number: 2, parts: 3, from: 10, to: 20 },
+      { number: 3, parts: 3, from: 20, to: Infinity },
+    ]);
+  });
+  it.each(["part=0", "part=2", "part=1.5", "part=x", "part=-1", "part=1&borders=x", "part=1&borders=1,,2", "part=1&borders=20,10", "part=1&borders=10,10", "part=1&borders=1.5", "part=1&borders=-5"])("refuses %s", async (query) => {
+    expect(readPart(new URLSearchParams(query))).toBeNull();
+    const res = await request(`?${query}`);
     expect([res.status, res.headers.get("location")]).toEqual([303, "/settings?data=changed#your-data"]);
     expect(await db.auditLog.count()).toBe(0);
   });
@@ -216,11 +308,11 @@ describe("who may download, and how often", () => {
   });
 });
 
-describe("numberedName", () => {
+describe("safeName", () => {
   it("never cuts a Thai letter from its vowel and tone mark, or an emoji in half", () => {
-    const thai = numberedName(1, 2, `${"ก".repeat(59)}กี่`);
+    const thai = safeName("01", `${"ก".repeat(59)}กี่`);
     expect(thai).toBe(`01 ${"ก".repeat(59)}`);
-    expect(numberedName(1, 2, `${"a".repeat(59)}😀`)).toBe(`01 ${"a".repeat(59)}`);
-    expect(Buffer.byteLength(numberedName(999, 3, "ก".repeat(200)))).toBeLessThan(255);
+    expect(safeName("01", `${"a".repeat(59)}😀`)).toBe(`01 ${"a".repeat(59)}`);
+    expect(Buffer.byteLength(safeName("2026-12-23 17.13.57.123-10", "ก".repeat(200)))).toBeLessThan(255);
   });
 });

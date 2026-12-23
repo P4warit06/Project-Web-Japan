@@ -13,6 +13,7 @@ import {
   getBookStateFor,
   leaveBookFor,
   requestBookDeletionFor,
+  wasDeclinedFor,
 } from "@/features/privacy/core";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 import { makeJpeg } from "./support/images";
@@ -187,12 +188,41 @@ describe("deleting the book needs both", () => {
     expect(await bookOf(owner)).not.toBeNull();
   });
 
-  it("taking back and declining both end the request, and the log says who did it", async () => {
+  it("the one who asked hears for 7 days that the partner wants to keep the book, and nobody else", async () => {
+    const declined = async () => [await wasDeclinedFor(db, owner), await wasDeclinedFor(db, partner), await wasDeclinedFor(db, stranger)];
+    const nobody = [false, false, false];
+    expect(await declined()).toEqual(nobody);
     await requestBookDeletionFor(db, owner);
-    await cancelBookDeletionFor(db, owner);
+    expect(await declined()).toEqual(nobody);
+    await cancelBookDeletionFor(db, partner);
+    expect(await declined()).toEqual([true, false, false]);
+    const entries = { action: "book.delete-cancel", coupleSpaceId: owner.coupleSpaceId };
+    const days = (n: number) => new Date(Date.now() - n * 24 * 60 * 60_000);
+    await db.auditLog.updateMany({ where: { action: "book.delete-request" }, data: { createdAt: days(8) } });
+    await db.auditLog.updateMany({ where: entries, data: { createdAt: days(6.9) } });
+    expect(await declined()).toEqual([true, false, false]);
+    await db.auditLog.updateMany({ where: entries, data: { createdAt: days(7.1) } });
+    expect(await declined()).toEqual(nobody);
+
+    await requestBookDeletionFor(db, owner); // asked again: that answer is old
+    await cancelBookDeletionFor(db, owner); // and taken back: the partner has not answered
+    expect(await declined()).toEqual(nobody);
+  });
+
+  it("whoever comes after a partner who has left is not blamed for the old answer", async () => {
     await requestBookDeletionFor(db, owner);
     await cancelBookDeletionFor(db, partner);
-    await cancelBookDeletionFor(db, partner); // nothing to cancel: no line
+    await leaveBookFor(db, partner, STAYS);
+    expect(await wasDeclinedFor(db, owner)).toBe(false);
+  });
+
+  it("taking back and declining both end the request, and the log says who did it", async () => {
+    expect(await requestBookDeletionFor(db, owner)).toBe("asked");
+    expect(await requestBookDeletionFor(db, partner)).toBe("changed"); // the owner was first
+    expect(await cancelBookDeletionFor(db, owner)).toBe("taken-back");
+    expect(await requestBookDeletionFor(db, owner)).toBe("asked");
+    expect(await cancelBookDeletionFor(db, partner)).toBe("kept");
+    expect(await cancelBookDeletionFor(db, partner)).toBe("changed"); // nothing to cancel: no line
     expect(await getBookStateFor(db, partner)).toMatchObject({ deletionRequest: null });
     expect(await actions()).toEqual([
       ["book.delete-request", owner.userId],

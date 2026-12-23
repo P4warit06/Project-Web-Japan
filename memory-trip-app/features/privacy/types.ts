@@ -8,9 +8,9 @@ export type BookState = {
 /** `mine`: how many of the photos this person has added. */
 export type PhotoTotals = { count: number; bytes: number; mine: number };
 
-/** What the page says after a redirect: too many downloads, a download that did not start, or
- *  something that is no longer the way the page had shown it. */
-export const DATA_MESSAGES = ["too-many", "failed", "changed"] as const;
+/** What the page says after an action. Not done: too many downloads, a download that did not start, or
+ *  something that is no longer the way the page had shown it. Done: the last three. */
+export const DATA_MESSAGES = ["too-many", "failed", "changed", "asked", "kept", "taken-back"] as const;
 export type DataMessage = (typeof DATA_MESSAGES)[number];
 
 export const DATA_SECTION_ID = "your-data";

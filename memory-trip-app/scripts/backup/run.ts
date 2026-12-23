@@ -3,8 +3,7 @@
 //   npm run backup:restore -- --from ~/memory-trip-backups/2026-12-23T20-15-00 --env-file .env.restore
 // Without --env-file it uses .env.local. Exit code 1 if anything is missing or fails.
 import { parseArgs } from "node:util";
-import { config } from "dotenv";
-import { getStorage } from "@/lib/storage";
+import { databaseAndStorage, readSettings } from "../settings";
 import { backup, restore } from "./backup";
 
 const USAGE = "Use: npm run backup -- --to <folder>   or: npm run backup:restore -- --from <folder of one backup>";
@@ -18,18 +17,17 @@ function report({ files, missing }: { files: number; missing: string[] }) {
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { to: { type: "string" }, from: { type: "string" }, "env-file": { type: "string" } } });
-  const file = values["env-file"];
-  const { error } = config(file ? { path: file, override: true, quiet: true } : { path: [".env.local", ".env"], quiet: true });
-  if (file && error) throw new Error(`Cannot read ${file}`);
-  const databaseUrl = process.env.DIRECT_URL || process.env.DATABASE_URL; // pg_dump does not work through Neon's pooler
-  if (!databaseUrl) throw new Error("DATABASE_URL is not set");
+  const settings = readSettings(values["env-file"]);
+  const DATABASE_URL = settings.DIRECT_URL || settings.DATABASE_URL; // pg_dump does not work through Neon's pooler
+  const { databaseUrl, storage } = databaseAndStorage({ ...settings, DATABASE_URL });
+  console.log(`Database: ${new URL(databaseUrl).host}, photos: ${settings.STORAGE_PROVIDER}`);
 
   if (positionals[0] === "create" && values.to) {
-    const { folder, ...photos } = await backup(databaseUrl, getStorage(), values.to);
+    const { folder, ...photos } = await backup(databaseUrl, storage, values.to);
     console.log(`Backup: ${folder}`);
     report(photos);
   } else if (positionals[0] === "restore" && values.from) {
-    report(await restore(databaseUrl, getStorage(), values.from));
+    report(await restore(databaseUrl, storage, values.from));
     console.log("The database is restored.");
   } else throw new Error(USAGE);
 }

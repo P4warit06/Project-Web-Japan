@@ -74,6 +74,7 @@ References: [Monorepos / Root Directory](https://vercel.com/docs/monorepos), [En
 | `SESSION_SECRET` | new random value | another random value | `openssl rand -base64 32`. Never reuse between environments |
 | `STORAGE_PROVIDER` | `r2` | `r2` | Required: Vercel has no persistent disk, `local` is refused on Vercel |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | production bucket | preview bucket | |
+| `CRON_SECRET` | new random value | leave unset | `openssl rand -base64 32`. Once a day Vercel calls `/api/cron/cleanup` with it ([how that works](https://vercel.com/docs/cron-jobs/manage-cron-jobs)). The call deletes photo files that could not be deleted earlier, and old log entries, invites and counters. Without the variable it never runs: if the photo storage was down while the whole book was deleted, the photos stay there |
 | `LINE_CHANNEL_ID`, `LINE_LIFF_ID` | from [LINE-SETUP.md](LINE-SETUP.md), part 1 | leave unset | Without them nobody can sign in on Production. The second begins with the first |
 | `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | only for the bot in LINE | leave unset | [LINE-SETUP.md](LINE-SETUP.md), part 2 |
 | `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | only for a real AI | leave unset | [CHATBOT.md](CHATBOT.md) |

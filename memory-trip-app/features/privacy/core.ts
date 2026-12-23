@@ -33,6 +33,21 @@ export async function getBookStateFor(db: Db, { coupleSpaceId, userId }: Actor):
   };
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Has the partner, in the last 7 days, answered this person's request with "keep the book"? */
+export async function wasDeclinedFor(db: Db, { coupleSpaceId, userId }: Actor): Promise<boolean> {
+  const [last, before] = await db.auditLog.findMany({
+    where: { coupleSpaceId, action: { in: ["book.delete-request", "book.delete-cancel"] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 2,
+    select: { action: true, userId: true, createdAt: true },
+  });
+  if (last?.action !== "book.delete-cancel" || before?.action !== "book.delete-request") return false;
+  const byPartner = last.userId !== null && last.userId !== userId; // null: that person has left
+  return byPartner && before.userId === userId && last.createdAt.getTime() > Date.now() - 7 * DAY_MS;
+}
+
 export async function getPhotoTotalsFor(db: Db, { coupleSpaceId, userId }: Actor): Promise<PhotoTotals> {
   const [all, mine] = await Promise.all([
     db.mediaAsset.aggregate({ where: { coupleSpaceId }, _count: true, _sum: { sizeBytes: true } }),
@@ -74,25 +89,28 @@ export async function leaveBookFor(
 
 /** Asks the partner to agree to deleting the book. Nothing is deleted yet. Of two requests at the
  *  same moment the first one counts; the other person then has to agree to it. */
-export async function requestBookDeletionFor(db: Db, actor: Actor): Promise<void> {
-  await db.$transaction(async (tx) => {
+export async function requestBookDeletionFor(db: Db, actor: Actor): Promise<"asked" | "changed"> {
+  return db.$transaction(async (tx) => {
     const book = await lockBook(tx, actor);
-    if (!book?.isMember || !book.partnerId || book.askedBy) return;
+    if (!book?.isMember || !book.partnerId) return "changed";
+    if (book.askedBy) return book.askedBy === actor.userId ? "asked" : "changed";
     await tx.coupleSpace.update({
       where: { id: actor.coupleSpaceId },
       data: { deletionRequestedById: actor.userId, deletionRequestedAt: new Date() },
     });
     await recordAudit(tx, { ...actor, action: "book.delete-request" });
+    return "asked";
   });
 }
 
 /** Ends the request: the one who asked takes it back, or the partner wants to keep the book. */
-export async function cancelBookDeletionFor(db: Db, actor: Actor): Promise<void> {
-  await db.$transaction(async (tx) => {
+export async function cancelBookDeletionFor(db: Db, actor: Actor): Promise<"taken-back" | "kept" | "changed"> {
+  return db.$transaction(async (tx) => {
     const book = await lockBook(tx, actor);
-    if (!book?.isMember || !book.askedBy) return;
+    if (!book?.isMember || !book.askedBy) return "changed";
     await tx.coupleSpace.update({ where: { id: actor.coupleSpaceId }, data: NO_REQUEST });
     await recordAudit(tx, { ...actor, action: "book.delete-cancel" });
+    return book.askedBy === actor.userId ? "taken-back" : "kept";
   });
 }
 

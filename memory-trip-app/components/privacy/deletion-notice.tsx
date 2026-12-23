@@ -8,7 +8,7 @@ import { getT } from "@/lib/i18n/server";
  *  moves up by the padding of the page. */
 export async function DeletionNotice() {
   const [{ t }, { partnerName, deletionRequest }] = await Promise.all([getT(), getBookState()]);
-  if (!partnerName || !deletionRequest || deletionRequest.mine) return null;
+  if (partnerName === null || !deletionRequest || deletionRequest.mine) return null;
   return (
     <p className="note mb-[calc(3rem+env(safe-area-inset-top))] lg:mb-[4.5rem]">
       {t("data.notice.body", { partner: partnerName })}{" "}

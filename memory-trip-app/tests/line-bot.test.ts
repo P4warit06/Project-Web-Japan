@@ -271,9 +271,9 @@ describe("a stranger", () => {
   });
 
   it("leaves no trace of who they are or what they wrote", async () => {
-    await deliver(text(STRANGER, "my secret"), unsend(STRANGER, "m1"));
+    await deliver(text(STRANGER, "my secret"), unsend(STRANGER, "unsent-message"));
     const rows = [await db.lineWebhookEvent.findMany(), await db.rateLimit.findMany(), await db.user.findMany(), await saved()];
-    expect(JSON.stringify(rows)).not.toMatch(/Ustranger|my secret|m1/);
+    expect(JSON.stringify(rows)).not.toMatch(/Ustranger|my secret|unsent-message/);
   });
 });
 

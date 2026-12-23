@@ -3,7 +3,8 @@
 //  - Clearing the chat and changing what the chatbot may know are NOT logged. They are private to
 //    one person, and a line like "chat cleared, 22:31" can put someone at risk whose partner
 //    checks up on them.
-//  - No page shows the log, for the same reason. It is read in the database.
+//  - No page shows the log, for the same reason. The app itself only looks up what concerns both
+//    people: that one of them wants to keep the book (features/privacy) or has left it.
 //  - It is kept for one year.
 import type { Db } from "@/lib/db-client";
 
@@ -41,5 +42,10 @@ export async function recordAudit(db: Pick<Db, "auditLog">, entry: AuditEntry): 
     data: { coupleSpaceId, userId, action, resourceType: resource?.type, resourceId: resource?.id },
   });
   // Old lines leave when a new one arrives. The index on book and time makes this one quick look.
+  await forgetOldEntries(db, coupleSpaceId);
+}
+
+/** Deletes the lines that are older than a year, of one book or (once a day) of all. */
+export async function forgetOldEntries(db: Pick<Db, "auditLog">, coupleSpaceId?: string): Promise<void> {
   await db.auditLog.deleteMany({ where: { coupleSpaceId, createdAt: { lt: new Date(Date.now() - KEEP_MS) } } });
 }

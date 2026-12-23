@@ -1,10 +1,12 @@
 // The three text files in the ZIP. Every field is named here one by one, so ids and storage keys
 // stay out.
 import { formatDate, formatDateTime, formatTripEnds } from "@/components/format";
+import { FULL_MAX_SIDE } from "@/features/media/image";
 import { MOODS } from "@/features/memories/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
-import { PHOTOS_PER_PART, type ExportedBook } from "./export-data";
+import type { ExportedBook } from "./export-data";
+import type { Part } from "./export-parts";
 
 type Language = { t: TFunction; locale: Locale };
 
@@ -45,11 +47,11 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
 
 /** For people: trips, places and memories in the order they happened. */
 export function memoriesText(book: ExportedBook, language: Language): string {
-  const trips = book.trips.map((trip, i) => tripText(trip, i + 1, language));
+  const trips = book.trips.map((trip) => tripText(trip, language));
   return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips])}\n`;
 }
 
-function tripText(trip: ExportedBook["trips"][number], number: number, { t, locale }: Language): string {
+function tripText(trip: ExportedBook["trips"][number], { t, locale }: Language): string {
   const { from, to } = formatTripEnds(day(trip.startDate), day(trip.endDate), locale);
   const places = trip.places.map((place) => `- ${joined([place.name, place.address, place.note], ", ")}`);
   const memories = trip.memories.map((memory) => {
@@ -63,7 +65,7 @@ function tripText(trip: ExportedBook["trips"][number], number: number, { t, loca
     return joined([heading, memory.content, joined(details, "\n")]);
   });
   return joined([
-    joined(["=".repeat(40), `${number}. ${trip.title}`, joined([from, to], " – ")], "\n"),
+    joined(["=".repeat(40), trip.title, joined([from, to], " – ")], "\n"),
     trip.description,
     places.length > 0 && `${t("trips.places")}\n${places.join("\n")}`,
     ...memories,
@@ -73,14 +75,14 @@ function tripText(trip: ExportedBook["trips"][number], number: number, { t, loca
 /** Written last, when it is known which photos were missing. */
 export function readmeText(
   book: ExportedBook,
-  { exportedAt, part, parts, missing }: { exportedAt: Date; part: number; parts: number; missing: string[] },
+  { exportedAt, part, missing }: { exportedAt: Date; part: Part; missing: string[] },
   { t, locale }: Language,
 ): string {
   const blocks = [
     `${t("app.name")}: ${book.name}`,
     t("data.zip.made", { name: book.me, date: formatDate(exportedAt.toISOString(), locale) }),
-    parts > 1 && t("data.zip.part", { part, parts, count: PHOTOS_PER_PART }),
-    t("data.zip.contents"),
+    part.parts > 1 && t("data.zip.part", { part: part.number, parts: part.parts }),
+    t("data.zip.contents", { max: FULL_MAX_SIDE }),
     t("data.zip.private"),
     missing.length > 0 && `${t("data.zip.missing")}\n${missing.join("\n")}`,
   ];

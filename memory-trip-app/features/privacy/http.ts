@@ -12,7 +12,8 @@ import { describeError } from "@/lib/security/error-report";
 import { isSameOrigin } from "@/lib/security/origin";
 import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
-import { partsFor, PHOTOS_PER_PART, readBookFor, type ExportedBook } from "./export-data";
+import { readBookFor, type ExportedBook } from "./export-data";
+import { MAX_PHOTOS_IN_PART, partBordersFor, readPart, type Part } from "./export-parts";
 import { dataJson, memoriesText, readmeText } from "./export-texts";
 import { dataPage } from "./types";
 
@@ -21,10 +22,13 @@ export type ExportDeps = {
   getLocale: () => Promise<Locale>;
   db: Db;
   storage: StorageProvider;
-  limiter: RateLimiter;
+  /** Lets so many downloads through per person and hour. */
+  limiter: (limit: number) => RateLimiter;
 };
 
-type About = { exportedAt: Date; part: number; parts: number; locale: Locale };
+const WHOLE_BOOKS_PER_HOUR = 5;
+
+type About = { exportedAt: Date; part: Part; locale: Locale };
 
 const seeOther = (path: string) =>
   new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
@@ -33,18 +37,22 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
   if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
   const user = await deps.getUser();
   if (!user) return seeOther("/login");
-  if (!(await deps.limiter.allow(user.id))) return seeOther(dataPage("too-many"));
 
   const actor = { coupleSpaceId: user.coupleSpaceId, userId: user.id };
   try {
+    const partsNow = (await partBordersFor(deps.db, user.coupleSpaceId)).length + 1;
+    if (!(await deps.limiter(WHOLE_BOOKS_PER_HOUR * partsNow).allow(user.id))) return seeOther(dataPage("too-many"));
+    const part = readPart(new URL(request.url).searchParams);
+    if (!part) return seeOther(dataPage("changed"));
+
     const [book, locale] = await Promise.all([readBookFor(deps.db, actor), deps.getLocale()]);
-    const parts = partsFor(book.photos.length);
-    const part = Number(new URL(request.url).searchParams.get("part") ?? 1);
-    if (!Number.isInteger(part) || part < 1 || part > parts) return seeOther(dataPage("changed"));
+    const photos = book.photos.filter(({ createdAt }) => +createdAt >= part.from && +createdAt < part.to);
+    // Many photos were added since the page was opened: the page knows the right parts by now.
+    if (photos.length > MAX_PHOTOS_IN_PART) return seeOther(dataPage("changed"));
 
     await recordAudit(deps.db, { ...actor, action: "data.export" });
-    const about = { exportedAt: new Date(), part, parts, locale };
-    return new Response(makeZip(zipFiles(book, about, deps.storage)), {
+    const about = { exportedAt: new Date(), part, locale };
+    return new Response(makeZip(zipFiles(book, photos, about, deps.storage)), {
       headers: {
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${zipName(about)}"`,
@@ -57,23 +65,24 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
   }
 }
 
-const zipName = ({ exportedAt, part, parts }: About) =>
-  `memory-trip-${exportedAt.toISOString().slice(0, 10)}${parts > 1 ? `-part-${part}-of-${parts}` : ""}.zip`;
+const partSuffix = ({ number, parts }: Part) => (parts > 1 ? `-part-${number}-of-${parts}` : "");
+const zipName = ({ exportedAt, part }: About) => `memory-trip-${exportedAt.toISOString().slice(0, 10)}${partSuffix(part)}.zip`;
 
 /** One file after the other; each photo is read when the one before it is on its way. If the storage
  *  fails, this throws and the download breaks off. The ZIP then lacks the table of contents that
  *  comes at its end, so no program can mistake it for a complete one. */
-async function* zipFiles(book: ExportedBook, about: About, storage: StorageProvider) {
+async function* zipFiles(book: ExportedBook, photos: ExportedBook["photos"], about: About, storage: StorageProvider) {
   const { exportedAt: lastModified, part, locale } = about;
   const language = { t: createT(locale), locale };
   yield { name: "data.json", lastModified, input: dataJson(book, lastModified) };
   yield { name: "memories.txt", lastModified, input: memoriesText(book, language) };
 
   const missing: string[] = [];
-  for (const photo of book.photos.slice((part - 1) * PHOTOS_PER_PART, part * PHOTOS_PER_PART)) {
+  for (const photo of photos) {
     const input = await storage.get(photo.storageKey);
     if (input) yield { name: photo.file, lastModified: photo.createdAt, input };
     else missing.push(photo.file);
   }
-  yield { name: "README.txt", lastModified, input: readmeText(book, { ...about, missing }, language) };
+  // Each part keeps its own, also when all are unpacked into one folder: it names what was missing.
+  yield { name: `README${partSuffix(part)}.txt`, lastModified, input: readmeText(book, { ...about, missing }, language) };
 }

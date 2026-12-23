@@ -1,5 +1,4 @@
 "use server";
-import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { deleteSession } from "@/features/auth/session";
@@ -27,16 +26,16 @@ export async function leaveBookAction(formData: FormData): Promise<void> {
   await signOutAfterDeletion(result === "left" ? "left" : "book");
 }
 
+// Every action ends with a redirect: to the page with a message about what has happened, or out.
+
 /** No fields. Asks the partner to agree to deleting the whole book. */
 export async function requestBookDeletionAction(): Promise<void> {
-  await requestBookDeletionFor(db, await currentActor());
-  refresh();
+  redirect(dataPage(await requestBookDeletionFor(db, await currentActor())));
 }
 
 /** No fields. Takes the request back, or declines the partner's. */
 export async function cancelBookDeletionAction(): Promise<void> {
-  await cancelBookDeletionFor(db, await currentActor());
-  refresh();
+  redirect(dataPage(await cancelBookDeletionFor(db, await currentActor())));
 }
 
 /** No fields. Deletes the whole book if the partner has asked for it, and signs out. */

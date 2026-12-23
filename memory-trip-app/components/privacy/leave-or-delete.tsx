@@ -52,6 +52,7 @@ export function LeaveOrDelete({ partner, myPhotos, canAsk, t, locale }: {
 // `alone` tells the action what this page has said. If that is no longer true, it does nothing.
 
 function LeaveToPartner({ partner, myPhotos, t, locale }: { partner: string; myPhotos: number; t: TFunction; locale: Locale }) {
+  const canDeletePhotos = myPhotos > 0;
   return (
     <ConfirmDelete
       key="partner"
@@ -64,8 +65,8 @@ function LeaveToPartner({ partner, myPhotos, t, locale }: { partner: string; myP
       pendingLabel={t("common.deleting")}
       cancelLabel={t("common.cancel")}
     >
-      <WhatHappens t={t} goes={t("data.leave.goes")} stays={{ partner, text: t("data.leave.stays") }}>
-        {myPhotos > 0 && (
+      <WhatHappens t={t} goes={t("data.leave.goes")} stays={{ partner, text: t(canDeletePhotos ? "data.leave.staysChoice" : "data.leave.stays") }}>
+        {canDeletePhotos && (
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" name="deleteMyPhotos" className="h-5 w-5 shrink-0 accent-danger" />
             {t("data.leave.photos", { photos: countLabel(t, locale, "photos", myPhotos) })}

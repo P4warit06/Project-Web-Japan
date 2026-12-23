@@ -10,8 +10,7 @@ import { getStorage } from "@/lib/storage";
 // The size of a streamed answer is not limited: https://vercel.com/docs/functions/limitations
 export const maxDuration = 300;
 
-// 5 downloads per person per hour.
-const limiter = new DbRateLimiter(db, "export", 5, 60 * 60_000);
+const limiter = (limit: number) => new DbRateLimiter(db, "export", limit, 60 * 60_000);
 
 export async function POST(request: Request) {
   return handleExport(request, { getUser: getCurrentUser, getLocale, db, storage: getStorage(), limiter });

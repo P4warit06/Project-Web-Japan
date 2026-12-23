@@ -14,16 +14,17 @@ import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTripFor } from "../features/trips/core";
 import { readBookFor } from "../features/privacy/export-data";
+import { partBordersFor, partQuery } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
 import { LocalStorage } from "../lib/storage/local";
+import { isOnThisComputer } from "./settings";
 
 config({ path: [".env.local", ".env"], quiet: true });
 
 const PHOTOS_PER_TRIP = [300, 100, 80, 60, 40, 20];
 const { DATABASE_URL = "", NEXT_PUBLIC_APP_URL: SERVER = "", SESSION_SECRET = "", STORAGE_PROVIDER = "local" } = process.env;
 
-const isHere = (url: string) => URL.canParse(url) && ["localhost", "127.0.0.1"].includes(new URL(url).hostname);
-if (!isHere(DATABASE_URL) || !isHere(SERVER) || STORAGE_PROVIDER !== "local" || process.env.VERCEL || process.env.NODE_ENV === "production") {
+if (!isOnThisComputer(DATABASE_URL) || !isOnThisComputer(SERVER) || STORAGE_PROVIDER !== "local" || process.env.VERCEL || process.env.NODE_ENV === "production") {
   console.error("Refused: the load check only runs with a database, a server and a photo storage on this computer.");
   process.exit(2);
 }
@@ -137,7 +138,7 @@ async function main() {
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
-    const zip = await request("POST", "/api/export?part=1", cookie);
+    const zip = await request("POST", `/api/export?${partQuery(await partBordersFor(db, coupleSpaceId), 1)}`, cookie);
     console.log(`Download, part 1: status ${zip.status}, ${zip.ms.toFixed(0)} ms, ${kB(zip.bytes)}`);
     if (process.argv.includes("--keep")) console.log(`\nKept. Cookie: ${cookie}`);
   } finally {
