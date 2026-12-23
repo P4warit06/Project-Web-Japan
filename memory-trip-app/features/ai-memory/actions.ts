@@ -1,7 +1,7 @@
 "use server";
 import { refresh } from "next/cache";
 import { requireMember } from "@/features/auth/dal";
-import { parseForm } from "@/features/common/form";
+import { idField, parseForm } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
 import { allowMemoryFor, forbidMemoryFor, setMemoryUseFor } from "./core";
@@ -24,6 +24,14 @@ export async function setMemoryPermissionAction(_prev: FormState, formData: Form
   }
   refresh();
   return { ok: true };
+}
+
+/** "Remove" in the list on the Settings page. Field: id. */
+export async function removeMemoryPermissionAction(formData: FormData): Promise<void> {
+  const { coupleSpaceId, id: userId } = await requireMember();
+  const id = idField.safeParse(formData.get("id"));
+  if (id.success) await forbidMemoryFor(db, { coupleSpaceId, userId }, id.data);
+  refresh();
 }
 
 /** The main switch. Field: on ("true" = the bot may use the memories that are allowed). */

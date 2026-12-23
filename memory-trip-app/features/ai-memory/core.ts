@@ -19,11 +19,12 @@ function shorten(text: string): string {
   return chars.length <= MAX_NOTE_LENGTH ? text : `${chars.slice(0, MAX_NOTE_LENGTH - 1).join("")}…`;
 }
 
-/** What goes to the AI with each message: the allowed memories as they are now, shortened. */
+/** What goes to the AI with each message: the allowed memories as they are now, shortened. Nothing
+ *  while the person's main switch is off. */
 export async function memoryNotesFor(db: Db, owner: ChatOwner): Promise<MemoryNote[]> {
-  if (!(await isMemoryUseOnFor(db, owner))) return [];
+  const switchedOff = { coupleSpaceId: owner.coupleSpaceId, memoryEnabled: false };
   const rows = await db.aiMemory.findMany({
-    where: allowedBy(owner),
+    where: { ...allowedBy(owner), user: { chats: { none: switchedOff } } },
     select: { memory: { select: { title: true, content: true, happenedAt: true, trip: { select: { title: true } } } } },
     orderBy: [...oldestFirst],
   });
