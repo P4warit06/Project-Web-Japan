@@ -363,6 +363,18 @@ describe('"unsend"', () => {
     expect(await saved()).toEqual([]);
   });
 
+  it("just before the message is saved: the marker is there before the delete, so nothing slips through", async () => {
+    const afterTheDelete = async ({ args, query }: { args: unknown; query: (args: unknown) => Promise<unknown> }) => {
+      const result = await query(args);
+      await deliver(text(ALEX, "hello", "m1"));
+      return result;
+    };
+    deps.db = db.$extends({ query: { chatMessage: { deleteMany: afterTheDelete } } } as never) as unknown as Db;
+    await deliver(unsend(ALEX, "m1"));
+    expect(replies).toEqual([]);
+    expect(await saved()).toEqual([]);
+  });
+
   it("at the same moment: nothing stays, whoever is faster", async () => {
     deps.limiter = new MemoryRateLimiter(100, 60_000);
     for (let i = 0; i < 25; i++) {
