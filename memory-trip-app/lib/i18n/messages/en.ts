@@ -52,11 +52,10 @@ export const en = {
 
   "login.title": "Sign in",
   "login.tagline": "Our trips, places and memories, kept in one place.",
-  "login.devNotice": "This is a development login. Pick who you are to continue. Signing in with LINE comes later.",
+  "login.devNotice": "Demo sign-in, only for trying the app out. The real site does not have it.",
   "login.pick": "Who is using the book?",
   "login.submit": "Sign in",
   "login.pending": "Signing in…",
-  "login.noUsers": "Development login is turned off here.",
 
   "dashboard.greeting": "Hello, {name}",
   "dashboard.summary": "Your book has {trips}, {places} and {memories}.",
@@ -223,6 +222,23 @@ export const en = {
   // ---- M6: what the chatbot may know ----
 
   // ---- M7: LINE sign-in and invites ----
+  "login.withLine": "Continue with LINE",
+  "login.connecting": "Signing you in with LINE…",
+  "login.signedOut": "You are signed out.",
+  "login.left": "You left the book. Your account and your chat are deleted.",
+  "login.bookDeleted": "The book and everything in it are deleted.",
+  "login.expired": "LINE did not confirm the sign-in. Please try again.",
+  "login.unreachable": "LINE did not answer. Check your connection and try again.",
+  "login.tooMany": "Too many tries. Wait 15 minutes and try again.",
+  "login.notSetUp": "Signing in with LINE is not set up here yet.",
+  "login.notMember": "You are not in this book yet",
+  "login.notMember.body": "It belongs to two people. If one of them invited you, enter your code here.",
+  "login.codeAgain": "That took a while, so LINE had to confirm you again. Please enter your code once more.",
+  "login.code": "Invite code",
+  "login.code.hint": "12 letters and numbers. Capitals and dashes do not matter.",
+  "login.join": "Join the book",
+  "login.joining": "Joining…",
+  "login.wrongCode": "This code does not work. Check it for typing mistakes, or ask for a new one: a code works once, and only for a few days.",
 
   // ---- M8: LINE bot ----
 
