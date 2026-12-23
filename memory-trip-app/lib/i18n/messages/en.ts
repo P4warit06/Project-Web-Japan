@@ -225,6 +225,14 @@ export const en = {
   // ---- M7: LINE sign-in and invites ----
 
   // ---- M8: LINE bot ----
+  // Fixed answers in the LINE chat (features/line-bot/handle.ts).
+  "line.hello":
+    "Hello! I'm a computer program, not your partner. I only talk with the two people of this Memory Trip book. If you have never signed in to the app with LINE, do that once first, then write to me.\n\nWhoever manages this LINE account may be able to read what you write here. Private things are better written in the chat inside the app.",
+  "line.stranger":
+    "This bot only talks with the two people of one private Memory Trip book. If you are one of them, open the app, sign in with LINE once, then write to me again.",
+  "line.onlyText": "I can only read text, up to {max} characters.",
+  "line.tooFast": "That was a lot of messages at once. Wait a minute and send it again.",
+  "line.failed": "I can't answer right now. Wait a moment and send it again.",
 
   // ---- M9: your data ----
 } satisfies Record<string, string>;
