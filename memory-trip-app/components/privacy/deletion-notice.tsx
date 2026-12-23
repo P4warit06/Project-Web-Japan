@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { getBookState } from "@/features/privacy/service";
-import { DATA_SECTION_ID } from "@/features/privacy/types";
-import { getT } from "@/lib/i18n/server";
+import { DATA_SECTION_ID, type BookState } from "@/features/privacy/types";
+import type { TFunction } from "@/lib/i18n";
 
 /** On top of the home page while the partner wants to delete the book: it needs an answer, and
  *  nobody looks into the settings by chance. The margin makes room for the dark band below, which
  *  moves up by the padding of the page. */
-export async function DeletionNotice() {
-  const [{ t }, { partnerName, deletionRequest }] = await Promise.all([getT(), getBookState()]);
+export function DeletionNotice({ book: { partnerName, deletionRequest }, t }: { book: BookState; t: TFunction }) {
   if (partnerName === null || !deletionRequest || deletionRequest.mine) return null;
   return (
     <p className="note mb-[calc(3rem+env(safe-area-inset-top))] lg:mb-[4.5rem]">

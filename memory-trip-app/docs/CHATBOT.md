@@ -27,7 +27,7 @@ This is about the real AI. With `mock` nothing is sent.
 
 **Never sent:** photos, places, other memories, the partner's chat, LINE IDs, passwords or keys.
 
-**Nothing from before is sent.** The simple program promises that it sends nothing anywhere, so what was written to it stays here, also after you switch the real AI on. In LINE, everybody first gets a message that says where their words go from now on. The message they had just written is not sent; they send it again if they want to. In the app, a line under the writing box says it all the time.
+**Nothing from before is sent.** The simple program promises that it sends nothing anywhere, so what was written to it stays here, also after you switch the real AI on. In LINE, everybody first gets a message that says where their words go from now on. The message they had just written is not sent; they send it again if they want to. That counts only once LINE has taken the message, and only for what they write at least 10 seconds later: two messages in a row were both written without knowing. In the app, a line under the writing box says it all the time. A page that has been open since before the switch does not have that line yet, so it sends nothing and says why.
 
 **Memories are off until someone allows them.** Every memory has a switch on its page. The Settings page has the list and one main switch for all.
 

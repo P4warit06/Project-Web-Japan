@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/dal";
 import { getDashboard } from "@/features/dashboard/service";
+import { getBookPeople } from "@/features/invite/service";
+import { getBookState } from "@/features/privacy/service";
 import { getT } from "@/lib/i18n/server";
 import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
@@ -20,15 +22,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DashboardPage() {
-  const [{ t, locale }, user, data] = await Promise.all([getT(), getCurrentUser(), getDashboard()]);
+  // Everything at once: a notice that asked for itself would start only when the rest is there.
+  const [{ t, locale }, user, data, people, book] = await Promise.all([
+    getT(),
+    getCurrentUser(),
+    getDashboard(),
+    getBookPeople(),
+    getBookState(),
+  ]);
   const latest = data.latestTrips[0];
   const addMemoryHref = latest ? `/memories/new?trip=${encodeURIComponent(latest.id)}` : "/trips/new";
   const isEmpty = data.counts.trips === 0;
 
   return (
     <>
-      <PartnerNotice />
-      <DeletionNotice />
+      <PartnerNotice people={people} t={t} />
+      <DeletionNotice book={book} t={t} />
       <div>
         <Hero
           title={t("dashboard.hero.title")}
