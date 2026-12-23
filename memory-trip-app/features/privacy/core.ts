@@ -1,0 +1,123 @@
+// Leaving the book and deleting it. What belongs to one person, that person deletes alone and at any
+// time. What belongs to both, only both can delete together.
+//
+// Every function here that changes something locks the book first. Two decisions made at the same
+// moment are then taken one after the other, and the second one sees what the first has changed.
+import type { Prisma } from "@/app/generated/prisma/client";
+import { recordAudit, type Actor } from "@/features/audit/core";
+import { deletePhotoRows } from "@/features/media/files";
+import type { Db } from "@/lib/db-client";
+import type { BookState } from "./types";
+
+type Tx = Prisma.TransactionClient;
+
+// A book with thousands of photos can take longer to delete than the default of 5 seconds.
+const PATIENT = { timeout: 60_000, maxWait: 10_000 };
+
+const NO_REQUEST = { deletionRequestedById: null, deletionRequestedAt: null };
+
+/** Who else is in the book, and whether someone has asked to delete it. */
+export async function getBookStateFor(db: Db, { coupleSpaceId, userId }: Actor): Promise<BookState> {
+  const book = await db.coupleSpace.findUniqueOrThrow({
+    where: { id: coupleSpaceId },
+    select: {
+      deletionRequestedById: true,
+      deletionRequestedAt: true,
+      members: { where: { userId: { not: userId } }, select: { user: { select: { displayName: true } } } },
+    },
+  });
+  const { deletionRequestedById: askedBy, deletionRequestedAt: askedAt } = book;
+  return {
+    partnerName: book.members[0]?.user.displayName ?? null,
+    deletionRequest: askedBy && askedAt ? { mine: askedBy === userId, at: askedAt.toISOString() } : null,
+  };
+}
+
+/** Deletes the person and all that is theirs alone; the book stays with the partner. If nobody else
+ *  is there, the whole book goes. `alone` is what the page said when the person decided: if that is
+ *  no longer true, leaving would mean something else now, so nothing is deleted ("changed"). */
+export async function leaveBookFor(
+  db: Db,
+  { coupleSpaceId, userId }: Actor,
+  choice: { alone: boolean; deleteMyPhotos: boolean },
+): Promise<"left" | "book-deleted" | "changed"> {
+  return db.$transaction(async (tx) => {
+    const book = await lockBook(tx, { coupleSpaceId, userId });
+    if (!book) return "book-deleted"; // a second tap: it is done already
+    if (!book.isMember) return "left";
+    const { partnerId } = book;
+    if (choice.alone !== (partnerId === null)) return "changed";
+    if (partnerId === null) {
+      await deleteBook(tx, coupleSpaceId, [userId]);
+      return "book-deleted";
+    }
+
+    if (choice.deleteMyPhotos) await deletePhotoRows(tx, { coupleSpaceId, uploadedById: userId });
+    // Chat, chatbot permissions, LINE link and membership go with the person (database cascade).
+    await tx.user.delete({ where: { id: userId } });
+    await tx.coupleMember.update({ where: { userId: partnerId }, data: { role: "owner" } });
+    // Whoever joins later must not find an old request, and an old invite must not let anyone back in.
+    await tx.coupleSpace.update({ where: { id: coupleSpaceId }, data: { ownerId: partnerId, ...NO_REQUEST } });
+    await tx.invite.deleteMany({ where: { coupleSpaceId } });
+    await recordAudit(tx, { coupleSpaceId, userId: null, action: "member.leave" });
+    return "left";
+  }, PATIENT);
+}
+
+/** Asks the partner to agree to deleting the book. Nothing is deleted yet. Of two requests at the
+ *  same moment the first one counts; the other person then has to agree to it. */
+export async function requestBookDeletionFor(db: Db, actor: Actor): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const book = await lockBook(tx, actor);
+    if (!book?.isMember || !book.partnerId || book.askedBy) return;
+    await tx.coupleSpace.update({
+      where: { id: actor.coupleSpaceId },
+      data: { deletionRequestedById: actor.userId, deletionRequestedAt: new Date() },
+    });
+    await recordAudit(tx, { ...actor, action: "book.delete-request" });
+  });
+}
+
+/** Ends the request: the one who asked takes it back, or the partner wants to keep the book. */
+export async function cancelBookDeletionFor(db: Db, actor: Actor): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const book = await lockBook(tx, actor);
+    if (!book?.isMember || !book.askedBy) return;
+    await tx.coupleSpace.update({ where: { id: actor.coupleSpaceId }, data: NO_REQUEST });
+    await recordAudit(tx, { ...actor, action: "book.delete-cancel" });
+  });
+}
+
+/** Deletes the whole book, but only if the OTHER person in it has asked for that and still wants it. */
+export async function agreeToBookDeletionFor(db: Db, actor: Actor): Promise<"book-deleted" | "changed"> {
+  return db.$transaction(async (tx) => {
+    const book = await lockBook(tx, actor);
+    if (!book) return "book-deleted"; // a second tap: it is done already
+    if (!book.isMember || !book.partnerId || book.askedBy !== book.partnerId) return "changed";
+    await deleteBook(tx, actor.coupleSpaceId, [actor.userId, book.partnerId]);
+    return "book-deleted";
+  }, PATIENT);
+}
+
+/** Lets nobody else change the book until the transaction ends, and says how things are now. */
+async function lockBook(tx: Tx, { coupleSpaceId, userId }: Actor) {
+  await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR UPDATE`;
+  const book = await tx.coupleSpace.findUnique({
+    where: { id: coupleSpaceId },
+    select: { deletionRequestedById: true, members: { select: { userId: true } } },
+  });
+  if (!book) return null;
+  const members = book.members.map((member) => member.userId);
+  return {
+    askedBy: book.deletionRequestedById,
+    isMember: members.includes(userId),
+    partnerId: members.find((id) => id !== userId) ?? null,
+  };
+}
+
+/** Everything goes: photos and their files, trips, chats, invites, the log, and the people. */
+async function deleteBook(tx: Tx, coupleSpaceId: string, memberIds: string[]): Promise<void> {
+  await deletePhotoRows(tx, { coupleSpaceId });
+  await tx.coupleSpace.delete({ where: { id: coupleSpaceId } });
+  await tx.user.deleteMany({ where: { id: { in: memberIds } } });
+}

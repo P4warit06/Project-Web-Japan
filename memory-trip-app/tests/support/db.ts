@@ -39,3 +39,10 @@ export async function seedTwoCouples(db: Db) {
   };
   return { a: await make("A"), b: await make("B") };
 }
+
+/** The second person of a book. */
+export async function addPartner(db: Db, coupleSpaceId: string, displayName = "Partner") {
+  const user = await db.user.create({ data: { displayName } });
+  await db.coupleMember.create({ data: { coupleSpaceId, userId: user.id, role: "partner" } });
+  return user;
+}
