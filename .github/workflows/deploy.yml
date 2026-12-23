@@ -1,7 +1,7 @@
 # Deploys memory-trip-app to Vercel from GitHub Actions.
 #  - Pull request          -> Preview deployment (only for branches of this repository)
 #  - Run manually (button) -> Preview or Production deployment
-# Production is manual on purpose: until LINE login exists (milestone M7) nobody can sign in there.
+# Production is manual on purpose: real photos live there. Nobody can sign in before LINE is set up (docs/LINE-SETUP.md).
 # One-time setup (secrets, project name): docs/DEPLOY.md, section "Deploy with GitHub Actions".
 name: Deploy to Vercel
 

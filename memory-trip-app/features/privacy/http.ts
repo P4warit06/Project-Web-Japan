@@ -8,6 +8,7 @@ import type { CurrentUser } from "@/features/auth/dal";
 import type { Db } from "@/lib/db-client";
 import { createT } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
+import { describeError } from "@/lib/security/error-report";
 import { isSameOrigin } from "@/lib/security/origin";
 import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
@@ -51,7 +52,7 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
       },
     });
   } catch (err) {
-    console.error("export failed:", err instanceof Error ? err.message : "unknown error");
+    console.error("export failed:", describeError(err));
     return seeOther(dataPage("failed"));
   }
 }

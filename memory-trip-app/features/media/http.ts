@@ -3,6 +3,7 @@
 import { idField } from "@/features/common/form";
 import type { CurrentUser } from "@/features/auth/dal";
 import type { Db } from "@/lib/db-client";
+import { describeError } from "@/lib/security/error-report";
 import { isSameOrigin } from "@/lib/security/origin";
 import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
@@ -69,7 +70,7 @@ export async function handleUpload(request: Request, deps: MediaHttpDeps): Promi
     return json({ ok: true, media }, 201);
   } catch (err) {
     if (err instanceof MediaError) return fail(err.key, err.status);
-    console.error("media upload failed:", err instanceof Error ? err.message : "unknown error");
+    console.error("media upload failed:", describeError(err));
     return fail("errors.uploadFailed", 500);
   }
 }
@@ -97,6 +98,8 @@ export async function handleMediaGet(
       "Content-Length": String(file.data.length),
       // Bytes for an id never change; "private" keeps shared caches/CDNs from storing a private photo.
       "Cache-Control": "private, max-age=86400",
+      // After signing out the cookie is gone, so the browser no longer shows its own copy without asking us.
+      Vary: "Cookie",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Content-Disposition": "inline",

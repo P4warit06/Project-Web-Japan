@@ -16,6 +16,8 @@
     "test:watch": "vitest",
     "db:deploy": "prisma migrate deploy",
     "preflight": "tsx scripts/preflight/run.ts",
+    "backup": "tsx --conditions=react-server scripts/backup/run.ts create",
+    "backup:restore": "tsx --conditions=react-server scripts/backup/run.ts restore",
     "files:cleanup": "tsx --conditions=react-server scripts/files-cleanup.ts",
     "load:check": "tsx scripts/load-check.ts",
     "book:create": "tsx scripts/book/create.ts",

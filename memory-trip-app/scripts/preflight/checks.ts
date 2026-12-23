@@ -59,7 +59,7 @@ export function evaluateEnv(env: Env, target: Target, nodeVersion: string): Resu
   }
   const direct = env.DIRECT_URL;
   if (isHosted(target)) {
-    if (!has(direct)) out.push(r("direct-url", "warn", "DIRECT_URL is not set", "Needed only to run migrations from your computer."));
+    if (!has(direct)) out.push(r("direct-url", "warn", "DIRECT_URL is not set", "Needed only for migrations and backups from your computer."));
     else if (/-pooler/.test(direct!)) out.push(r("direct-url", "fail", "DIRECT_URL uses the pooled host", "Migrations must use the DIRECT (non-pooled) string."));
     else out.push(r("direct-url", "pass", "DIRECT_URL is a direct (non-pooled) string"));
   }
@@ -137,7 +137,10 @@ export function evaluateEnv(env: Env, target: Target, nodeVersion: string): Resu
     else if (names.some((k) => has(env[k]))) out.push(r(id, "fail", `${what} is only half configured, missing: ${gaps}`, "See docs/LINE-SETUP.md."));
     else if (empty) out.push(empty);
   };
-  pair("line-login", "LINE sign-in", ["LINE_CHANNEL_ID", "LINE_LIFF_ID"], target === "production"
+  const mixedUp = has(env.LINE_CHANNEL_ID) && has(env.LINE_LIFF_ID) && !env.LINE_LIFF_ID!.trim().startsWith(`${env.LINE_CHANNEL_ID!.trim()}-`);
+  if (mixedUp) {
+    out.push(r("line-login", "fail", "LINE_LIFF_ID does not start with LINE_CHANNEL_ID, so sign-in stays off", "They come from two different channels. Both belong to the LINE Login channel, see docs/LINE-SETUP.md."));
+  } else pair("line-login", "LINE sign-in", ["LINE_CHANNEL_ID", "LINE_LIFF_ID"], target === "production"
     ? r("line-login", "fail", "LINE sign-in is not configured, so nobody can sign in", "It is the only way in on Production. See docs/LINE-SETUP.md.")
     : undefined);
   pair("line-bot", "The LINE bot", ["LINE_CHANNEL_SECRET", "LINE_CHANNEL_ACCESS_TOKEN"]);

@@ -83,6 +83,7 @@ describe("catches the mistakes that break or endanger a deployment", () => {
     expect(level(run(none), "line-login")).toBe("fail");
     expect(level(run(none, "preview"), "line-login")).toBeUndefined();
     expect(level(run({ ...goodProd, LINE_LIFF_ID: "" }, "preview"), "line-login")).toBe("fail");
+    expect(level(run({ ...goodProd, LINE_LIFF_ID: "9876543210-AbcdEfgh" }), "line-login")).toBe("fail"); // of another channel
     expect(level(run(goodProd), "line-bot")).toBeUndefined();
     expect(level(run({ ...goodProd, LINE_CHANNEL_SECRET: "s" }), "line-bot")).toBe("fail");
     expect(level(run({ ...goodProd, LINE_CHANNEL_SECRET: "s", LINE_CHANNEL_ACCESS_TOKEN: "t" }), "line-bot")).toBe("pass");

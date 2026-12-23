@@ -118,6 +118,7 @@ describe("GET /api/media/[id]", () => {
     expect([full.status, thumb.status]).toEqual([200, 200]);
     expect(full.headers.get("content-type")).toBe("image/webp");
     expect(full.headers.get("cache-control")).toContain("private");
+    expect(full.headers.get("vary")).toBe("Cookie"); // asks again after signing out
     expect(full.headers.get("x-content-type-options")).toBe("nosniff");
     expect(full.headers.get("content-security-policy")).toContain("sandbox");
     expect((await sharp(Buffer.from(await full.arrayBuffer())).metadata()).width).toBe(1600);
