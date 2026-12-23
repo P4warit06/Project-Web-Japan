@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/features/auth/dal";
 import { createMediaFor } from "@/features/media/core";
 import { createMemoryFor } from "@/features/memories/core";
-import { MAX_PHOTOS_IN_PART, partBordersFor, partQuery, PHOTOS_PER_PART, readPart } from "@/features/privacy/export-parts";
+import { bordersCookie, MAX_PHOTOS_IN_PART, partBordersFor, partQuery, PHOTOS_PER_PART, readBorders, readPart } from "@/features/privacy/export-parts";
 import { safeName } from "@/features/privacy/file-names";
 import { handleExport, type ExportDeps } from "@/features/privacy/http";
 import { deleteMediaFor } from "@/features/media/core";
@@ -235,6 +235,16 @@ describe("a book with more photos than one download can carry", () => {
     expect(second.size).toBeGreaterThan(0);
   });
 
+  it("the parts stay the same for a day, also when the page is opened again between two of them", async () => {
+    const page = await borders();
+    const cookie = (await request(`?${partQuery(page, 1)}`)).headers.get("set-cookie")!;
+    expect(cookie).toMatch(/^export-parts=[\d.]+; Path=\/settings; Max-Age=86400; HttpOnly; SameSite=Lax$/);
+    expect(readBorders(cookie.match(/=([^;]*)/)![1])).toEqual(page);
+    expect(bordersCookie("1", true)).toContain("; Secure");
+    const small = await request("?part=1&borders="); // one part, too large here
+    expect(small.headers.get("set-cookie")).toMatch(/^export-parts=; Path=\/settings; Max-Age=0;/);
+  });
+
   it("two photos of the same moment never share a name, and are never cut apart", async () => {
     await db.mediaAsset.updateMany({ where: { storageKey: { in: ["kyoto/98", "kyoto/99", "kyoto/100"] } }, data: { createdAt: new Date(START + 3600_000 + 100_000) } });
     const page = await borders();
@@ -275,7 +285,7 @@ describe("readPart", () => {
       { number: 3, parts: 3, from: 20, to: Infinity },
     ]);
   });
-  it.each(["part=0", "part=2", "part=1.5", "part=x", "part=-1", "part=1&borders=x", "part=1&borders=1,,2", "part=1&borders=20,10", "part=1&borders=10,10", "part=1&borders=1.5", "part=1&borders=-5"])("refuses %s", async (query) => {
+  it.each(["part=0", "part=2", "part=1.5", "part=x", "part=-1", "part=1&borders=x", "part=1&borders=1,,2", "part=1&borders=20.10", "part=1&borders=10.10", "part=1&borders=1,5", "part=1&borders=-5"])("refuses %s", async (query) => {
     expect(readPart(new URLSearchParams(query))).toBeNull();
     const res = await request(`?${query}`);
     expect([res.status, res.headers.get("location")]).toEqual([303, "/settings?data=changed#your-data"]);

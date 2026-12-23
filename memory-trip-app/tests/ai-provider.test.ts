@@ -136,6 +136,7 @@ describe("the safety marker", () => {
 
   it("is never shown, however it is cut into pieces", () => {
     const inexact = ["[[safety:self_harm]]", "[SAFETY:SELF_HARM]", "[[ SAFETY : DANGER ]]", "SAFETY:SELF_HARM"];
+    inexact.push("[[SELF_HARM]]", "[[ DANGER ]]", "SAFETY SELF_HARM", "SELF_HARM", "SAFETY：DANGER", "【SAFETY：DANGER】", "[[SELF-HARM]]");
     for (const marker of [...Object.values(SAFETY_MARKERS), ...inexact]) {
       for (let size = 1; size <= marker.length; size++) {
         expect(shown(marker, size)).toBe("");
@@ -145,7 +146,7 @@ describe("the safety marker", () => {
   });
 
   it("holds nothing back from an ordinary answer", () => {
-    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip", "Safety first, says Sam", "ดีsafe"]) {
+    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip", "Safety first, says Sam", "ดีsafe", "Danger! Slow down", "a self", "self-help", "stop self-harm today", "no danger"]) {
       for (const size of [1, 3, 100]) expect(shown(`${answer}.`, size)).toBe(`${answer}.`);
     }
   });
@@ -158,6 +159,12 @@ describe("the safety marker", () => {
     expect(markedDanger("[ safety: danger ]")).toBe("danger");
     expect(markedDanger("[[SAFETY]]")).toBe("self_harm");
     expect(markedDanger("Road safety: wear a helmet.")).toBeNull();
+    for (const code of ["[[SELF_HARM]]", "SAFETY SELF_HARM", "SELF_HARM", "Self harm.", "[[SAF\u200BETY:SELF_HARM]]", "ＳＡＦＥＴＹ：ＳＥＬＦ＿ＨＡＲＭ"]) {
+      expect(markedDanger(code)).toBe("self_harm");
+    }
+    for (const code of ["[[DANGER]]", "SAFETY：DANGER", "【SAFETY：DANGER】", "DANGER", "[[SAFETY]] [[DANGER"]) expect(markedDanger(code)).not.toBeNull();
+    expect(["[[DANGER]]", "SAFETY：DANGER", "DANGER"].map(markedDanger)).toEqual(["danger", "danger", "danger"]);
+    for (const talk of ["Danger! Slow down.", "I read about self-harm today.", "ระวัง danger นะ", "No danger there."]) expect(markedDanger(talk)).toBeNull();
     const reply = await ask({ pieces: ["[[SAFETY:", "DANGER]]"] }, "he waits outside again");
     expect(reply.role).toBe("system");
     expect(reply.content).toMatch(/191 police/);
@@ -173,7 +180,7 @@ describe("the safety marker", () => {
 describe("the setting", () => {
   it("stays with the simple program unless told otherwise", () => {
     vi.stubEnv("AI_PROVIDER", "");
-    expect([getChatProvider().external ?? false, usesRealAi()]).toEqual([false, false]);
+    expect([getChatProvider() instanceof AnthropicProvider, usesRealAi()]).toEqual([false, false]);
   });
 
   it.each([["AI_API_KEY"], ["AI_MODEL"]])("without %s: an error that names the variables, no silent change", (missing) => {
@@ -190,7 +197,7 @@ describe("the setting", () => {
     vi.stubEnv("AI_PROVIDER", "anthropic");
     vi.stubEnv("AI_API_KEY", "k");
     vi.stubEnv("AI_MODEL", "m");
-    expect([getChatProvider().external, usesRealAi()]).toEqual([true, true]);
+    expect([getChatProvider() instanceof AnthropicProvider, usesRealAi()]).toEqual([true, true]);
   });
 });
 
@@ -229,10 +236,11 @@ describe("the real SDK against a server on this machine", () => {
       db: { chatMessage: empty, chatSession: empty, aiMemory: empty, user, $transaction: async () => save } as never,
       limiter: { allow: async () => true },
       getProvider: () => getChatProvider("anthropic"),
+      realAi: true,
     };
     const person = { id: "u", displayName: "Alex", coupleSpaceId: "c" };
     const pieces: string[] = [];
-    const answer = await answerMessage(deps, person, WORDS, { locale: "en", onText: (piece) => pieces.push(piece) });
+    const answer = await answerMessage(deps, person, WORDS, { locale: "en", knowsAboutAi: true, onText: (piece) => pieces.push(piece) });
     vi.restoreAllMocks();
     return { answer, pieces, requests, out: JSON.stringify(out) };
   }

@@ -17,6 +17,7 @@ export const en = {
   "errors.signedOut": "You are signed out. Sign in again to continue.",
   "errors.chatTooFast": "That was a lot of messages at once. Wait a minute and send it again.",
   "errors.chatFailed": "No answer arrived. Check your connection and send it again.",
+  "errors.aiFirst": "Your message was not sent. This chat now uses a real AI: messages go to an AI company to get an answer. If that is fine for you, send it again.",
   "errors.botFailed": "The bot can't answer right now. Wait a moment and send it again.",
 
   "a11y.skip": "Skip to content",
@@ -303,7 +304,7 @@ export const en = {
   "line.helloAi": "What you write to me also goes to an AI company to get an answer.",
   // Instead of the first answer, when a real AI writes the answers from now on.
   "line.aiFirst":
-    "One thing first: what you write to me goes to an AI company to get an answer. I have not sent your last message. If that is fine for you, send it again.",
+    "One thing first: what you write to me goes to an AI company to get an answer. I have not sent your last message. If that is fine for you, send it again.\n\nIf you are not okay right now, please talk to a person: Thailand's mental health line {thMentalHealth} is free, day and night.",
   "line.stranger":
     "This bot only talks with the two people of one private Memory Trip book. If you are one of them, open the app, sign in with LINE once, then write to me again.",
   "line.onlyText": "I can only read text, up to {max} characters.",

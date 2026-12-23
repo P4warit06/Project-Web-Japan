@@ -165,8 +165,8 @@ npm run backup -- --to ~/memory-trip-backups --env-file .env.backup
 
 It prints the new folder, for example `~/memory-trip-backups/2026-12-23T20-15-00` (the time is [UTC](https://en.wikipedia.org/wiki/Coordinated_Universal_Time)), and how many photo files are in it. Inside are `database.dump` and `photos/`.
 
-- It checks that every photo named in the database is there. If one is missing, it says which, and ends with an error. The rest of the backup is good.
-- Photos that the last backup already has are copied from there, so only new ones are downloaded.
+- It checks that every photo named in the database is there and has the right size. If one is missing or damaged, it says which, and ends with an error. The rest of the backup is good.
+- Photos that the last backup already has are copied from there, so only new ones are downloaded. A damaged one is downloaded again.
 - Each folder is complete. You can delete old ones without breaking newer ones.
 - It refuses a folder inside a git repository, so that a backup is never committed by accident.
 
@@ -195,8 +195,14 @@ Afterwards delete the database (`drop database restore_test`), and the photos in
 2. Write `.env.restore` like `.env.backup`, but with the new `DIRECT_URL` and an R2 token with **Object Read & Write**.
 3. `npm run backup:restore -- --from <folder> --env-file .env.restore`. If it breaks off, run it again.
 4. Is the code newer than the backup? Then run `db:deploy` as in section 1.
-5. Put the new pooled string into `DATABASE_URL` in Vercel and deploy.
-6. **Things you deleted after the backup are back.** Delete them again. Whoever has left the book since is back too.
+5. **Has somebody left the book since the backup? They are back, and could sign in again.** The restore prints who is in the book. Remove them now, before the site uses this database: start the app on your computer with it, choose *that person* in the demo sign-in, and leave the book in Settings under "Leave or delete the book".
+
+   ```bash
+   DATABASE_URL="<new direct string>" npm run dev
+   ```
+
+6. Put the new pooled string into `DATABASE_URL` in Vercel and deploy.
+7. **Things you deleted after the backup are back.** Delete them again, cleared chats too. The restore itself ends all old sessions, invite codes and requests to delete the book, and switches off for both of you that the chatbot may use memories. Everybody signs in once more.
 
 The keys and passwords from section 3 are not in the backup. That is what the password manager is for.
 

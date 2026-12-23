@@ -17,6 +17,8 @@ const answerable = event.extend({ replyToken: id });
 const eventSchema = z.discriminatedUnion("type", [
   answerable.extend({
     type: z.literal("message"),
+    // When it was written, in milliseconds. 0 = long ago: a message without it must not be skipped.
+    timestamp: z.number().catch(0),
     // Pictures, sounds and most stickers have no `text`. A sticker with words typed on it has.
     message: z.object({ id, text: z.string().optional() }),
   }),
@@ -26,6 +28,7 @@ const eventSchema = z.discriminatedUnion("type", [
 
 export type LineEvent = z.infer<typeof eventSchema>;
 export type UnsendEvent = Extract<LineEvent, { type: "unsend" }>;
+export type MessageEvent = Extract<LineEvent, { type: "message" }>;
 export type AnswerableEvent = Exclude<LineEvent, UnsendEvent>;
 
 const webhookSchema = z.object({ events: z.array(z.unknown()) });

@@ -1,5 +1,6 @@
 import "server-only";
 import { getChatProvider } from "@/lib/ai";
+import { usesRealAi } from "@/lib/ai/config";
 import { db } from "@/lib/db";
 import { DbRateLimiter } from "@/lib/security/shared-rate-limit";
 import type { AnswerDeps } from "./answer";
@@ -12,4 +13,5 @@ export const answerDeps: AnswerDeps = {
   limiter: new DbRateLimiter(db, "chat", 20, 60_000),
   dailyLimiter: new DbRateLimiter(db, "chat-day", 200, 24 * 60 * 60_000),
   getProvider: getChatProvider,
+  realAi: usesRealAi(),
 };

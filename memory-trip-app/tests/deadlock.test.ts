@@ -1,12 +1,13 @@
-// One person changes something while the other leaves or deletes the book, at the same moment. Whoever is
+// Both people change something at the same moment, or one leaves or deletes the book meanwhile. Whoever is
 // second waits; nobody gets a "deadlock detected" and an error page.
 import { afterAll, describe, expect, it } from "vitest";
-import { deleteMediaFor } from "@/features/media/core";
+import { allowMemoryFor } from "@/features/ai-memory/core";
+import { deleteMediaFor, setTripCoverFor } from "@/features/media/core";
 import { createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
-import { deletePlaceFor } from "@/features/places/core";
+import { createPlaceFor, deletePlaceFor, updatePlaceFor } from "@/features/places/core";
 import { agreeToBookDeletionFor, leaveBookFor, requestBookDeletionFor } from "@/features/privacy/core";
 import { deleteTripFor } from "@/features/trips/core";
-import { createPrismaClient } from "@/lib/db-client";
+import { createPrismaClient, type Db } from "@/lib/db-client";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const db = testDb();
@@ -32,16 +33,32 @@ async function book() {
 type Book = Awaited<ReturnType<typeof book>>;
 
 const words = { title: "t", content: "c", happenedAt: new Date(), mood: null, tags: ["new", "food"] };
-const changes: Record<string, (b: Book) => Promise<unknown>> = {
-  "deletes the trip": (b) => deleteTripFor(second, b.sam, b.trip.id),
-  "deletes a photo": (b) => deleteMediaFor(second, b.sam, "photo0"),
-  "deletes the memory": (b) => deleteMemoryFor(second, b.sam, b.memory.id),
-  "deletes the place": (b) => deletePlaceFor(second, b.sam, b.place.id),
-  "edits the memory": (b) => updateMemoryFor(second, b.coupleSpaceId, b.memory.id, words),
-  "writes a memory": (b) => createMemoryFor(second, b.coupleSpaceId, b.trip.id, words),
+const place = { name: "p", address: null, note: null, latitude: null, longitude: null };
+const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
+  "deletes the trip": (b, by = second) => deleteTripFor(by, b.sam, b.trip.id),
+  "deletes a photo": (b, by = second) => deleteMediaFor(by, b.sam, "photo0"),
+  "chooses the cover": (b, by = second) => setTripCoverFor(by, b.coupleSpaceId, b.trip.id, "photo0"),
+  "deletes the memory": (b, by = second) => deleteMemoryFor(by, b.sam, b.memory.id),
+  "deletes the place": (b, by = second) => deletePlaceFor(by, b.sam, b.place.id),
+  "edits the place": (b, by = second) => updatePlaceFor(by, b.coupleSpaceId, b.place.id, place),
+  "adds a place": (b, by = second) => createPlaceFor(by, b.coupleSpaceId, b.trip.id, place),
+  "edits the memory": (b, by = second) => updateMemoryFor(by, b.coupleSpaceId, b.memory.id, words),
+  "writes a memory": (b, by = second) => createMemoryFor(by, b.coupleSpaceId, b.trip.id, { ...words, tags: [...words.tags].reverse() }),
+  "lets the chatbot use the memory": (b, by = second) => allowMemoryFor(by, b.sam, b.memory.id),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>
   r.status === "rejected" && /deadlock|40P01|P2034/i.test(`${(r.reason as { code?: string }).code} ${r.reason}`);
+
+const names = Object.keys(changes);
+const pairs = names.flatMap((one, i) => names.slice(i).map((other) => [one, other]));
+it.each(pairs)("one %s while the other %s", async (one, other) => {
+  for (let round = 0; round < 6; round++) {
+    const b = await book();
+    // Trying to change what the other has just deleted may fail, but only by saying that it is gone.
+    const results = await Promise.allSettled([changes[one](b, db), changes[other](b, second)]);
+    expect(results.map((r) => (r.status === "rejected" ? String((r.reason as { code?: string }).code ?? r.reason) : "ok"))).toEqual(["ok", "ok"]);
+  }
+});
 
 describe.each(Object.entries(changes))("Sam %s", (_name, change) => {
   it.each(["leaves", "agrees to delete the book"])("while Alex %s", async (what) => {

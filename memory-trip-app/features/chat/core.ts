@@ -67,7 +67,7 @@ async function lockChat(tx: Prisma.TransactionClient, { coupleSpaceId, userId }:
   return chat;
 }
 
-/** How often this chat was cleared. Look before asking the bot, and hand it to saveExchangeFor. */
+/** How often this chat was cleared. Look as soon as a message arrives, and hand it to saveExchangeFor. */
 export async function clearsFor(db: Db, { coupleSpaceId, userId }: ChatOwner): Promise<number> {
   const chat = await db.chatSession.findUnique({
     where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
@@ -79,8 +79,8 @@ export async function clearsFor(db: Db, { coupleSpaceId, userId }: ChatOwner): P
 type SaveOptions = {
   /** Set for messages from LINE; marks both rows (see schema.prisma). */
   lineMessageId?: string;
-  /** What clearsFor() said before the bot was asked. */
-  clears?: number;
+  /** What clearsFor() said when the message arrived. */
+  clears: number;
 };
 
 /** Saves a message and its answer together: both or neither. Null when the chat was cleared while the
@@ -90,11 +90,11 @@ export async function saveExchangeFor(
   owner: ChatOwner,
   content: string,
   reply: ChatTurn,
-  { lineMessageId, clears }: SaveOptions = {},
+  { lineMessageId, clears }: SaveOptions,
 ): Promise<[ChatMessageDTO, ChatMessageDTO] | null> {
   return db.$transaction(async (tx) => {
     const chat = await lockChat(tx, owner);
-    if (clears !== undefined && clears !== chat.clears) return null;
+    if (clears !== chat.clears) return null;
     const sessionId = chat.id;
     const save = async (turn: ChatTurn) =>
       toMessageDTO(await tx.chatMessage.create({ data: { sessionId, lineMessageId, ...turn }, select: messageSelect }));
@@ -113,14 +113,18 @@ export async function clearHistoryFor(db: Db, owner: ChatOwner): Promise<number>
   });
 }
 
-/** Since when this person has known that messages go to an AI company. `isNew`: nobody had told them
- *  yet, and it is noted now, so the caller has to say it. */
-export async function noteAiFor(db: Db, userId: string): Promise<{ since: Date; isNew: boolean }> {
-  const { aiNoticeAt } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { aiNoticeAt: true } });
-  if (aiNoticeAt) return { since: aiNoticeAt, isNew: false };
-  const since = new Date();
-  await db.user.update({ where: { id: userId }, data: { aiNoticeAt: since } });
-  return { since, isNew: true };
+/** Since when this person has known that messages go to an AI company. Null: nobody has told them. */
+export async function aiNoticeFor(db: Db, userId: string): Promise<Date | null> {
+  return (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { aiNoticeAt: true } })).aiNoticeAt;
+}
+
+/** Call this once the person has really been told, not before. Keeps an earlier moment. Returns it. */
+export async function noteAiFor(db: Db, userId: string): Promise<Date> {
+  const known = await aiNoticeFor(db, userId);
+  if (known) return known;
+  const now = new Date();
+  await db.user.update({ where: { id: userId }, data: { aiNoticeAt: now } });
+  return now;
 }
 
 /** The simple program has answered. It promises to send nothing anywhere, so what is written to it must

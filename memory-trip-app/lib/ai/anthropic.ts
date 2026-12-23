@@ -21,8 +21,6 @@ const kindOf = (err: unknown): string =>
   err instanceof Anthropic.APIError && err.type ? err.type : err instanceof Error ? err.name : "unknown error";
 
 export class AnthropicProvider implements ChatProvider {
-  readonly external = true;
-
   constructor(
     private readonly client: AnthropicClient,
     private readonly model: string,

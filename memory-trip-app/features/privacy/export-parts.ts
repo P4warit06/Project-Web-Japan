@@ -1,6 +1,7 @@
 // A large book is downloaded in parts. A part is a span of time: all photos added from one border up
 // to the next. The moment a photo was added never changes, so whatever somebody edits or deletes
-// between two parts, no photo can slip from one that is still to come into one that is done.
+// between two parts, no photo can slip from one that is still to come into one that is done. For that the
+// borders must stay the same from the first part to the last: a cookie keeps them for a day.
 import type { Db } from "@/lib/db-client";
 
 /** One download may take 5 minutes (app/api/export/route.ts). 500 photos are about 250 MB, which
@@ -24,15 +25,29 @@ export async function partBordersFor(db: Db, coupleSpaceId: string): Promise<num
   return rows.map((row) => row.createdAt.getTime());
 }
 
-export const partQuery = (borders: number[], number: number) => `part=${number}&borders=${borders.join(",")}`;
+export const partQuery = (borders: number[], number: number) => `part=${number}&borders=${borders.join(".")}`;
+
+export const BORDERS_COOKIE = "export-parts";
+const DAY_SECONDS = 24 * 60 * 60;
+/** Only the settings page gets it. Null: the parts do not fit any more, forget them. */
+export function bordersCookie(borders: string | null, secure = process.env.NODE_ENV === "production"): string {
+  const maxAge = borders === null ? 0 : DAY_SECONDS;
+  return `${BORDERS_COOKIE}=${borders ?? ""}; Path=/settings; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`;
+}
+
+/** From an address or a cookie. Null if it makes no sense. */
+export function readBorders(text: string | null | undefined): number[] | null {
+  const borders = text ? text.split(".").map(Number) : [];
+  return borders.every((border, i) => Number.isSafeInteger(border) && border > (borders[i - 1] ?? 0)) ? borders : null;
+}
 
 /** What a button asks for. It says only which span of time, never whose photos. Null if it makes no
  *  sense: the page does not have such a button. */
 export function readPart(query: URLSearchParams): Part | null {
-  const borders = (query.get("borders") || null)?.split(",").map(Number) ?? [];
+  const borders = readBorders(query.get("borders"));
+  if (!borders) return null;
   const number = Number(query.get("part") ?? 1);
   const parts = borders.length + 1;
-  const inOrder = borders.every((border, i) => Number.isSafeInteger(border) && border > (borders[i - 1] ?? 0));
-  if (!inOrder || !Number.isInteger(number) || number < 1 || number > parts) return null;
+  if (!Number.isInteger(number) || number < 1 || number > parts) return null;
   return { number, parts, from: borders[number - 2] ?? -Infinity, to: borders[number - 1] ?? Infinity };
 }

@@ -13,7 +13,7 @@ import { isSameOrigin } from "@/lib/security/origin";
 import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
 import { readBookFor, type ExportedBook } from "./export-data";
-import { MAX_PHOTOS_IN_PART, partBordersFor, readPart, type Part } from "./export-parts";
+import { bordersCookie, MAX_PHOTOS_IN_PART, partBordersFor, readPart, type Part } from "./export-parts";
 import { dataJson, memoriesText, readmeText } from "./export-texts";
 import { dataPage } from "./types";
 
@@ -30,8 +30,10 @@ const WHOLE_BOOKS_PER_HOUR = 5;
 
 type About = { exportedAt: Date; part: Part; locale: Locale };
 
-const seeOther = (path: string) =>
-  new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
+const seeOther = (path: string, more: Record<string, string> = {}) =>
+  new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store", ...more } });
+/** The page has to look again which parts there are. */
+const partsChanged = () => seeOther(dataPage("changed"), { "Set-Cookie": bordersCookie(null) });
 
 export async function handleExport(request: Request, deps: ExportDeps): Promise<Response> {
   if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
@@ -42,13 +44,13 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
   try {
     const partsNow = (await partBordersFor(deps.db, user.coupleSpaceId)).length + 1;
     if (!(await deps.limiter(WHOLE_BOOKS_PER_HOUR * partsNow).allow(user.id))) return seeOther(dataPage("too-many"));
-    const part = readPart(new URL(request.url).searchParams);
-    if (!part) return seeOther(dataPage("changed"));
+    const query = new URL(request.url).searchParams;
+    const part = readPart(query);
+    if (!part) return partsChanged();
 
     const [book, locale] = await Promise.all([readBookFor(deps.db, actor), deps.getLocale()]);
     const photos = book.photos.filter(({ createdAt }) => +createdAt >= part.from && +createdAt < part.to);
-    // Many photos were added since the page was opened: the page knows the right parts by now.
-    if (photos.length > MAX_PHOTOS_IN_PART) return seeOther(dataPage("changed"));
+    if (photos.length > MAX_PHOTOS_IN_PART) return partsChanged(); // many were added since the page was opened
 
     await recordAudit(deps.db, { ...actor, action: "data.export" });
     const about = { exportedAt: new Date(), part, locale };
@@ -57,6 +59,7 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${zipName(about)}"`,
         "Cache-Control": "no-store",
+        ...(part.parts > 1 && { "Set-Cookie": bordersCookie(query.get("borders")) }),
       },
     });
   } catch (err) {

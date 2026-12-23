@@ -20,8 +20,9 @@ async function post(accessToken: string, body: string): Promise<number | string>
   }
 }
 
-/** Never throws. A reply that fails is logged by its status alone: no text, no token. */
-export async function replyText(accessToken: string, replyToken: string, text: string): Promise<void> {
+/** Returns whether LINE has taken the text. Never throws. A reply that fails is logged by its status
+ *  alone: no text, no token. */
+export async function replyText(accessToken: string, replyToken: string, text: string): Promise<boolean> {
   // Cutting a long text can split an emoji in two; toWellFormed() replaces the broken half.
   const message = { type: "text", text: text.slice(0, MAX_TEXT_LENGTH).toWellFormed() };
   const body = JSON.stringify({ replyToken, messages: [message] });
@@ -31,4 +32,5 @@ export async function replyText(accessToken: string, replyToken: string, text: s
   // the first call did arrive: a reply token works only once.
   if (typeof result === "string" || result >= 500) result = await post(accessToken, body);
   if (result !== 200) console.error("line reply: failed:", result);
+  return result === 200;
 }

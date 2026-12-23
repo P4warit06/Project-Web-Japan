@@ -4,6 +4,7 @@
 import type { ChatOwner } from "@/features/chat/core";
 import type { MemoryNote } from "@/lib/ai/provider";
 import type { Db } from "@/lib/db-client";
+import { holdBook } from "@/lib/db-lock";
 import type { ChatbotMemories, MemoryPermission } from "./types";
 
 /** Everything allowed goes along with every message, so the number and the length are limited. */
@@ -86,8 +87,7 @@ export async function allowMemoryFor(
 ): Promise<"allowed" | "notFound" | "full"> {
   const { coupleSpaceId, userId } = owner;
   return db.$transaction(async (tx) => {
-    // One change at a time per person: two taps at once cannot both take the last place.
-    await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
+    await holdBook(tx, coupleSpaceId); // also: two taps at once cannot both take the last place
     const memory = await tx.memoryEntry.findFirst({
       where: { id: memoryId, trip: { coupleSpaceId } },
       select: { aiMemories: { where: { userId }, select: { id: true } } },

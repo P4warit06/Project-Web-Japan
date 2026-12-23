@@ -11,7 +11,7 @@ const USAGE = "Use: npm run backup -- --to <folder>   or: npm run backup:restore
 function report({ files, missing }: { files: number; missing: string[] }) {
   console.log(`Photo files (each photo has two): ${files - missing.length} of ${files}`);
   if (missing.length === 0) return;
-  console.error(`Missing, although the database names them:\n  ${missing.join("\n  ")}`);
+  console.error(`Missing or damaged, although the database names them:\n  ${missing.join("\n  ")}`);
   process.exitCode = 1;
 }
 
@@ -27,8 +27,10 @@ async function main() {
     console.log(`Backup: ${folder}`);
     report(photos);
   } else if (positionals[0] === "restore" && values.from) {
-    report(await restore(databaseUrl, storage, values.from));
-    console.log("The database is restored.");
+    const { people, ...photos } = await restore(databaseUrl, storage, values.from);
+    console.log(`The database is restored. In the book: ${people.join(", ") || "nobody"}. Everybody has to sign in again.
+Has one of them left since the backup? Remove them before the site uses this database (docs/DEPLOY.md, "Restore").`);
+    report(photos);
   } else throw new Error(USAGE);
 }
 

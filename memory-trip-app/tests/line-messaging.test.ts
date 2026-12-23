@@ -45,7 +45,7 @@ describe("replyText", () => {
   const sentText = () => JSON.parse(String(line.mock.calls[0][1].body)).messages[0].text;
 
   it("sends one text message in LINE's format", async () => {
-    await replyText("TOKEN", "REPLY", "สวัสดี");
+    expect(await replyText("TOKEN", "REPLY", "สวัสดี")).toBe(true);
     expect(line).toHaveBeenCalledTimes(1);
     const [url, init] = line.mock.calls[0];
     expect(url).toBe("https://api.line.me/v2/bot/message/reply");
@@ -65,7 +65,7 @@ describe("replyText", () => {
 
   it("tries once more when LINE has a problem or cannot be reached", async () => {
     answers(500, 200);
-    await replyText("TOKEN", "REPLY", "hi");
+    expect(await replyText("TOKEN", "REPLY", "hi")).toBe(true);
     answers(new TypeError("fetch failed"), 200);
     await replyText("TOKEN", "REPLY", "hi");
     expect(line).toHaveBeenCalledTimes(4);
@@ -74,7 +74,7 @@ describe("replyText", () => {
 
   it("gives up after the second try and logs the status alone", async () => {
     answers(new TypeError("PRIVATE"), 503);
-    await replyText("TOKEN", "REPLY", "hi");
+    expect(await replyText("TOKEN", "REPLY", "hi")).toBe(false);
     answers(500, new TypeError("PRIVATE"));
     await replyText("TOKEN", "REPLY", "hi");
     expect(line).toHaveBeenCalledTimes(4);
@@ -83,7 +83,7 @@ describe("replyText", () => {
 
   it("does not repeat a request that LINE refuses", async () => {
     answers(400);
-    await replyText("TOKEN", "REPLY", "hi");
+    expect(await replyText("TOKEN", "REPLY", "hi")).toBe(false);
     expect(line).toHaveBeenCalledTimes(1);
     expect(log.mock.calls).toEqual([["line reply: failed:", 400]]);
   });

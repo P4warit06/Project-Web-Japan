@@ -20,13 +20,13 @@ const COUNT_FROM = MAX_MESSAGE_LENGTH - 200;
 const NEAR_END = 120;
 
 /** `onText` gets the answer piece by piece while it is written. The result is what counts. */
-async function post(content: string, onText: (piece: string) => void): Promise<SendMessageResponse> {
+async function post(message: { content: string; realAi: boolean }, onText: (piece: string) => void): Promise<SendMessageResponse> {
   let result: SendMessageResponse = { ok: false, error: "errors.chatFailed", status: 0 };
   try {
     const res = await fetch("/api/chat/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content }),
+      body: JSON.stringify(message),
     });
     if (res.body) {
       await readLines(res.body, (line) => {
@@ -118,7 +118,7 @@ export function ChatRoom({
     setPending({ content, answer: "" });
     following.current = true;
     const before = clears.current;
-    const result = await post(content, (piece) => {
+    const result = await post({ content, realAi }, (piece) => {
       if (clears.current === before) setPending((p) => p && { ...p, answer: p.answer + piece });
     });
     if (clears.current !== before) return;
@@ -136,6 +136,7 @@ export function ChatRoom({
       return;
     }
     setError(result.error);
+    if (result.status === 409) router.refresh(); // the page now says who gets the messages
     setDraft((newer) => (newer ? `${content}\n${newer}` : content)); // give the text back
   };
 

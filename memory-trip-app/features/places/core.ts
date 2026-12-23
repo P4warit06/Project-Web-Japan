@@ -73,16 +73,11 @@ export async function createPlaceFor(
   tripId: string,
   input: PlaceInput,
 ): Promise<string | null> {
-  const trip = await db.trip.findFirst({
-    where: { id: tripId, coupleSpaceId },
-    select: { id: true },
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
+    return (await tx.place.create({ data: { ...input, tripId }, select: { id: true } })).id;
   });
-  if (!trip) return null;
-  const place = await db.place.create({
-    data: { ...input, tripId },
-    select: { id: true },
-  });
-  return place.id;
 }
 
 /** Returns the trip id (for redirects), or null if not found in this couple space. */
@@ -92,26 +87,24 @@ export async function updatePlaceFor(
   id: string,
   input: PlaceInput,
 ): Promise<string | null> {
-  const place = await db.place.findFirst({
-    where: { id, trip: { coupleSpaceId } },
-    select: { tripId: true },
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const place = await tx.place.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
+    if (!place) return null;
+    await tx.place.update({ where: { id }, data: input });
+    return place.tripId;
   });
-  if (!place) return null;
-  await db.place.update({ where: { id }, data: input });
-  return place.tripId;
 }
 
 /** Returns the trip id (for redirects), or null if not found in this couple space. */
 export async function deletePlaceFor(db: Db, actor: Actor, id: string): Promise<string | null> {
-  const place = await db.place.findFirst({
-    where: { id, trip: { coupleSpaceId: actor.coupleSpaceId } },
-    select: { tripId: true },
+  const { coupleSpaceId } = actor;
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const place = await tx.place.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
+    if (!place) return null;
+    await tx.place.delete({ where: { id } });
+    await recordAudit(tx, { ...actor, action: "place.delete", resource: { type: "place", id } });
+    return place.tripId;
   });
-  if (!place) return null;
-  await db.$transaction(async (tx) => {
-    await holdBook(tx, actor.coupleSpaceId);
-    const { count } = await tx.place.deleteMany({ where: { id } });
-    if (count > 0) await recordAudit(tx, { ...actor, action: "place.delete", resource: { type: "place", id } });
-  });
-  return place.tripId;
 }

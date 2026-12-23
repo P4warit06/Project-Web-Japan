@@ -11,15 +11,22 @@ const FINISHED = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d$/;
 
 const photosOf = (folder: string) => new LocalStorage(join(folder, "photos"));
 
-/** Copies every photo the dump names, one at a time. Returns the keys that no source has. */
+/** Copies every photo the dump names, one at a time. A file with a wrong size is damaged: then the next
+ *  source is asked. Returns the keys that no source has in one piece; a damaged file is still copied. */
 async function copyPhotos(dump: string, sources: StorageProvider[], target: StorageProvider) {
-  const files = rowsInDump(dump, "MediaAsset").flatMap((row) => [row.storageKey, row.thumbnailKey].map((key) => ({ key, type: row.mimeType })));
+  const files = rowsInDump(dump, "MediaAsset").flatMap(({ storageKey, thumbnailKey, sizeBytes, mimeType: type }) => [
+    { key: storageKey, type, isWhole: (data: Buffer) => data.length === Number(sizeBytes) },
+    { key: thumbnailKey, type, isWhole: (data: Buffer) => data.length > 0 }, // its size is not written down
+  ]);
   const missing: string[] = [];
-  for (const { key, type } of files) {
-    let data: Buffer | null = null;
-    for (const source of sources) data ??= await source.get(key);
-    if (data) await target.put(key, data, type);
-    else missing.push(key);
+  for (const { key, type, isWhole } of files) {
+    let best: Buffer | null = null;
+    for (const source of sources) {
+      if (best && isWhole(best)) break;
+      best = (await source.get(key)) ?? best;
+    }
+    if (best) await target.put(key, best, type);
+    if (!best || !isWhole(best)) missing.push(key);
   }
   return { files: files.length, missing };
 }
@@ -52,6 +59,17 @@ export async function backup(databaseUrl: string, storage: StorageProvider, pare
   }
 }
 
+// A backup also brings back what people have ended since: sessions they signed out of, invites they took back,
+// a request to delete the book, a chat they cleared. So nobody is signed in afterwards, no code and no request
+// counts any more, and nothing old goes to the AI company (null: they have not been told yet, so nothing
+// before the next notice is sent). The memories somebody had allowed stay chosen, but the switch is off.
+// A new random number, not one more: an old cookie could carry that one.
+const FORGET_WHAT_HAS_ENDED = `
+  delete from "Invite";
+  update "CoupleSpace" set "deletionRequestedById" = null, "deletionRequestedAt" = null;
+  update "User" set "sessionVersion" = 1000000 + floor(random() * 1000000000)::int, "aiNoticeAt" = null;
+  update "ChatSession" set "memoryEnabled" = false;`;
+
 export async function restore(databaseUrl: string, storage: StorageProvider, folder: string) {
   const connection = connectionEnv(databaseUrl);
   const tables = postgres("psql", ["-XAtc", "select count(*) from pg_tables where schemaname = 'public'"], connection);
@@ -61,5 +79,11 @@ export async function restore(databaseUrl: string, storage: StorageProvider, fol
   // Photos first: if that breaks off, the database is still empty and the same command works again.
   const photos = await copyPhotos(dump, [photosOf(resolve(folder))], storage);
   postgres("pg_restore", ["--single-transaction", "--exit-on-error", "--no-owner", "--no-acl", `--dbname=${connection.PGDATABASE}`, dump], connection);
-  return photos;
+  try {
+    postgres("psql", ["-Xq", "--single-transaction", "--set=ON_ERROR_STOP=1", "-c", FORGET_WHAT_HAS_ENDED], connection);
+  } catch {
+    throw new Error("The data is restored, but old sessions and invites could not be ended. Do not use this database: make a new, empty one and try again");
+  }
+  const people = postgres("psql", ["-XAtc", 'select "displayName" from "User" join "CoupleMember" on "userId" = "User"."id" order by "role"'], connection);
+  return { ...photos, people: people.split("\n").filter(Boolean) };
 }

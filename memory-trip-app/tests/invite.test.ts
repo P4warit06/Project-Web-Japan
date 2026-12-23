@@ -74,6 +74,8 @@ describe("inviting the partner", () => {
     const mine = await code();
     const theirs = (await invitePartner(db, other))!.code;
     expect((await people()).inviteWaiting).toBe(true);
+    await db.invite.updateMany({ where: { coupleSpaceId: alex.coupleSpaceId }, data: { usedAt: new Date() } });
+    expect((await people()).inviteWaiting).toBe(false); // used before there were requests
     await cancelInviteFor(db, alex.coupleSpaceId);
     expect(await people()).toMatchObject({ names: ["User A"], inviteWaiting: false, joinRequest: null });
     expect(await redeemInvite(db, mine, person(1))).toBeNull();

@@ -24,6 +24,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | A short log of important events (see below) | Database |
 | How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
 | A cookie that keeps you signed in for 7 days, and your language | Your browser |
+| After downloading one part of a large book: where its parts begin, for one day | Your browser |
 
 Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
 

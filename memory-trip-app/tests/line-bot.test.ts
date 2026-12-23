@@ -3,12 +3,14 @@
 import { createHmac } from "node:crypto";
 import { format, inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clearHistoryFor } from "@/features/chat/core";
 import { MAX_MESSAGE_LENGTH } from "@/features/chat/types";
 import { handleWebhook, type WebhookDeps } from "@/features/line-bot/http";
 import { MockProvider } from "@/lib/ai/mock";
 import type { ChatProvider } from "@/lib/ai/provider";
 import { createPrismaClient, type Db } from "@/lib/db-client";
 import { createT, type MessageKey } from "@/lib/i18n";
+import { HELPLINES } from "@/lib/security/helplines";
 import { MemoryRateLimiter } from "@/lib/security/rate-limit";
 import { DbRateLimiter } from "@/lib/security/shared-rate-limit";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
@@ -43,7 +45,7 @@ beforeEach(async () => {
   const sam = await db.user.create({ data: { displayName: "Sam", lineUserId: SAM } });
   await db.coupleMember.create({ data: { coupleSpaceId: a.space.id, userId: sam.id, role: "partner" } });
 
-  [work, replies] = [[], []];
+  [work, replies, minutesLater] = [[], [], 0];
   deps = {
     db,
     limiter: new MemoryRateLimiter(20, 60_000),
@@ -77,13 +79,14 @@ async function deliver(...events: unknown[]): Promise<void> {
 }
 
 let count = 0;
+let minutesLater = 0; // when the next message is written
 /** An event as LINE sends it, with fields that the bot does not know or need. */
 function event(type: string, from: string, more: object) {
   count += 1;
   return {
     type,
     mode: "active",
-    timestamp: 1_790_000_000_000,
+    timestamp: Date.now() + minutesLater * 60_000,
     webhookEventId: `event${count}`,
     deliveryContext: { isRedelivery: false },
     source: { type: "user", userId: from },
@@ -97,7 +100,7 @@ const picture = (from: string) => event("message", from, { message: { type: "ima
 const unsend = (from: string, messageId: string) => event("unsend", from, { replyToken: undefined, unsend: { messageId } });
 
 const said = () => replies.map((r) => r.text);
-const words = (locale: "th" | "en", key: MessageKey) => createT(locale)(key, { max: MAX_MESSAGE_LENGTH });
+const words = (locale: "th" | "en", key: MessageKey) => createT(locale)(key, { max: MAX_MESSAGE_LENGTH, ...HELPLINES });
 const both = (key: MessageKey) => `${words("th", key)}\n\n${words("en", key)}`;
 const saved = async () =>
   (await db.chatMessage.findMany({ orderBy: { seq: "asc" }, select: { role: true, content: true } })).map((m) => `${m.role}: ${m.content}`);
@@ -243,7 +246,8 @@ describe("a member of the book", () => {
   });
 
   it("is told when the messages of the day to a real AI are used up", async () => {
-    deps.getProvider = () => ({ external: true, reply: async () => "Hi!" });
+    [deps.realAi, deps.getProvider] = [true, () => ({ reply: async () => "Hi!" })];
+    await db.user.updateMany({ data: { aiNoticeAt: new Date(0) } });
     deps.dailyLimiter = new MemoryRateLimiter(1, 24 * HOUR);
     await deliver(text(ALEX, "hello"));
     await deliver(text(ALEX, "hello again"));
@@ -295,29 +299,77 @@ describe("hello", () => {
 });
 
 describe("a real AI, switched on later", () => {
+  const reply = vi.fn(async () => "Hi.");
+  const company = () => JSON.stringify(reply.mock.calls); // all it has ever seen
+  const switchOn = () => ([deps.realAi, deps.getProvider] = [true, () => ({ reply })]);
+  const isNotice = (words: string | undefined) => expect(words).toMatch(/AI company[^]*have not sent[^]*1323/);
+
+  beforeEach(() => reply.mockClear());
+
   it("tells everybody once before anything is sent, also who has known the bot for long", async () => {
     await deliver(event("follow", ALEX, {}), text(ALEX, "thanks"));
-    deps.realAi = true;
-    const reply = vi.fn(async () => "Hi.");
-    deps.getProvider = () => ({ external: true, reply });
+    switchOn();
     await deliver(text(ALEX, "a secret"));
     expect(reply).not.toHaveBeenCalled();
-    expect(said().at(-1)).toMatch(/AI company[^]*have not sent/);
+    isNotice(said().at(-1));
     expect((await saved()).join()).not.toContain("a secret");
 
+    minutesLater = 1;
     await deliver(text(ALEX, "good morning"));
     expect(said().at(-1)).toBe("Hi.");
-    expect(JSON.stringify(reply.mock.lastCall)).not.toMatch(/thanks|a secret/);
+    expect(company()).not.toMatch(/thanks|a secret/);
     await deliver(text(SAM, "hello")); // each person for themselves
-    expect(said().at(-1)).toMatch(/AI company/);
+    isNotice(said().at(-1));
   });
 
   it("does not repeat what the hello has said", async () => {
-    deps.realAi = true;
-    deps.getProvider = () => ({ external: true, reply: async () => "Hi." });
+    switchOn();
     await deliver(event("follow", ALEX, {}));
+    minutesLater = 1;
     await deliver(text(ALEX, "good morning"));
     expect(said().at(-1)).toBe("Hi.");
+  });
+
+  it("sends none of several messages that were written before the notice could be read", async () => {
+    switchOn();
+    await Promise.all([deliver(text(ALEX, "one"), text(ALEX, "two")), deliver(text(ALEX, "three"))]);
+    await deliver(text(ALEX, "four"));
+    const late = text(ALEX, "five"); // written now, delivered by LINE much later
+    minutesLater = 1;
+    await deliver(late);
+    expect(reply).not.toHaveBeenCalled();
+    expect(said()).toHaveLength(5);
+    said().forEach(isNotice);
+    await deliver({ ...text(ALEX, "no time on it"), timestamp: undefined });
+    expect(reply).not.toHaveBeenCalled();
+    await deliver(text(ALEX, "six"));
+    expect(reply).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count a notice that LINE did not take", async () => {
+    quiet();
+    switchOn();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 500 })));
+    await deliver(event("follow", ALEX, {}), text(ALEX, "one"));
+    vi.stubGlobal("fetch", vi.fn(lineServer));
+    minutesLater = 1;
+    await deliver(text(ALEX, "two"));
+    expect(reply).not.toHaveBeenCalled();
+    isNotice(said()[0]);
+  });
+
+  it("still tells somebody whose first message was a cry for help, and keeps that message to itself", async () => {
+    switchOn();
+    await deliver(text(ALEX, "I want to die"));
+    expect(said()[0]).toMatch(/1323[^]*1669/);
+    expect(await saved()).toHaveLength(2);
+    minutesLater = 1;
+    await deliver(text(ALEX, "about my partner"));
+    expect(reply).not.toHaveBeenCalled();
+    isNotice(said()[1]);
+    minutesLater = 2;
+    await deliver(text(ALEX, "fine"));
+    expect(company()).not.toMatch(/die|partner/);
   });
 });
 
@@ -381,6 +433,19 @@ describe("somebody in danger", () => {
     deps.db = { lineWebhookEvent: { createMany: () => new Promise(() => {}) } } as unknown as Db;
     void deliver(text(ALEX, cry));
     await vi.waitFor(() => isSafetyText(said()[0]));
+  });
+
+  it("can clear the chat as soon as they arrive: nothing comes back when LINE confirms the reply late", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      const accepted = await lineServer(url, init);
+      await vi.waitFor(async () => expect(await saved()).toHaveLength(2)); // does not wait for LINE
+      const { id: userId } = await db.user.findFirstOrThrow({ where: { lineUserId: ALEX } });
+      await clearHistoryFor(db, { userId, coupleSpaceId: (await db.coupleMember.findFirstOrThrow({ where: { userId } })).coupleSpaceId });
+      return accepted;
+    }));
+    await deliver(text(ALEX, "he hits me"));
+    expect(said()[0]).toContain("1300");
+    expect(await saved()).toEqual([]);
   });
 
   it("gets them once, even if LINE delivers the message twice", async () => {

@@ -105,10 +105,10 @@ describe("the limit", () => {
 });
 
 describe("in the chat", () => {
-  const ask = async (external: boolean) => {
+  const ask = async (realAi: boolean) => {
     const reply = vi.fn<ChatProvider["reply"]>(async () => "ok");
-    const deps = { db, limiter: new MemoryRateLimiter(20, 60_000), getProvider: () => ({ external, reply }) };
-    await answerMessage(deps, { id: alex.userId, displayName: "Alex", coupleSpaceId: alex.coupleSpaceId }, "hi", { locale: "en" });
+    const deps = { db, limiter: new MemoryRateLimiter(20, 60_000), getProvider: () => ({ reply }), realAi };
+    await answerMessage(deps, { id: alex.userId, displayName: "Alex", coupleSpaceId: alex.coupleSpaceId }, "hi", { locale: "en", knowsAboutAi: true });
     return reply.mock.calls[0][1].memories;
   };
 

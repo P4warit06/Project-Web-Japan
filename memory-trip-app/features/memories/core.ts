@@ -123,14 +123,10 @@ export async function createMemoryFor(
   tripId: string,
   input: MemoryInput,
 ): Promise<string | null> {
-  const trip = await db.trip.findFirst({
-    where: { id: tripId, coupleSpaceId },
-    select: { id: true },
-  });
-  if (!trip) return null;
   const { tags, ...data } = input;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
+    if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
     const memory = await tx.memoryEntry.create({
       data: { ...data, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
       select: { id: true },
@@ -146,39 +142,32 @@ export async function updateMemoryFor(
   id: string,
   input: MemoryInput,
 ): Promise<string | null> {
-  const existing = await db.memoryEntry.findFirst({
-    where: { id, trip: { coupleSpaceId } },
-    select: { tripId: true },
-  });
-  if (!existing) return null;
   const { tags, ...data } = input;
-  await db.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
+    const existing = await tx.memoryEntry.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
+    if (!existing) return null;
     await tx.memoryEntry.update({ where: { id }, data: { ...data, tags: { set: [] } } });
     await tx.memoryEntry.update({
       where: { id },
       data: { tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
     });
     await pruneUnusedTags(tx, coupleSpaceId);
+    return existing.tripId;
   });
-  return existing.tripId;
 }
 
 /** Deletes the memory; its photos stay on the trip. Returns the trip id (for redirects), or null if
  *  not found in this couple space. */
 export async function deleteMemoryFor(db: Db, actor: Actor, id: string): Promise<string | null> {
   const { coupleSpaceId } = actor;
-  const memory = await db.memoryEntry.findFirst({
-    where: { id, trip: { coupleSpaceId } },
-    select: { tripId: true },
-  });
-  if (!memory) return null;
-  await db.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
-    const { count } = await tx.memoryEntry.deleteMany({ where: { id } });
-    if (count === 0) return; // deleted by the other person a moment ago
+    const memory = await tx.memoryEntry.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
+    if (!memory) return null;
+    await tx.memoryEntry.delete({ where: { id } });
     await pruneUnusedTags(tx, coupleSpaceId);
     await recordAudit(tx, { ...actor, action: "memory.delete", resource: { type: "memory", id } });
+    return memory.tripId;
   });
-  return memory.tripId;
 }

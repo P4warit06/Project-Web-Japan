@@ -86,7 +86,7 @@ export async function bookPeopleFor(db: Db, coupleSpaceId: string): Promise<Book
     }),
     db.invite.findFirst({
       where: { coupleSpaceId, expiresAt: { gt: new Date(now) } },
-      select: { id: true, askedByName: true },
+      select: { id: true, askedByName: true, usedAt: true },
     }),
     db.auditLog.findFirst({
       where: { coupleSpaceId, action: { in: ["member.join", "member.leave"] } },
@@ -98,7 +98,7 @@ export async function bookPeopleFor(db: Db, coupleSpaceId: string): Promise<Book
   return {
     names: members.map((member) => member.user.displayName),
     joinRequest: invite && invite.askedByName !== null ? { id: invite.id, name: invite.askedByName } : null,
-    inviteWaiting: invite !== null && invite.askedByName === null,
+    inviteWaiting: invite !== null && invite.usedAt === null,
     partnerLeft: leftAt !== null,
     partnerLeftRecently: leftAt !== null && now - leftAt < LEFT_NOTICE_MS,
   };

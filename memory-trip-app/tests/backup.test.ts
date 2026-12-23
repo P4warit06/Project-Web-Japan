@@ -1,6 +1,6 @@
 // The full circle: back up, restore into an empty database, compare. Needs PostgreSQL's programs (pg_dump).
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -48,7 +48,7 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     await photos.put(storageKey, Buffer.from(`full ${name}`));
     await photos.put(thumbnailKey, Buffer.from(`thumb ${name}`));
     await db.trip.update({ where: { id: trip.id }, data: { title: 'ทริป\t"tab"\n\\.\nend' } });
-    await db.mediaAsset.create({ data: { coupleSpaceId: space.id, tripId: trip.id, storageKey, thumbnailKey, mimeType: "image/webp", sizeBytes: 4, width: 1, height: 1 } });
+    await db.mediaAsset.create({ data: { coupleSpaceId: space.id, tripId: trip.id, storageKey, thumbnailKey, mimeType: "image/webp", sizeBytes: `full ${name}`.length, width: 1, height: 1 } });
     return storageKey;
   }
 
@@ -60,7 +60,7 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     expect((await stat(made.folder)).mode & 0o077).toBe(0); // nobody else on the computer may read it
 
     const target = new LocalStorage(join(dir, "restored"));
-    expect(await restore(emptyUrl.href, target, made.folder)).toEqual({ files: 4, missing: [] });
+    expect(await restore(emptyUrl.href, target, made.folder)).toEqual({ files: 4, missing: [], people: ["User A", "User B"] });
     const copy = createPrismaClient(emptyUrl.href);
     try {
       const everything = async (from: typeof db) => [
@@ -76,6 +76,44 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     for (const key of keys) expect(await target.get(key)).toEqual(await photos.get(key));
 
     await expect(restore(emptyUrl.href, target, made.folder)).rejects.toThrow("not empty");
+  });
+
+  it("does not bring back what people have ended: sessions, invites, requests, and what the AI may see", async () => {
+    const { a } = await seedTwoCouples(db);
+    const [coupleSpaceId, userId] = [a.space.id, a.user.id];
+    await db.invite.create({ data: { coupleSpaceId, role: "partner", codeHash: "h", expiresAt: new Date(Date.now() + 1e6) } });
+    await db.coupleSpace.update({ where: { id: coupleSpaceId }, data: { deletionRequestedById: userId, deletionRequestedAt: new Date() } });
+    await db.user.update({ where: { id: userId }, data: { aiNoticeAt: new Date(), sessionVersion: 3 } });
+    await db.chatSession.create({ data: { coupleSpaceId, userId } });
+    const { folder } = await backup(url, photos, join(dir, "ended"));
+    await restore(emptyUrl.href, new LocalStorage(join(dir, "ended-photos")), folder);
+    const copy = createPrismaClient(emptyUrl.href);
+    try {
+      expect(await copy.invite.count()).toBe(0);
+      expect(await copy.coupleSpace.count({ where: { deletionRequestedById: { not: null } } })).toBe(0);
+      expect(await copy.chatSession.findFirstOrThrow()).toMatchObject({ memoryEnabled: false });
+      const people = await copy.user.findMany();
+      expect(people.map((person) => person.aiNoticeAt)).toEqual([null, null]);
+      expect(new Set(people.map((person) => person.sessionVersion)).size).toBe(2);
+      for (const { sessionVersion } of people) expect(sessionVersion).toBeGreaterThan(1000);
+    } finally {
+      await copy.$disconnect();
+    }
+  });
+
+  it("does not trust a damaged photo in the last backup, and says if there is no good one", async () => {
+    const { a } = await seedTwoCouples(db);
+    const key = await addPhoto("damaged", a);
+    const to = join(dir, "damaged");
+    const first = await backup(url, photos, to, new Date("2026-01-01"));
+    await writeFile(join(first.folder, "photos", key), "");
+    const second = await backup(url, photos, to, new Date("2026-01-02"));
+    expect(second.missing).toEqual([]);
+    expect(await readFile(join(second.folder, "photos", key), "utf8")).toBe("full damaged");
+
+    await writeFile(join(second.folder, "photos", key), "full");
+    await photos.put(key, Buffer.from("fu"));
+    expect((await backup(url, photos, to, new Date("2026-01-03"))).missing).toEqual([key]);
   });
 
   it("downloads only new photos, and says which ones are missing", async () => {

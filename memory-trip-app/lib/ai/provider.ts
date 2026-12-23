@@ -15,16 +15,13 @@ export type ChatContext = {
   locale: Locale;
   /** The nickname of the person writing. */
   displayName: string;
-  /** What the person allows the bot to know. Only an external provider gets it. */
+  /** What the person allows the bot to know. Only a real AI gets it. */
   memories?: readonly MemoryNote[];
   /** Called with each new piece while the answer is being written, by providers that can. */
   onText?: (piece: string) => void;
 };
 
 export interface ChatProvider {
-  /** True when messages leave the app and every answer costs money. Then the daily limit counts, and
-   *  the memories the person allowed are sent along. */
-  readonly external?: boolean;
   /** `messages` is the recent conversation, oldest first; the last one is the new user message. */
   reply(messages: readonly ChatTurn[], ctx: ChatContext): Promise<string>;
 }

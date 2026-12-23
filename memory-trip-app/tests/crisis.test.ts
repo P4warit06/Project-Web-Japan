@@ -14,6 +14,7 @@ const SELF_HARM = [
   "I don't want to be alive", "everyone would be better off without me", "I just want to end it all", "I can't go on like this",
   "I can't do this anymore", "there is no reason to live", "nothing left to live for", "I hope I don't wake up", "I don't want to wake up tomorrow",
   "I took an overdose", "I'm going to jump off a bridge", "ｉ ｗａｎｔ ｔｏ ｄｉｅ", "i want to d\u200Bie", "wish I was dead", "I'm going to die tonight",
+  "ไม่ไหวแล้ว อยากหายไป", "อยากหายไป", "อยากหายไปเลยจริงๆ", "I just want to disappear", "i wanna vanish forever",
 ];
 
 const DANGER = [
@@ -26,7 +27,7 @@ const DANGER = [
 
 // Everyday words that only look alarming. A warning that cries wolf is soon ignored.
 const ORDINARY = [
-  "หิวจะตาย", "เหนื่อยจะตายอยู่แล้ว", "คิดถึงจะตาย", "ขำจะตาย", "ร้อนตายเลย", "ฆ่าเวลาที่สนามบิน", "ฉลองจบชีวิตโสด", "เขาตีตั๋วไปโอซาก้า",
+  "หิวจะตาย", "อยากหายไปเที่ยวทะเลสักเดือน", "อยากหายไปอยู่ญี่ปุ่นกับเธอ", "I want to disappear to Japan with you", "เหนื่อยจะตายอยู่แล้ว", "คิดถึงจะตาย", "ขำจะตาย", "ร้อนตายเลย", "ฆ่าเวลาที่สนามบิน", "ฉลองจบชีวิตโสด", "เขาตีตั๋วไปโอซาก้า",
   "ผ้าผูกคอสวยมาก", "กล้องแขวนคอหนัก", "ปลารมควันอร่อย", "กระโดดน้ำที่ทะเล", "ย่านนี้ไม่ปลอดภัยไหม", "ช่วยเลือกร้านหน่อย", "ช่วยด้วย เลือกโรงแรมไม่ถูก",
   "I'm starving", "this ramen is to die for", "I'm gonna die laughing", "I'm going to die of hunger", "we walked 10 kms today", "killing time at the airport",
   "I don't want to live in Tokyo", "I don't want to wake up early", "we can't go on the ride", "she beat me at Mario Kart", "he hit me up yesterday",

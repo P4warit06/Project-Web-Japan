@@ -6,9 +6,11 @@ import type { Prisma } from "@/app/generated/prisma/client";
 // https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS
 type Tx = Pick<Prisma.TransactionClient, "$queryRaw">;
 
-/** For changing what is in the book. Several people can hold it at the same time. */
+/** For changing what is in the book. Such changes take turns too: they share tags, covers and trips, so two at
+ *  once could wait for each other. Look up what you are going to change after this line, not before it: the
+ *  other person may just have deleted it. Reading goes on meanwhile. */
 export async function holdBook(tx: Tx, coupleSpaceId: string): Promise<void> {
-  await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR KEY SHARE`;
+  await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR NO KEY UPDATE`;
 }
 
 /** For changing who is in the book, or deleting it. Waits for all others and keeps them out until the end. */

@@ -129,15 +129,14 @@ export async function readMediaFileFor(
  *  if not found in this couple space. */
 export async function deleteMediaFor(db: Db, actor: Actor, id: string): Promise<string | null> {
   const { coupleSpaceId } = actor;
-  const photo = await db.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: { tripId: true } });
-  if (!photo) return null;
-  await db.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
-    // Trips pointing at it as cover are cleared by the database (SetNull).
-    const count = await deletePhotoRows(tx, { coupleSpaceId, id });
-    if (count > 0) await recordAudit(tx, { ...actor, action: "photo.delete", resource: { type: "photo", id } });
+    const photo = await tx.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: { tripId: true } });
+    if (!photo) return null;
+    await deletePhotoRows(tx, { coupleSpaceId, id }); // the database clears covers that point at it (SetNull)
+    await recordAudit(tx, { ...actor, action: "photo.delete", resource: { type: "photo", id } });
+    return photo.tripId;
   });
-  return photo.tripId;
 }
 
 /** Sets (or with mediaId=null clears) the cover. The photo must belong to that trip. */
@@ -147,15 +146,10 @@ export async function setTripCoverFor(
   tripId: string,
   mediaId: string | null,
 ): Promise<boolean> {
-  const trip = await db.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } });
-  if (!trip) return false;
-  if (mediaId) {
-    const media = await db.mediaAsset.findFirst({
-      where: { id: mediaId, tripId, coupleSpaceId },
-      select: { id: true },
-    });
-    if (!media) return false;
-  }
-  await db.trip.update({ where: { id: tripId }, data: { coverMediaId: mediaId } });
-  return true;
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    if (mediaId && !(await tx.mediaAsset.count({ where: { id: mediaId, tripId, coupleSpaceId } }))) return false;
+    const { count } = await tx.trip.updateMany({ where: { id: tripId, coupleSpaceId }, data: { coverMediaId: mediaId } });
+    return count > 0;
+  });
 }
