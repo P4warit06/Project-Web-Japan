@@ -15,6 +15,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | What | Where |
 |---|---|
 | Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
+| Name and LINE user ID of somebody who has entered your invite code and waits for your "yes". Deleted with a "no" or a new code; after 7 days the request no longer counts and goes with the next invite | Database at Neon |
 | Trips, places, memories, tags | Database |
 | Your chat, and which memories the bot may use | Database |
 | When you were told that messages go to an AI company | Database |

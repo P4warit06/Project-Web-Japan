@@ -1,37 +1,57 @@
 // Makes the book and prints the invite code for its first person. Nobody can sign in before this.
 //   npm run book:create -- --name "Our trips"
-// For the real site, put DATABASE_URL in front of the command (docs/LINE-SETUP.md).
+//   npm run book:create -- --env-file .env.vercel.production --name "Our trips"   (the real site)
+// Without --env-file it uses DATABASE_URL, or else .env.local. See docs/LINE-SETUP.md.
 import { parseArgs } from "node:util";
 import { config } from "dotenv";
 import { openBook } from "@/features/invite/core";
 import { createPrismaClient } from "@/lib/db-client";
 
-// Does not replace variables that are already set on the command line.
-config({ path: [".env.local", ".env"], quiet: true });
-
 const MAX_NAME_LENGTH = 80;
+const USAGE = `Give the book a name (at most ${MAX_NAME_LENGTH} characters), in quotes:
+  npm run book:create -- --name "Our trips"
+For the real site, also name the file with its DATABASE_URL:
+  npm run book:create -- --env-file .env.vercel.production --name "Our trips"`;
 
-function readName(): string | null {
-  const { values, positionals } = parseArgs({ options: { name: { type: "string" } }, strict: false });
-  if (positionals.length > 0) return null; // the quotes are missing: only the first word would be the name
-  const name = typeof values.name === "string" ? values.name.trim() : "";
-  return name && name.length <= MAX_NAME_LENGTH ? name : null;
+/** What was typed, or null if it makes no sense: an unknown option, missing quotes, no name. */
+function readArguments(): { name: string; envFile?: string } | null {
+  try {
+    const { values } = parseArgs({ options: { name: { type: "string" }, "env-file": { type: "string" } } });
+    const name = values.name?.trim() ?? "";
+    return name && name.length <= MAX_NAME_LENGTH ? { name, envFile: values["env-file"] } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** With a file only that file counts. Falling back to another database would be a nasty surprise. */
+function databaseUrl(envFile?: string): string | undefined {
+  if (envFile) return config({ path: envFile, processEnv: {}, quiet: true }).parsed?.DATABASE_URL;
+  config({ path: [".env.local", ".env"], quiet: true }); // does not replace what is set already
+  return process.env.DATABASE_URL;
 }
 
 async function main(): Promise<number> {
-  const name = readName();
-  if (!name) {
-    console.error(`Give the book a name (at most ${MAX_NAME_LENGTH} characters):\n  npm run book:create -- --name "Our trips"`);
+  const args = readArguments();
+  if (!args) {
+    console.error(USAGE);
     return 1;
   }
-  const db = createPrismaClient();
+  const url = databaseUrl(args.envFile);
+  if (!url) {
+    console.error(`There is no DATABASE_URL in ${args.envFile ?? ".env.local"}, or no such file. Nothing was changed.`);
+    return 1;
+  }
+  console.log(`Database: ${new URL(url).host}`); // the host only: the rest holds the password
+
+  const db = createPrismaClient(url);
   try {
-    const invite = await openBook(db, name);
+    const invite = await openBook(db, args.name);
     if (!invite) {
       console.error("There is a book already, and somebody is in it. This app is for one couple, so nothing was changed.");
       return 1;
     }
-    console.log(`The book "${name}" is ready. Your invite code:
+    console.log(`The book "${args.name}" is ready. Your invite code:
 
   ${invite.code}
 

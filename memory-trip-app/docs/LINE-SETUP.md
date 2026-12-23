@@ -57,7 +57,7 @@ After saving you see two things:
 
 A new channel is *Developing*. Only people with the role Admin or Tester can sign in then ([roles](https://developers.line.biz/en/docs/line-developers-console/managing-roles/)), so your partner could not. Click the word **Developing** at the top of the channel and publish it ([how](https://developers.line.biz/en/docs/line-login/getting-started/)). This cannot be undone.
 
-Publishing does not open your book to others. Anybody who finds the link can sign in to *LINE*, but the app then says "You are not in this book yet", and nothing about them is stored.
+Publishing does not open your book to others. Anybody who finds the link can sign in to *LINE*, but the app then says "You are not in this book", and nothing about them is stored.
 
 ### 4. Give the app the two values
 
@@ -72,20 +72,42 @@ Neither value is secret. Previews do not need them: their addresses change, LINE
 
 ### 5. Make your book and go in
 
-Nobody can sign up in this app. The only way in is an invite code, and you make the first one on your computer:
+Nobody can sign up in this app. The only way in is an invite code, and you make the first one on your computer.
 
-```bash
-cd memory-trip-app
-DATABASE_URL="<production string>" npm run book:create -- --name "Our trips"
-```
+1. The command needs the address of the real database. Put it into a file called `.env.vercel.production` in the folder `memory-trip-app`. Either write the file by hand, with this one line (the *pooled* string from [DEPLOY.md, step 1](DEPLOY.md)):
 
-It prints your code once. The code works one time, for 24 hours. In the database there is only a fingerprint of it (a hash), so nobody can look it up. Lost it? Run the command again as long as nobody is in the book; the old code stops working.
+   ```
+   DATABASE_URL="<production string>"
+   ```
+
+   or let Vercel write it with [`vercel env pull`](https://vercel.com/docs/cli/env) (section 12 of [DEPLOY.md](DEPLOY.md) shows how). Values of the type *Secret* cannot be read back, so they are empty in that file; then fill in this one line by hand.
+
+2. Make the book:
+
+   ```
+   cd memory-trip-app
+   npm run book:create -- --env-file .env.vercel.production --name "Our trips"
+   ```
+
+   First it prints which database it talks to: check that this is the real one. Then it prints your code, once.
+
+3. Delete the file. It holds the password of your database. (Git ignores every file whose name begins with `.env`, so it cannot be uploaded by accident.)
+
+Does Windows PowerShell answer "Give the book a name" although you did? Then it has swallowed the lonely `--`. Use `npx tsx scripts/book/create.ts --env-file .env.vercel.production --name "Our trips"`.
+
+The code works one time, for 24 hours. In the database there is only a fingerprint of it (a hash), so nobody can look it up. Lost it? Run the command again as long as nobody is in the book; the old code stops working.
 
 Now open your **LIFF URL** on your phone. The easiest way is to send it to yourself in a LINE chat and tap it. LINE asks for permission once, then the app asks for the code.
 
 ### 6. Invite your partner
 
-In the app: **Settings → Your partner → Invite your partner**. You get the link and a code. Send both. Your partner opens the link in LINE and enters the code. It works once, for 7 days, and you can cancel it or make a new one at any time. After that the book is full: a third person cannot get in, the database itself refuses.
+In the app: **Settings → Who is in this book → Invite your partner**. You get the link and a code. Send both.
+
+1. Your partner opens the link in LINE and enters the code. It works once, for 7 days, and you can cancel it or make a new one at any time.
+2. The code alone does not let anybody in. Your home page and Settings now ask you: "… wants to join this book. Is this your partner?" The name is the one from LINE, and everybody can choose that freely. If you are not sure, ask your partner before you answer.
+3. After your "yes" your partner taps **Look again** and is in. After a "no" everything about that person is deleted.
+
+Think before you say yes: whoever is in sees everything, and you cannot take it back. After that the book is full. A third person cannot get in, the database itself refuses.
 
 In a normal browser it works too: open `https://<your-domain>` and press *Continue with LINE*.
 
@@ -123,19 +145,24 @@ The address is new every time you start the tunnel, so change the Endpoint URL e
 
 ### When it does not work
 
+The page speaks Thai until you tap **English** at the top.
+
 | What you see | What it means and what to do |
 |---|---|
-| "Signing in with LINE is not set up here yet." | One of the two variables is missing, or they belong to different channels (the LIFF ID must begin with the Channel ID), or you did not deploy again. If it appears *after* LINE asked for permission: a scope is missing, tick `openid` and `profile`. |
+| "Signing in with LINE is not set up here yet."<br>"ที่นี่ยังไม่ได้ตั้งค่าการเข้าสู่ระบบด้วย LINE" | One of the two variables is missing, or they belong to different channels (the LIFF ID must begin with the Channel ID), or you did not deploy again. If it appears *after* LINE asked for permission: a scope is missing, tick `openid` and `profile`. |
 | An error page **from LINE** (often "400 Bad Request") | The Endpoint URL is not exactly `https://<your-domain>/login`, or the channel is still *Developing* and this person has no role in it. |
-| "LINE did not answer." | No connection, a mistyped LIFF ID, or the clock of the phone is wrong. Set the clock to automatic and try again. |
-| "LINE did not confirm the sign-in." | LINE's proof is valid for one hour, and the app has already asked for a new one. Try again; if it stays, check the clock of the phone. |
-| "You are not in this book yet", but you are | You are signed in to LINE with another account, or the channel was made anew under another provider: LINE then gives everybody a new ID ([user IDs](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)). |
-| "This code does not work." | Mistyped, already used, too old, or replaced by a newer one. The app does not say which, so that nobody can find codes by trying. |
-| "Too many tries." | Five codes in 15 minutes. Wait and try again. |
+| "LINE did not answer. Check your connection and try again."<br>"ติดต่อ LINE ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง" | No connection, a mistyped LIFF ID, or the clock of the phone is wrong. Set the clock to automatic and try again. |
+| "LINE did not confirm the sign-in. Please try again."<br>"LINE ยืนยันการเข้าสู่ระบบไม่สำเร็จ ลองอีกครั้งนะ" | LINE's proof is valid for one hour, and the app has already asked for a new one. Try again; if it stays, check the clock of the phone. |
+| "You are not in this book"<br>"คุณไม่ได้อยู่ในสมุดเล่มนี้" | You have not used an invite code yet: enter it there. If you were in the book before, one of these has happened: your account was deleted (*Leave the book*), the whole book was deleted, you are signed in to LINE with another account, or the channel was made anew under another provider, where LINE gives everybody a new ID ([user IDs](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)). To come back you need a new code and a new "yes". |
+| "Your partner was asked. As soon as they say yes, you are in."<br>"ถามแฟนของคุณแล้ว พอแฟนกดตกลง คุณก็เข้าสมุดได้เลย" | The code was right. The other person has to say yes, on their home page or in Settings. Then tap *Look again*. |
+| "This code does not work. Check it for typing mistakes, or ask for a new one: a code works once, and only for a few days."<br>"รหัสนี้ใช้ไม่ได้ ลองดูว่าพิมพ์ถูกไหม หรือขอรหัสใหม่ เพราะแต่ละรหัสใช้ได้ครั้งเดียวและอยู่ได้ไม่กี่วัน" | Mistyped, already used, too old, or replaced by a newer one. The app does not say which, so that nobody can find codes by trying. |
+| "Too many tries. Wait 15 minutes and try again."<br>"ลองหลายครั้งเกินไป รอ 15 นาทีแล้วลองอีกครั้ง" | Five codes in 15 minutes. Wait and try again. |
 
 ### How the check works
 
-The page asks LINE for an *ID token*, a proof signed by LINE, and sends only that to our server. The server asks LINE whether it is real ([verify ID token](https://developers.line.biz/en/reference/line-login/#verify-id-token)) and looks at the answer itself as well: made by LINE, for this channel, not expired. LINE recommends exactly this, and warns against believing a user ID that the browser sends ([using user data safely](https://developers.line.biz/en/docs/liff/using-user-profile/)). After that our own session takes over, and LINE's tokens are removed from a normal browser.
+The page asks LINE for an *ID token*, a proof signed by LINE, and sends only that to our server. The server asks LINE whether it is real ([verify ID token](https://developers.line.biz/en/reference/line-login/#verify-id-token)) and looks at the answer itself as well: made by LINE, for this channel, not expired. LINE recommends exactly this, and warns against believing a user ID that the browser sends ([using user data safely](https://developers.line.biz/en/docs/liff/using-user-profile/)). After that our own session takes over, and LINE's tokens are removed from a normal browser. Signing out ends that session on all your devices.
+
+**One thing we cannot prevent.** Inside the LINE app, LINE hands the ID token over in the address of the page. So a link that somebody has prepared with *their own* fresh token signs you in as *them*, and what you then write in the chat ends up in their chat. Our server cannot see the difference, because the token is real. Only the other person in your book could do this: the token of a stranger opens nothing. Open the book through your own LIFF URL, and look at the name under **Settings → Account** if something seems odd.
 
 ### LIFF app or LINE MINI App?
 

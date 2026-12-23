@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { recordAudit, type Actor } from "@/features/audit/core";
-import { memberByUserId } from "@/features/auth/members";
+import { memberBySession } from "@/features/auth/members";
 import { createMediaFor } from "@/features/media/core";
 import { deleteMarkedFiles } from "@/features/media/files";
 import {
@@ -157,8 +157,8 @@ describe("deleting the book needs both", () => {
     expect(await rowsLeft()).toBe(0);
     expect(await storage.files()).toHaveLength(2);
     // Both sessions end by themselves: a session only counts for a member of a book.
-    expect([await memberByUserId(db, owner.userId), await memberByUserId(db, partner.userId)]).toEqual([null, null]);
-    expect(await memberByUserId(db, stranger.userId)).not.toBeNull();
+    expect([await memberBySession(db, { userId: owner.userId, version: 0 }), await memberBySession(db, { userId: partner.userId, version: 0 })]).toEqual([null, null]);
+    expect(await memberBySession(db, { userId: stranger.userId, version: 0 })).not.toBeNull();
   });
 
   it("nobody can agree to their own request", async () => {

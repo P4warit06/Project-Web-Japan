@@ -3,7 +3,7 @@
 // Tokens, invite codes and LINE user IDs are never written to the log.
 import { z } from "zod";
 import { recordAudit } from "@/features/audit/core";
-import { redeemInvite } from "@/features/invite/core";
+import { isWaitingForYes, redeemInvite } from "@/features/invite/core";
 import type { Db } from "@/lib/db-client";
 import type { MessageKey } from "@/lib/i18n";
 import type { CheckIdToken, LinePerson } from "@/lib/line/id-token";
@@ -47,6 +47,9 @@ async function readBody(request: Request): Promise<z.infer<typeof bodySchema> | 
   return parsed.success ? parsed.data : fail("errors.invalid", 400);
 }
 
+/** The code was right, but the other person has not said "yes" yet. */
+const waiting = () => fail("login.asked", 202);
+
 /** Lets a person in who is in no book yet, or says why not. Without a code nothing about them is stored. */
 async function join(
   deps: LineLoginDeps,
@@ -54,13 +57,16 @@ async function join(
   inviteCode: string | undefined,
   client: string,
 ): Promise<CurrentUser | Response> {
+  if (await isWaitingForYes(deps.db, person.lineUserId)) return waiting();
   if (!inviteCode) return fail("login.notMember", 403);
   const tries = [client, hashedKey("line-user", person.lineUserId)].map((key) => deps.codeLimiter.allow(key));
   if ((await Promise.all(tries)).includes(false)) return fail("login.tooMany", 429);
   // The LIFF app lacks the scope "profile". Better to stop here than to have a nameless person in the book.
   if (person.name === undefined) return fail("login.notSetUp", 503);
   const { lineUserId, name } = person;
-  return (await redeemInvite(deps.db, inviteCode, { lineUserId, name })) ?? fail("login.wrongCode", 403);
+  const result = await redeemInvite(deps.db, inviteCode, { lineUserId, name });
+  if (result === "asked") return waiting();
+  return result ?? fail("login.wrongCode", 403);
 }
 
 export async function handleLineLogin(request: Request, deps: LineLoginDeps): Promise<Response> {

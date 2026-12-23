@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { idField, parseForm } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { isDevLoginAllowed } from "./dev-login";
-import { createSession, deleteSession } from "./session";
+import { getCurrentUser } from "./dal";
+import { createSession, deleteSession, endSessions } from "./session";
 
 const loginSchema = z.object({ userId: idField });
 
@@ -31,8 +32,10 @@ export async function devLoginAction(
   redirect("/");
 }
 
-/** <form action={logoutAction}>. Clears the session. "out" keeps the login page from signing in again by itself. */
+/** <form action={logoutAction}>. Ends the session here and on every other device. "out" keeps the login page from signing in again by itself. */
 export async function logoutAction(): Promise<void> {
+  const user = await getCurrentUser(); // null: this session had ended already, so it may not end others
+  if (user) await endSessions(user.id);
   await deleteSession();
   redirect("/login?out=1");
 }

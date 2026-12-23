@@ -7,6 +7,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
 import { GoHome } from "@/components/auth/go-home";
 import { LineSignIn } from "@/components/auth/line-sign-in";
+import { LanguageButtons } from "@/components/i18n/language-buttons";
 import { LoginForm } from "@/components/shell/login-form";
 import { BrandMark } from "@/components/ui/icons";
 
@@ -69,7 +70,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     // Hung from the top, not centred: the title stays in place while the steps below it change.
     <main className="mx-auto min-h-dvh w-full max-w-[26rem] px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(2.5rem,16dvh)] pb-10">
-      <BrandMark className="mb-5 h-10 w-auto text-accent" />
+      <div className="mb-5 flex items-center justify-between">
+        <BrandMark className="h-10 w-auto text-accent" />
+        <LanguageButtons />
+      </div>
       <h1 className="voice mb-2 text-[2rem] leading-[1.3] font-semibold">{t("app.name")}</h1>
       <p className="mb-8 text-soft">{t("login.tagline")}</p>
       {user ? <GoHome /> : <SignIn query={query} />}

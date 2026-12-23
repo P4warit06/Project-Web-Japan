@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/dal";
 import { getDashboard } from "@/features/dashboard/service";
 import { getT } from "@/lib/i18n/server";
+import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -26,6 +27,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <PartnerNotice />
       <DeletionNotice />
       <div>
         <Hero

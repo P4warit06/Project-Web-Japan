@@ -8,8 +8,13 @@ export type SignInStep =
   /** LINE does not know this browser yet: it takes a tap. */
   | { kind: "button" }
   /** LINE knows the person, the book does not. */
-  | { kind: "code"; idToken: string }
+  | { kind: "code"; idToken: string; codeLost: boolean }
+  /** The code was right. The other person has not said yes yet. */
+  | { kind: "asked" }
   | { kind: "failed"; error: MessageKey };
+
+/** LINE was asked for a new token because the old one was refused: right away, or after a code was typed. */
+export type AskedAgain = "token" | "code";
 
 /** Longer than the server waits for LINE. */
 const TIME_LIMIT_MS = 20_000;
@@ -46,8 +51,8 @@ async function askLineAgain(path: string): Promise<never> {
 }
 
 /** `tapped`: the button was pressed, so going to LINE's page is what the person expects.
- *  `retried`: LINE has just been asked for a new token. If that one is refused too, stop. */
-export async function signIn(liffId: string, { tapped, retried }: { tapped: boolean; retried: boolean }): Promise<SignInStep> {
+ *  `again`: LINE has just been asked for a new token. If that one is refused too, stop. */
+export async function signIn(liffId: string, { tapped, again }: { tapped: boolean; again?: AskedAgain }): Promise<SignInStep> {
   let line: { loggedIn: boolean; idToken: string | null };
   try {
     const { connect } = await import("@/lib/line/liff");
@@ -60,12 +65,13 @@ export async function signIn(liffId: string, { tapped, retried }: { tapped: bool
 
   const answer = await askServer(line.idToken);
   if (answer.ok) return goHome();
-  if (answer.error === "login.notMember") return { kind: "code", idToken: line.idToken };
-  if (answer.error === "login.expired" && !retried) return askLineAgain("/login?again=1");
+  if (answer.error === "login.notMember") return { kind: "code", idToken: line.idToken, codeLost: again === "code" };
+  if (answer.error === "login.asked") return { kind: "asked" };
+  if (answer.error === "login.expired" && !again) return askLineAgain("/login?again=1");
   return failed(answer.error);
 }
 
-/** Enters the book with an invite code. Comes back only with an error. */
+/** Uses an invite code. Comes back with an error, or with "login.asked": now the other person decides. */
 export async function join(idToken: string, inviteCode: string): Promise<MessageKey> {
   const answer = await askServer(idToken, inviteCode);
   if (answer.ok) return goHome();

@@ -132,7 +132,7 @@ async function main() {
 
     console.log(`\nWhole pages from ${SERVER}:`);
     // The same token as in features/auth/session.ts. The name depends on how the server was built.
-    const token = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(actor.userId).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(SESSION_SECRET));
+    const token = await new SignJWT({ version: 0 }).setProtectedHeader({ alg: "HS256" }).setSubject(actor.userId).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(SESSION_SECRET));
     const cookie = `session=${token}; __Host-session=${token}`;
     await measurePage("Gallery, page 1", "/gallery", cookie);
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);

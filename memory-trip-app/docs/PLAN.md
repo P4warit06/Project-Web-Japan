@@ -265,7 +265,7 @@ Guide: [`CHATBOT.md`](CHATBOT.md). Built and tested against a stand-in for the A
 Guide: [`LINE-SETUP.md`](LINE-SETUP.md), part 1 (what you do in the LINE Developers Console).
 - [x] **7.1** `lib/line/liff.ts` and `features/auth/line-client.ts`: the login page starts LIFF and gets the ID token. No other page loads LINE's code.
 - [x] **7.2** `POST /api/auth/line`: LINE's [verify endpoint](https://developers.line.biz/en/reference/line-login/#verify-id-token) checks the token, and we check issuer, channel, expiry and user ID again. An ID that the browser claims is never used.
-- [x] **7.3** The only way in is an invite code: used once, short-lived, stored as a hash. The first comes from `npm run book:create`, the second from Settings. The database refuses a third person.
+- [x] **7.3** The only way in is an invite code: used once, short-lived, stored as a hash. The first comes from `npm run book:create`, the second from Settings. The second person is only in after the first has said "yes, that is my partner". The database refuses a third person. Signing out ends the session on every device.
 - [ ] **7.4** Test inside LINE on a real phone, first through a tunnel. Only possible with your LINE account.
 - **Verify:** a forged or expired token gives 401; the demo sign-in cannot exist in Production.
 
@@ -281,7 +281,7 @@ Guide: [`LINE-SETUP.md`](LINE-SETUP.md), part 2. Tested with signed calls and a 
 - [x] **9.1** PostgreSQL (done in phase 2); migrations are run by hand (`npm run db:deploy`). Use Neon's pooled connection string for serverless.
 - [x] **9.2** `R2Storage` implementing `StorageProvider`, served through the authenticated `/api/media/[id]` route. Still to do with 9.0: create the real bucket and test against it. The bucket stays **private**.
 - [x] **9.3** `AuditLog`: sign-in, invites, joining, leaving, every deletion, download, requests to delete the book. Ids only, kept for one year. Clearing the chat and changing the bot's permissions are left out on purpose (`features/audit/core.ts`).
-- [x] **9.4** Download everything as a ZIP; leave the book alone at any time; delete the book if both agree. Photo files are marked in the same transaction, so a failed deletion is tried again. What is stored and for how long: [`PRIVACY.md`](PRIVACY.md).
+- [x] **9.4** Download everything as a ZIP; leave the book alone at any time; delete the book if both agree. Photo files are marked in the same transaction, so a failed deletion is tried again, at the latest by the daily job (`/api/cron/cleanup`, needs `CRON_SECRET`). What is stored and for how long: [`PRIVACY.md`](PRIVACY.md).
 - [x] **9.5** Security headers and a Content-Security-Policy with a nonce ([Next CSP guide](https://nextjs.org/docs/app/guides/content-security-policy)), rate limits in the database, so all server instances share them, `__Host-` session cookie, `npm audit` in CI.
 - [ ] **9.6** Backups and error log. Built: `npm run backup`, `backup:restore`, and errors without personal data in the log. Still to do with 9.0: make the first real backup and restore it once.
 - [ ] **9.7** Load check done with 600 photos (`npm run load:check`). Still to do: test in LINE on a real phone.

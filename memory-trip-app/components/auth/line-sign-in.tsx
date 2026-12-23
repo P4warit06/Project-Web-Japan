@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { signIn, type SignInStep } from "@/features/auth/line-client";
+import { signIn, type AskedAgain, type SignInStep } from "@/features/auth/line-client";
 import { buttonClass } from "@/components/ui/button";
 import { useT } from "@/components/i18n/locale-provider";
 import { JoinForm } from "./join-form";
@@ -27,17 +27,23 @@ export function LineSignIn({
   liffId: string;
   auto: boolean;
   tapped: boolean;
-  /** Why LINE was asked a second time: the token had expired, or had expired with a code typed in. */
-  again?: "token" | "code";
+  /** Why LINE was asked a second time, see signIn. */
+  again?: AskedAgain;
 }) {
   const t = useT();
   const [step, setStep] = useState<SignInStep>({ kind: auto ? "connecting" : "button" });
+
+  const block = useRef<HTMLDivElement>(null);
+  const showAsked = () => {
+    setStep({ kind: "asked" });
+    block.current?.focus(); // the form goes away: a screen reader goes on here
+  };
 
   const started = useRef(false); // React may run effects twice; LINE's one-time code works once
   useEffect(() => {
     if (!auto || started.current) return;
     started.current = true;
-    void signIn(liffId, { tapped, retried: Boolean(again) }).then(setStep);
+    void signIn(liffId, { tapped, again }).then(setStep);
   }, [auto, liffId, tapped, again]);
 
   // "Back" from LINE's page can bring this page back exactly as it was left: connecting, for ever.
@@ -48,7 +54,7 @@ export function LineSignIn({
   }, []);
 
   return (
-    <div aria-live="polite">
+    <div ref={block} tabIndex={-1} aria-live="polite">
       {step.kind === "connecting" && (
         <p className="font-medium">
           {t("login.connecting")}
@@ -56,7 +62,13 @@ export function LineSignIn({
         </p>
       )}
       {step.kind === "button" && <LineButton label={t("login.withLine")} />}
-      {step.kind === "code" && <JoinForm idToken={step.idToken} codeLost={again === "code"} />}
+      {step.kind === "code" && <JoinForm idToken={step.idToken} codeLost={step.codeLost} onAsked={showAsked} />}
+      {step.kind === "asked" && (
+        <>
+          <p className="mb-5 font-medium">{t("login.asked")}</p>
+          <LineButton label={t("login.lookAgain")} />
+        </>
+      )}
       {step.kind === "failed" && (
         <>
           <p className="mb-5 font-medium text-danger">{t(step.error)}</p>

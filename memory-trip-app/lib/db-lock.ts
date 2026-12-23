@@ -1,9 +1,17 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 
-/** First line of every transaction that changes something in a book. Leaving and deleting the book take
- *  the book's row before anything else; whoever took a trip or a photo first would wait for them while
- *  they wait for it (a deadlock, and one of the two gets an error page). Several people can hold the
- *  book at the same time: it only waits for somebody who is leaving or deleting. */
-export async function holdBook(tx: Pick<Prisma.TransactionClient, "$queryRaw">, coupleSpaceId: string): Promise<void> {
+// The first line of every transaction that changes something in a book is one of these two. Everybody takes
+// the book's row before anything else. If somebody took a trip or a photo first, they would wait for the one
+// who is deleting the book, while that one waits for them: a deadlock, and one of the two gets an error page.
+// https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS
+type Tx = Pick<Prisma.TransactionClient, "$queryRaw">;
+
+/** For changing what is in the book. Several people can hold it at the same time. */
+export async function holdBook(tx: Tx, coupleSpaceId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR KEY SHARE`;
+}
+
+/** For changing who is in the book, or deleting it. Waits for all others and keeps them out until the end. */
+export async function holdBookAlone(tx: Tx, coupleSpaceId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR UPDATE`;
 }

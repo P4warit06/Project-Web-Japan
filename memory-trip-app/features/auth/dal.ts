@@ -5,7 +5,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { isDevLoginAllowed } from "./dev-login";
-import { memberByUserId, type CurrentUser } from "./members";
+import { memberBySession, type CurrentUser } from "./members";
 import { readSession } from "./session";
 
 export type { CurrentUser } from "./members";
@@ -13,7 +13,7 @@ export type { CurrentUser } from "./members";
 /** Current logged-in user, or null. Memoized per request. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await readSession();
-  return session && memberByUserId(db, session.userId);
+  return session && memberBySession(db, session);
 });
 
 /** Use at the top of every private page/action. Redirects to /login when not signed in. */

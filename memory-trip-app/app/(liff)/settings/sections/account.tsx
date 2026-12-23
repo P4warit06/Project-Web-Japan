@@ -18,6 +18,7 @@ export async function AccountSection() {
     >
       <form action={logoutAction}>
         <SubmitButton label={t("settings.logout")} pendingLabel={t("settings.loggingOut")} variant="secondary" />
+        <p className="mt-2 text-sm text-soft">{t("settings.logoutHint")}</p>
       </form>
     </SettingsSection>
   );

@@ -2,7 +2,7 @@
 // even when two requests arrive together or a future change forgets to check.
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordAudit } from "@/features/audit/core";
-import { memberByLineId, memberByUserId } from "@/features/auth/members";
+import { memberByLineId, memberBySession } from "@/features/auth/members";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const db = testDb();
@@ -21,13 +21,13 @@ describe("finding a member", () => {
   it("by user id or by LINE id, always with the right book", async () => {
     await db.user.update({ where: { id: s.a.user.id }, data: { lineUserId: "U-alex" } });
     const alex = { id: s.a.user.id, displayName: "User A", coupleSpaceId: s.a.space.id };
-    expect(await memberByUserId(db, s.a.user.id)).toEqual(alex);
+    expect(await memberBySession(db, { userId: s.a.user.id, version: 0 })).toEqual(alex);
     expect(await memberByLineId(db, "U-alex")).toEqual(alex);
   });
 
   it("gives null for strangers, and for people who are in no book", async () => {
     const guest = await newUser("Guest", "U-guest");
-    for (const id of ["nobody", "", guest.id]) expect(await memberByUserId(db, id)).toBeNull();
+    for (const id of ["nobody", "", guest.id]) expect(await memberBySession(db, { userId: id, version: 0 })).toBeNull();
     for (const id of ["U-nobody", "", "U-guest"]) expect(await memberByLineId(db, id)).toBeNull();
   });
 });

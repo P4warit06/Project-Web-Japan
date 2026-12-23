@@ -1,10 +1,11 @@
 import "server-only";
-import { requireMember } from "@/features/auth/dal";
+import { currentActor } from "@/features/privacy/service";
 import { db } from "@/lib/db";
 import { bookPeopleFor } from "./core";
+import type { BookPeople } from "./types";
 
-/** The people in the signed-in person's book, and whether an invite is waiting. */
-export async function getBookPeople() {
-  const { coupleSpaceId } = await requireMember();
+/** The people in the signed-in person's book, and who wants to join them. */
+export async function getBookPeople(): Promise<BookPeople> {
+  const { coupleSpaceId } = await currentActor();
   return bookPeopleFor(db, coupleSpaceId);
 }

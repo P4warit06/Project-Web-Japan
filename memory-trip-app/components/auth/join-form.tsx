@@ -8,11 +8,20 @@ import { FormFrame, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 /** For someone LINE knows but the book does not: "enter your invite code". */
-export function JoinForm({ idToken, codeLost }: { idToken: string; codeLost: boolean }) {
+export function JoinForm({ idToken, codeLost, onAsked }: {
+  idToken: string;
+  codeLost: boolean;
+  /** The code was right. Now the other person has to say yes. */
+  onAsked: () => void;
+}) {
   const t = useT();
   const [state, action] = useActionState(async (_prev: FormState, form: FormData): Promise<FormState> => {
     const code = String(form.get("code")).trim();
     const error = code ? await join(idToken, code) : "errors.required";
+    if (error === "login.asked") {
+      onAsked();
+      return initialFormState;
+    }
     const aboutTheCode = error === "login.wrongCode" || error === "errors.required";
     return { ok: false, values: { code }, ...(aboutTheCode ? { fieldErrors: { code: error } } : { formError: error }) };
   }, initialFormState);

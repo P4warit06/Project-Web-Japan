@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { devLoginAction } from "@/features/auth/actions";
 import { listDevUsers } from "@/features/auth/dal";
 import { handleLineLogin, type LineLoginDeps } from "@/features/auth/http";
-import { memberByUserId } from "@/features/auth/members";
-import { invitePartner, newCode, openBook } from "@/features/invite/core";
+import { cancelInviteFor, confirmPartner, invitePartner, newCode, openBook } from "@/features/invite/core";
 import { MemoryRateLimiter } from "@/lib/security/rate-limit";
-import { resetDb, seedTwoCouples, testDb } from "./support/db";
+import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 import { CHANNEL_ID, LIFF_ID, claims, fakeLine, lineId } from "./support/line";
 
 // The demo sign-in brings its own database: give it the one of the tests.
@@ -19,6 +18,7 @@ const THIRD = lineId(3);
 let deps: LineLoginDeps;
 let sessions: string[];
 let alexId: string;
+let bookId: string;
 let log: ReturnType<typeof vi.spyOn>[];
 
 const issued = {
@@ -35,6 +35,7 @@ beforeEach(async () => {
   await resetDb(db);
   const s = await seedTwoCouples(db);
   alexId = s.a.user.id;
+  bookId = s.a.space.id;
   await db.user.update({ where: { id: alexId }, data: { lineUserId: ALEX } });
   sessions = [];
   deps = {
@@ -63,7 +64,10 @@ async function post(body: unknown, o: Opts = {}) {
   const answer = await res.json();
   return [res.status, answer.ok ? "ok" : answer.error];
 }
-const partnerCode = async () => (await invitePartner(db, (await memberByUserId(db, alexId))!))!.code;
+const actor = () => ({ userId: alexId, coupleSpaceId: bookId });
+const partnerCode = async () => (await invitePartner(db, actor()))!.code;
+/** Alex says "yes, that is my partner". */
+const sayYes = async () => confirmPartner(db, actor(), (await db.invite.findFirstOrThrow({ where: { coupleSpaceId: bookId } })).id);
 /** Everything the database knows, to look for what must not be in there. */
 const stored = async () =>
   JSON.stringify(await Promise.all([db.user.findMany(), db.coupleMember.findMany(), db.auditLog.findMany(), db.rateLimit.findMany(), db.invite.findMany()]));
@@ -146,13 +150,28 @@ describe("the request", () => {
 });
 
 describe("joining with a code", () => {
-  it("lets the partner in, with the name from LINE", async () => {
+  it("asks the inviter first, and lets the partner in after the yes", async () => {
+    const asked = [202, "login.asked"];
     const inviteCode = await partnerCode();
-    expect(await post({ idToken: "stranger-token", inviteCode })).toEqual([200, "ok"]);
+    expect(await post({ idToken: "stranger-token", inviteCode })).toEqual(asked);
+    expect(await post({ idToken: "stranger-token", inviteCode })).toEqual(asked); // a second tap
+    expect(await post({ idToken: "stranger-token" })).toEqual(asked); // looking again later
+    expect(sessions).toEqual([]);
+    expect(await db.user.count({ where: { lineUserId: STRANGER } })).toBe(0);
+
+    expect(await sayYes()).toBe(true);
+    expect(await post({ idToken: "stranger-token" })).toEqual([200, "ok"]);
     const user = await db.user.findUniqueOrThrow({ where: { lineUserId: STRANGER }, include: { memberships: true } });
     expect(user).toMatchObject({ displayName: "Mali", memberships: [{ role: "partner" }] });
     expect(sessions).toEqual([user.id]);
-    expect(await post({ idToken: "stranger-token" })).toEqual([200, "ok"]); // from now on a member
+  });
+
+  it("after a no, the person is a stranger again and nothing about them is left", async () => {
+    expect((await post({ idToken: "stranger-token", inviteCode: await partnerCode() }))[0]).toBe(202);
+    expect(await stored()).toContain(STRANGER);
+    await cancelInviteFor(db, bookId);
+    expect(await stored()).not.toContain(STRANGER);
+    expect(await post({ idToken: "stranger-token" })).toEqual([403, "login.notMember"]);
   });
 
   it("lets the first person of a new book in as its owner", async () => {
@@ -166,22 +185,23 @@ describe("joining with a code", () => {
     const no = [403, "login.wrongCode"];
     const used = await partnerCode();
     expect(await post({ idToken: "third-token", inviteCode: newCode() })).toEqual(no);
-    expect(await post({ idToken: "stranger-token", inviteCode: used })).toEqual([200, "ok"]);
+    expect((await post({ idToken: "stranger-token", inviteCode: used }))[0]).toBe(202);
+    expect(await post({ idToken: "third-token", inviteCode: used })).toEqual(no);
+    await db.invite.updateMany({ data: { usedAt: null, expiresAt: new Date(0) } });
     expect(await post({ idToken: "third-token", inviteCode: used })).toEqual(no);
     // A code that is still good, for a book that is full in the meantime:
-    await db.invite.updateMany({ data: { usedAt: null } });
+    await addPartner(db, bookId);
+    await db.invite.updateMany({ data: { expiresAt: new Date(Date.now() + 60_000) } });
     expect(await post({ idToken: "third-token", inviteCode: used })).toEqual(no);
-    await db.invite.updateMany({ data: { expiresAt: new Date(0) } });
-    expect(await post({ idToken: "third-token", inviteCode: used })).toEqual(no);
-    expect(await db.user.count({ where: { lineUserId: THIRD } })).toBe(0);
-    expect(sessions).toHaveLength(1);
+    expect(await stored()).not.toContain(THIRD);
+    expect(sessions).toEqual([]);
   });
 
-  it("lets exactly one of two people in who use one code at the same moment", async () => {
+  it("one code is for one of two people who use it at the same moment", async () => {
     const inviteCode = await partnerCode();
     const answers = await Promise.all(["stranger-token", "third-token"].map((idToken) => post({ idToken, inviteCode })));
-    expect(answers.map(([status]) => status).sort()).toEqual([200, 403]);
-    expect(sessions).toHaveLength(1);
+    expect(answers.map(([status]) => status).sort()).toEqual([202, 403]);
+    expect(sessions).toEqual([]);
   });
 
   it("429 after too many codes, per LINE user and per address, even if the next one is right", async () => {
@@ -197,7 +217,7 @@ describe("joining with a code", () => {
   it("stops when LINE gives no name (scope missing), before the code is used up", async () => {
     const inviteCode = await partnerCode();
     expect(await post({ idToken: "nameless-token", inviteCode })).toEqual([503, "login.notSetUp"]);
-    expect(await post({ idToken: "stranger-token", inviteCode })).toEqual([200, "ok"]);
+    expect((await post({ idToken: "stranger-token", inviteCode }))[0]).toBe(202);
   });
 });
 

@@ -7,6 +7,7 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { deletePhotoRows } from "@/features/media/files";
 import type { Db } from "@/lib/db-client";
+import { holdBookAlone } from "@/lib/db-lock";
 import type { BookState, PhotoTotals } from "./types";
 
 type Tx = Prisma.TransactionClient;
@@ -127,7 +128,7 @@ export async function agreeToBookDeletionFor(db: Db, actor: Actor): Promise<"boo
 
 /** Lets nobody else change the book until the transaction ends, and says how things are now. */
 async function lockBook(tx: Tx, { coupleSpaceId, userId }: Actor) {
-  await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR UPDATE`;
+  await holdBookAlone(tx, coupleSpaceId);
   const book = await tx.coupleSpace.findUnique({
     where: { id: coupleSpaceId },
     select: { deletionRequestedById: true, members: { select: { userId: true } } },
