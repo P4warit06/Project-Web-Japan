@@ -1,16 +1,16 @@
 // Photo data logic. Pure of Next.js: db, storage and the couple space are arguments, so tests
 // can prove tenant isolation and that files are really removed.
 import { randomUUID } from "node:crypto";
+import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import type { Db } from "@/lib/db-client";
 import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
+import { deletePhotoRows, expectUpload, finishUpload, undoUpload } from "./files";
 import { processImage } from "./image";
 import { mediaSelect, toMediaDTO } from "./mapper";
 import type { MediaDTO, MediaWithTrip } from "./types";
-
-export type MediaCtx = { coupleSpaceId: string; userId: string };
 
 const withTrip = { ...mediaSelect, trip: { select: { title: true } } } as const;
 
@@ -22,11 +22,11 @@ function toMediaWithTrip(row: Parameters<typeof toMediaDTO>[0] & { trip: { title
 export async function createMediaFor(
   db: Db,
   storage: StorageProvider,
-  ctx: MediaCtx,
+  { coupleSpaceId, userId }: Actor,
   input: { tripId: string; memoryId: string | null; file: Buffer },
 ): Promise<MediaDTO> {
   const trip = await db.trip.findFirst({
-    where: { id: input.tripId, coupleSpaceId: ctx.coupleSpaceId },
+    where: { id: input.tripId, coupleSpaceId },
     select: { id: true, coverMediaId: true },
   });
   if (!trip) throw new MediaError("errors.notFound", 404);
@@ -42,35 +42,42 @@ export async function createMediaFor(
   const image = await processImage(input.file);
 
   // Random keys: the original file name is never used for storage (no path tricks, no leaks).
-  const base = `${ctx.coupleSpaceId}/${randomUUID()}`;
+  const base = `${coupleSpaceId}/${randomUUID()}`;
   const storageKey = `${base}.webp`;
   const thumbnailKey = `${base}-thumb.webp`;
+  const keys = [storageKey, thumbnailKey];
 
-  await storage.put(storageKey, image.full, image.mimeType);
+  await expectUpload(db, keys);
   try {
+    await storage.put(storageKey, image.full, image.mimeType);
     await storage.put(thumbnailKey, image.thumb, image.mimeType);
-    const row = await db.mediaAsset.create({
-      data: {
-        coupleSpaceId: ctx.coupleSpaceId,
-        tripId: trip.id,
-        memoryEntryId: input.memoryId,
-        uploadedById: ctx.userId,
-        storageKey,
-        thumbnailKey,
-        mimeType: image.mimeType,
-        sizeBytes: image.full.length,
-        width: image.width,
-        height: image.height,
-      },
-      select: mediaSelect,
+    const row = await db.$transaction(async (tx) => {
+      const photo = await tx.mediaAsset.create({
+        data: {
+          coupleSpaceId,
+          tripId: trip.id,
+          memoryEntryId: input.memoryId,
+          uploadedById: userId,
+          storageKey,
+          thumbnailKey,
+          mimeType: image.mimeType,
+          sizeBytes: image.full.length,
+          width: image.width,
+          height: image.height,
+        },
+        select: mediaSelect,
+      });
+      // The first photo of a trip becomes its cover automatically.
+      if (!trip.coverMediaId) {
+        await tx.trip.updateMany({ where: { id: trip.id, coverMediaId: null }, data: { coverMediaId: photo.id } });
+      }
+      await finishUpload(tx, keys);
+      return photo;
     });
-    // The first photo of a trip becomes its cover automatically.
-    if (!trip.coverMediaId) {
-      await db.trip.update({ where: { id: trip.id }, data: { coverMediaId: row.id } });
-    }
     return toMediaDTO(row);
   } catch (err) {
-    await Promise.allSettled([storage.delete(storageKey), storage.delete(thumbnailKey)]);
+    // If even this fails, the files are still marked and a later run deletes them.
+    await undoUpload(db, storage, keys).catch(() => {});
     throw err;
   }
 }
@@ -116,21 +123,18 @@ export async function readMediaFileFor(
   return data ? { data, mimeType: row.mimeType } : null;
 }
 
-/** Deletes the row, then its files. Returns the trip id (for redirects) or null if not found. */
-export async function deleteMediaFor(
-  db: Db,
-  storage: StorageProvider,
-  coupleSpaceId: string,
-  id: string,
-): Promise<string | null> {
-  const row = await db.mediaAsset.findFirst({
-    where: { id, coupleSpaceId },
-    select: { tripId: true, storageKey: true, thumbnailKey: true },
+/** Deletes the photo and marks its files (see files.ts). Returns the trip id (for redirects), or null
+ *  if not found in this couple space. */
+export async function deleteMediaFor(db: Db, actor: Actor, id: string): Promise<string | null> {
+  const { coupleSpaceId } = actor;
+  const photo = await db.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: { tripId: true } });
+  if (!photo) return null;
+  await db.$transaction(async (tx) => {
+    // Trips pointing at it as cover are cleared by the database (SetNull).
+    const count = await deletePhotoRows(tx, { coupleSpaceId, id });
+    if (count > 0) await recordAudit(tx, { ...actor, action: "photo.delete", resource: { type: "photo", id } });
   });
-  if (!row) return null;
-  await db.mediaAsset.delete({ where: { id } }); // trips pointing at it as cover are cleared (SetNull)
-  await deleteStoredKeys(storage, [row.storageKey, row.thumbnailKey]);
-  return row.tripId;
+  return photo.tripId;
 }
 
 /** Sets (or with mediaId=null clears) the cover. The photo must belong to that trip. */
@@ -151,20 +155,4 @@ export async function setTripCoverFor(
   }
   await db.trip.update({ where: { id: tripId }, data: { coverMediaId: mediaId } });
   return true;
-}
-
-/** Storage keys of every photo of a trip. Call BEFORE deleting the trip (rows cascade away). */
-export async function collectTripMediaKeys(db: Db, coupleSpaceId: string, tripId: string): Promise<string[]> {
-  const rows = await db.mediaAsset.findMany({
-    where: { tripId, coupleSpaceId },
-    select: { storageKey: true, thumbnailKey: true },
-  });
-  return rows.flatMap((r) => [r.storageKey, r.thumbnailKey]);
-}
-
-/** Best effort: a failed delete leaves an orphan file, never a broken request. */
-export async function deleteStoredKeys(storage: StorageProvider, keys: string[]): Promise<void> {
-  const results = await Promise.allSettled(keys.map((k) => storage.delete(k)));
-  const failed = results.filter((r) => r.status === "rejected").length;
-  if (failed) console.error(`media: ${failed} stored file(s) could not be deleted`);
 }

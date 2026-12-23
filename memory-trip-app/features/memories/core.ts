@@ -1,6 +1,7 @@
 // Memory data logic (see places/core.ts for the design notes).
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
+import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
@@ -158,20 +159,20 @@ export async function updateMemoryFor(
   return existing.tripId;
 }
 
-/** Returns the trip id (for redirects), or null if not found in this couple space. */
-export async function deleteMemoryFor(
-  db: Db,
-  coupleSpaceId: string,
-  id: string,
-): Promise<string | null> {
-  const existing = await db.memoryEntry.findFirst({
+/** Deletes the memory; its photos stay on the trip. Returns the trip id (for redirects), or null if
+ *  not found in this couple space. */
+export async function deleteMemoryFor(db: Db, actor: Actor, id: string): Promise<string | null> {
+  const { coupleSpaceId } = actor;
+  const memory = await db.memoryEntry.findFirst({
     where: { id, trip: { coupleSpaceId } },
     select: { tripId: true },
   });
-  if (!existing) return null;
+  if (!memory) return null;
   await db.$transaction(async (tx) => {
-    await tx.memoryEntry.delete({ where: { id } });
+    const { count } = await tx.memoryEntry.deleteMany({ where: { id } });
+    if (count === 0) return; // deleted by the other person a moment ago
     await pruneUnusedTags(tx, coupleSpaceId);
+    await recordAudit(tx, { ...actor, action: "memory.delete", resource: { type: "memory", id } });
   });
-  return existing.tripId;
+  return memory.tripId;
 }

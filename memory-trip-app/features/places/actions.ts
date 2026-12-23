@@ -31,8 +31,8 @@ export async function updatePlaceAction(_prev: FormState, formData: FormData): P
 
 /** Hidden field `id`. Redirects back to the trip. */
 export async function deletePlaceAction(formData: FormData): Promise<void> {
-  const { coupleSpaceId } = await requireMember();
+  const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(deleteSchema, formData);
-  const tripId = parsed.ok ? await deletePlaceFor(db, coupleSpaceId, parsed.data.id) : null;
+  const tripId = parsed.ok ? await deletePlaceFor(db, { coupleSpaceId, userId }, parsed.data.id) : null;
   redirect(tripId ? `/trips/${tripId}` : "/trips");
 }

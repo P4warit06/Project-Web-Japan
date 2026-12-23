@@ -5,8 +5,8 @@ import { requireMember } from "@/features/auth/dal";
 import { idField, parseForm } from "@/features/common/form";
 import { db } from "@/lib/db";
 import { safeReturnTo } from "@/lib/security/origin";
-import { getStorage } from "@/lib/storage";
 import { deleteMediaFor, setTripCoverFor } from "./core";
+import { deleteMarkedFilesLater } from "./service";
 
 const returnTo = z.string().optional();
 const deleteSchema = z.object({ id: idField, returnTo });
@@ -19,9 +19,12 @@ const coverSchema = z.object({
 /** Fields: id (hidden), returnTo (optional internal path such as "/gallery" or "/trips/abc").
  *  Deletes the photo and its files. Redirects to returnTo (default "/gallery"). */
 export async function deleteMediaAction(formData: FormData): Promise<void> {
-  const { coupleSpaceId } = await requireMember();
+  const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(deleteSchema, formData);
-  if (parsed.ok) await deleteMediaFor(db, getStorage(), coupleSpaceId, parsed.data.id);
+  if (parsed.ok) {
+    await deleteMediaFor(db, { coupleSpaceId, userId }, parsed.data.id);
+    deleteMarkedFilesLater();
+  }
   redirect(safeReturnTo(parsed.ok ? parsed.data.returnTo : undefined, "/gallery"));
 }
 
