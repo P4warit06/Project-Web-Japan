@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { UploadResponse } from "@/features/media/types";
 import { tryTranslate } from "@/lib/i18n";
@@ -52,6 +52,7 @@ export function PhotoUploader({ tripId, memoryId }: { tripId: string; memoryId?:
   const nextId = useRef(1);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
 
   const patch = useCallback((id: number, change: Partial<Item>) => {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...change } : it)));
@@ -111,6 +112,12 @@ export function PhotoUploader({ tripId, memoryId }: { tripId: string; memoryId?:
     void run(fresh.map((f) => f.id));
   };
 
+  // On a slow phone photos can be picked before this code has loaded. React never hears of that, and
+  // the photos would be lost without a word, so tell it now.
+  useEffect(() => {
+    if (input.current?.files?.length) input.current.dispatchEvent(new Event("change", { bubbles: true }));
+  }, []);
+
   const retry = (id: number) => {
     patch(id, { status: "queued", error: undefined });
     void run([id]);
@@ -136,6 +143,7 @@ export function PhotoUploader({ tripId, memoryId }: { tripId: string; memoryId?:
         <PlusIcon className="h-5 w-5" />
         {t("media.add")}
         <input
+          ref={input}
           type="file"
           accept="image/*"
           multiple
