@@ -14,7 +14,7 @@ export async function devLoginAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  // Mock login must never exist in production (real login = LINE, milestone M7).
+  // Mock login must never exist in production (real login = LINE, http.ts).
   if (!isDevLoginAllowed()) {
     return { ok: false, formError: "errors.invalid" };
   }
@@ -31,8 +31,8 @@ export async function devLoginAction(
   redirect("/");
 }
 
-/** <form action={logoutAction}>. Clears session, redirects to "/login". */
+/** <form action={logoutAction}>. Clears the session. "out" keeps the login page from signing in again by itself. */
 export async function logoutAction(): Promise<void> {
   await deleteSession();
-  redirect("/login");
+  redirect("/login?out=1");
 }

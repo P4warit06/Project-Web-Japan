@@ -15,7 +15,136 @@ Never put the values in chat, e-mail or git. They belong in `.env.local` on your
 
 ## Part 1: signing in
 
-*Written with milestone M7.*
+You need a LINE account with an e-mail address and a password, and the address of your site (`https://<your-domain>`, see [DEPLOY.md](DEPLOY.md)).
+
+A few words first:
+
+- A **provider** is the name under which you offer apps, for example your own name.
+- A **channel** belongs to a provider and connects one app to LINE.
+- A **[LIFF](https://developers.line.biz/en/docs/liff/overview/) app** is a normal web page that LINE opens inside its own app. LINE tells the page who is looking at it. Here that page is `/login`.
+
+> **How sure is this?** LINE's documentation could not be opened while this was written, only read through a search engine. Buttons in the console may have other names by now; the linked page is always right. Points marked *(not confirmed)* were found nowhere.
+
+### 1. Make the channel
+
+1. Open the [LINE Developers Console](https://developers.line.biz/console/) and sign in with your LINE account ([how](https://developers.line.biz/en/docs/line-developers-console/login-account/)).
+2. Create a provider. Do you already have one with a bot for this app? Then use that one, for the reason in the box above.
+3. In the provider, create a channel of the type **LINE Login** ([steps](https://developers.line.biz/en/docs/line-login/getting-started/)):
+   - *Region to provide the service*: **Thailand**. It cannot be changed later.
+   - *App types*: **Web app**.
+   - Name, icon and description are what your partner sees when LINE asks for permission.
+4. On the tab *Basic settings* copy the **Channel ID** (digits only). This is `LINE_CHANNEL_ID`.
+
+You do not need the *channel secret* that is shown there. A *callback URL* is not needed either: it is for sign-ins without LIFF *(not confirmed)*.
+
+### 2. Add the LIFF app
+
+In the same channel open the tab **LIFF** and press **Add** ([all fields explained](https://developers.line.biz/en/docs/liff/registering-liff-apps/)):
+
+| Field | Value | Why |
+|---|---|---|
+| Size | **Full** | The app uses the whole screen |
+| Endpoint URL | `https://<your-domain>/login` | Exactly this page. LINE only comes back to addresses that begin with it ([`liff.login`](https://developers.line.biz/en/reference/liff/#login)) |
+| Scopes | **openid** and **profile** | `openid` gives the signed proof of who you are, `profile` your name in it |
+| Everything else | as it is | |
+
+After saving you see two things:
+
+- the **LIFF ID**, for example `1234567890-AbcdEfgh`. This is `LINE_LIFF_ID`. It always begins with the Channel ID of its channel.
+- the **LIFF URL**, `https://liff.line.me/<LIFF ID>`. This link opens your book inside LINE.
+
+### 3. Publish the channel
+
+A new channel is *Developing*. Only people with the role Admin or Tester can sign in then ([roles](https://developers.line.biz/en/docs/line-developers-console/managing-roles/)), so your partner could not. Click the word **Developing** at the top of the channel and publish it ([how](https://developers.line.biz/en/docs/line-login/getting-started/)). This cannot be undone.
+
+Publishing does not open your book to others. Anybody who finds the link can sign in to *LINE*, but the app then says "You are not in this book yet", and nothing about them is stored.
+
+### 4. Give the app the two values
+
+In Vercel, add both variables to **Production** only, then deploy again: a running site does not notice new variables ([Vercel: environment variables](https://vercel.com/docs/environment-variables)).
+
+```
+LINE_CHANNEL_ID=1234567890
+LINE_LIFF_ID=1234567890-AbcdEfgh
+```
+
+Neither value is secret. Previews do not need them: their addresses change, LINE knows only one, and they have the demo sign-in.
+
+### 5. Make your book and go in
+
+Nobody can sign up in this app. The only way in is an invite code, and you make the first one on your computer:
+
+```bash
+cd memory-trip-app
+DATABASE_URL="<production string>" npm run book:create -- --name "Our trips"
+```
+
+It prints your code once. The code works one time, for 24 hours. In the database there is only a fingerprint of it (a hash), so nobody can look it up. Lost it? Run the command again as long as nobody is in the book; the old code stops working.
+
+Now open your **LIFF URL** on your phone. The easiest way is to send it to yourself in a LINE chat and tap it. LINE asks for permission once, then the app asks for the code.
+
+### 6. Invite your partner
+
+In the app: **Settings → Your partner → Invite your partner**. You get the link and a code. Send both. Your partner opens the link in LINE and enters the code. It works once, for 7 days, and you can cancel it or make a new one at any time. After that the book is full: a third person cannot get in, the database itself refuses.
+
+In a normal browser it works too: open `https://<your-domain>` and press *Continue with LINE*.
+
+### Try it on your phone before you deploy
+
+LINE accepts only addresses with `https` ([rules for the endpoint URL](https://developers.line.biz/en/docs/liff/registering-liff-apps/)), and your phone cannot open `localhost` on your computer. A *tunnel* solves both: a small program gives your computer a public `https` address for a while. [Cloudflare's quick tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) is free and needs no account.
+
+1. [Install `cloudflared`](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/), then start it and leave it running. It shows an address like `https://some-words.trycloudflare.com`.
+
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+
+2. In the console add a **second** LIFF app to the same channel, with the Endpoint URL `https://some-words.trycloudflare.com/login`. The real one stays as it is.
+3. Change these lines in `.env.local`. The other database name keeps the demo people Alex and Sam out of the way; it is created in the next step.
+
+   ```
+   DATABASE_URL="postgresql://memorytrip:memorytrip@localhost:5432/memory_trip_phone"
+   LINE_CHANNEL_ID="1234567890"
+   LINE_LIFF_ID="<LIFF ID of the second app>"
+   ```
+
+4. In a second terminal:
+
+   ```bash
+   npm run db:deploy
+   npm run book:create -- --name "Test"
+   npm run build && npm start
+   ```
+
+   Not `npm run dev`: in that mode Next.js refuses requests [from other addresses](https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins).
+5. Open the LIFF URL of the second app in LINE on your phone and enter the code.
+
+The address is new every time you start the tunnel, so change the Endpoint URL each time. While it runs, anybody with the address can reach the app on your computer, so stop it when you are done, and put the old lines back into `.env.local`.
+
+### When it does not work
+
+| What you see | What it means and what to do |
+|---|---|
+| "Signing in with LINE is not set up here yet." | One of the two variables is missing, or they belong to different channels (the LIFF ID must begin with the Channel ID), or you did not deploy again. If it appears *after* LINE asked for permission: a scope is missing, tick `openid` and `profile`. |
+| An error page **from LINE** (often "400 Bad Request") | The Endpoint URL is not exactly `https://<your-domain>/login`, or the channel is still *Developing* and this person has no role in it. |
+| "LINE did not answer." | No connection, a mistyped LIFF ID, or the clock of the phone is wrong. Set the clock to automatic and try again. |
+| "LINE did not confirm the sign-in." | LINE's proof is valid for one hour, and the app has already asked for a new one. Try again; if it stays, check the clock of the phone. |
+| "You are not in this book yet", but you are | You are signed in to LINE with another account, or the channel was made anew under another provider: LINE then gives everybody a new ID ([user IDs](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)). |
+| "This code does not work." | Mistyped, already used, too old, or replaced by a newer one. The app does not say which, so that nobody can find codes by trying. |
+| "Too many tries." | Five codes in 15 minutes. Wait and try again. |
+
+### How the check works
+
+The page asks LINE for an *ID token*, a proof signed by LINE, and sends only that to our server. The server asks LINE whether it is real ([verify ID token](https://developers.line.biz/en/reference/line-login/#verify-id-token)) and looks at the answer itself as well: made by LINE, for this channel, not expired. LINE recommends exactly this, and warns against believing a user ID that the browser sends ([using user data safely](https://developers.line.biz/en/docs/liff/using-user-profile/)). After that our own session takes over, and LINE's tokens are removed from a normal browser.
+
+### LIFF app or LINE MINI App?
+
+LINE plans to merge LIFF into **LINE MINI App** and [recommends](https://developers.line.biz/en/news/2025/02/12/line-mini-app/) making new apps as a MINI App. We use a LIFF app all the same:
+
+- LINE says that existing and future LIFF apps keep working after the merge (same page).
+- A MINI App brings what a public service needs, such as being found in LINE. A book for two people has no use for that.
+
+If you want one later: since March 2026 [anyone may publish one in Thailand](https://developers.line.biz/en/news/2026/03/11/line-mini-app). Make it under the **same provider**, so that you both keep your user IDs. A MINI App uses the same SDK, so new values for the two variables should be enough *(not confirmed)*.
 
 ## Part 2: the bot
 

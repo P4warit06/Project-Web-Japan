@@ -35,6 +35,19 @@ export function formatDateTime(iso: string, locale: Locale): string {
   });
 }
 
+/** A real moment, not a memory's floating time: shown in the reader's own time zone. For the browser only,
+ *  the server does not know that zone. */
+export function formatMoment(date: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(tag(locale), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(date);
+}
+
 /** The date a film camera burns into a print: 29 March 2026 -> "'26 3 29". Gregorian, UTC. */
 export function filmDate(iso: string): string {
   const d = parse(iso);

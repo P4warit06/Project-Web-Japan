@@ -18,6 +18,7 @@
     "preflight": "tsx scripts/preflight/run.ts",
     "files:cleanup": "tsx --conditions=react-server scripts/files-cleanup.ts",
     "load:check": "tsx scripts/load-check.ts",
+    "book:create": "tsx scripts/book/create.ts",
     "demo:dev": "vite --config demo/vite.config.ts",
     "demo:build": "vite build --config demo/vite.config.ts",
     "demo:preview": "vite preview --config demo/vite.config.ts --outDir ../dist-demo"

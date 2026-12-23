@@ -55,6 +55,9 @@ export function TextField(
     step?: string;
     inputMode?: "decimal" | "text";
     placeholder?: string;
+    autoCapitalize?: "characters";
+    autoComplete?: string;
+    spellCheck?: boolean;
   },
 ) {
   const { name, label, hint, optional, error, defaultValue, type = "text", ...rest } = props;
