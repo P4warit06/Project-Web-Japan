@@ -13,17 +13,22 @@ datasource db {
 }
 
 model User {
-  id          String         @id @default(cuid())
+  id             String         @id @default(cuid())
   // Set when the user logs in through LINE (M7). Null for local/mock users.
-  lineUserId  String?        @unique
-  displayName String
-  avatarUrl   String?
-  createdAt   DateTime       @default(now())
-  memberships CoupleMember[]
-  chats       ChatSession[]
-  photos      MediaAsset[]
-  aiMemories  AiMemory[]
-  auditLogs   AuditLog[]
+  lineUserId     String?        @unique
+  displayName    String
+  avatarUrl      String?
+  // Every session token carries this number. Signing out adds one, so a copied cookie stops working.
+  sessionVersion Int            @default(0)
+  // When this person was told that messages go to an AI company. Nothing older is ever sent there.
+  // Null again as soon as the simple program has answered: it had promised to send nothing.
+  aiNoticeAt     DateTime?
+  createdAt      DateTime       @default(now())
+  memberships    CoupleMember[]
+  chats          ChatSession[]
+  photos         MediaAsset[]
+  aiMemories     AiMemory[]
+  auditLogs      AuditLog[]
 }
 
 model CoupleSpace {
@@ -69,6 +74,11 @@ model Invite {
   role          String
   expiresAt     DateTime
   usedAt        DateTime?
+  // The person who has entered the code and waits until the inviter says "yes, that is my partner".
+  // Only for role "partner". Until then they see nothing and there is no account for them.
+  askedByLineId String?
+  askedByName   String?
+  askedAt       DateTime?
   createdAt     DateTime    @default(now())
   coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
 
@@ -181,6 +191,8 @@ model ChatSession {
   userId        String
   // The person's main switch: off = the bot gets no saved memories at all, whatever AiMemory says.
   memoryEnabled Boolean       @default(true)
+  // How often the chat was cleared. An answer that was asked for before that is not saved after it.
+  clears        Int           @default(0)
   createdAt     DateTime      @default(now())
   coupleSpace   CoupleSpace   @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
