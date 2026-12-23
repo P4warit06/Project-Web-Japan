@@ -41,6 +41,8 @@ export function PrintTile({
           width={media.width}
           height={media.height}
           loading={eager ? "eager" : "lazy"}
+          // Before the scripts of the page, which would otherwise come first on a slow line.
+          fetchPriority={eager ? "high" : undefined}
           decoding="async"
           className="block h-full w-full object-cover"
         />

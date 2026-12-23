@@ -27,6 +27,7 @@ export function Photo({
       width={media.width}
       height={media.height}
       loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : undefined}
       decoding="async"
       className={`block h-full w-full object-cover ${className}`}
     />
