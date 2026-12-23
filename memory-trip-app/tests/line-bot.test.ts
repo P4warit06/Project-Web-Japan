@@ -49,6 +49,7 @@ beforeEach(async () => {
     limiter: new MemoryRateLimiter(20, 60_000),
     strangers: new DbRateLimiter(db, "line-stranger", 3, HOUR),
     getProvider: () => new MockProvider(),
+    realAi: false,
     env: { LINE_CHANNEL_SECRET: SECRET, LINE_CHANNEL_ACCESS_TOKEN: TOKEN },
     later: (task) => work.push(task),
   };
@@ -241,6 +242,14 @@ describe("a member of the book", () => {
     expect(await saved()).toHaveLength(2);
   });
 
+  it("is told when the messages of the day to a real AI are used up", async () => {
+    deps.getProvider = () => ({ external: true, reply: async () => "Hi!" });
+    deps.dailyLimiter = new MemoryRateLimiter(1, 24 * HOUR);
+    await deliver(text(ALEX, "hello"));
+    await deliver(text(ALEX, "hello again"));
+    expect(said()).toEqual(["Hi!", words("en", "errors.chatDaily")]);
+  });
+
   it("is told when the bot or the database does not work", async () => {
     quiet();
     deps.getProvider = () => provider(() => Promise.reject(new Error("no")));
@@ -273,6 +282,12 @@ describe("hello", () => {
     await deliver(event("follow", ALEX, { follow: { isUnblocked: false } }), event("follow", STRANGER, {}));
     expect(said()).toEqual([both("line.hello"), both("line.hello")]);
     expect(said()[0]).toMatch(/ไม่ใช่แฟน[^]*คนที่ดูแลบัญชี LINE นี้[^]*not your partner[^]*manages this LINE account/);
+  });
+
+  it("also says that messages go to an AI company, when they do", async () => {
+    deps.realAi = true;
+    await deliver(event("follow", ALEX, {}));
+    expect(said()[0]).toMatch(/บริษัท AI[^]*an AI company/);
   });
 });
 

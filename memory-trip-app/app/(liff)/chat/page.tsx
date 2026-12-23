@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { clearChatAction } from "@/features/chat/actions";
 import { listChatMessages } from "@/features/chat/service";
+import { usesRealAi } from "@/lib/ai/config";
 import { getT } from "@/lib/i18n/server";
 import { ChatMessages } from "@/components/chat/chat-messages";
 import { ChatRoom } from "@/components/chat/chat-room";
@@ -23,7 +24,9 @@ export default async function ChatPage({
   const [{ t }, page] = await Promise.all([getT(), listChatMessages({ cursor })]);
   const olderHref = page.nextCursor ? `/chat?cursor=${encodeURIComponent(page.nextCursor)}` : undefined;
 
-  if (!cursor) return <ChatRoom initial={page.items} olderHref={olderHref} clearAction={clearChatAction} />;
+  if (!cursor) {
+    return <ChatRoom initial={page.items} olderHref={olderHref} realAi={usesRealAi()} clearAction={clearChatAction} />;
+  }
 
   // Older pages are for reading only; writing happens at the newest end.
   return (

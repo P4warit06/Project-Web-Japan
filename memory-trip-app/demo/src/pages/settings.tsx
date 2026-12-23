@@ -32,6 +32,8 @@ export function SettingsPage() {
           </div>
         </SettingsSection>
 
+        <SettingsSection id="set-ai" title={t("ai.title")} hint={t("ai.simple")} />
+
         <SettingsSection id="set-demo" title={d.demoAccount} hint={d.demoAccountBody}>
           <p className="mb-3 text-soft">{d.storageNote}</p>
           <ConfirmDelete

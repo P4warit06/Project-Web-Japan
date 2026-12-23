@@ -16,7 +16,7 @@ export const en = {
   "errors.tooManyRequests": "Too many uploads at once. Wait a moment and try again.",
   "errors.signedOut": "You are signed out. Sign in again to continue.",
   "errors.chatTooFast": "That was a lot of messages at once. Wait a minute and send it again.",
-  "errors.chatFailed": "The message was not sent. Check your connection and try again.",
+  "errors.chatFailed": "No answer arrived. Check your connection and send it again.",
 
   "a11y.skip": "Skip to content",
 
@@ -184,12 +184,13 @@ export const en = {
 
   "nav.chat": "Chat",
   "chat.open": "Talk to the bot",
-  "chat.banner": "This is an AI, not your partner. Only you can see this chat.",
+  "chat.banner": "This is an AI, not your partner.",
+  "chat.private": "Your partner can't open this chat in the app. Whoever runs the app's database could read it.",
   "chat.log": "Conversation",
   "chat.you": "You",
   "chat.bot": "Bot",
   "chat.empty.title": "Tell it about your day",
-  "chat.empty.body": "A trip, a meal, a small argument. It has a short list of answers for now, and what you write stays in this app.",
+  "chat.empty.body": "A trip, a meal, a small argument. It is a simple program with a short list of answers.",
   "chat.suggest.help": "What can you do?",
   "chat.suggest.trip": "We just got back from a trip",
   "chat.suggest.tired": "I'm tired today",
@@ -221,6 +222,28 @@ export const en = {
     "Anyone holding your phone can read this chat. You can delete it in LINE. If you use the Memory Trip app, clear the chat there too.",
 
   // ---- M6: what the chatbot may know ----
+  "errors.chatDaily": "That was a lot of messages for one day. The chat takes a break now and is back tomorrow.",
+  "errors.aiMemoryFull": "The chatbot already has as many memories as it can use. Remove one in Settings, then try again.",
+  "chat.refused":
+    "I can't help with that one. If it is on your mind, someone you trust can do more than I can.",
+  "chat.ai.banner": "This is an AI, not your partner. Messages go to an AI company to get an answer.",
+  "chat.ai.empty": "A trip, a meal, a small argument. It knows your nickname and the memories you let it use, nothing else from the book.",
+  "chat.ai.clear": "All your messages here will be deleted for good. This cannot be undone. The AI company may keep what it was sent for some time.",
+  "ai.title": "Chatbot",
+  "ai.simple": "The chatbot is a simple program. It reads no memories and sends nothing anywhere.",
+  "ai.hint":
+    "These choices are yours alone: your partner neither sees nor changes them. When you chat, the text of the memories you allow goes to an AI company. Your partner may have written part of it.",
+  "ai.use": "Let the chatbot use memories",
+  "ai.useOff": "It gets no memories while this is off.",
+  "ai.allowed": "Memories it may use ({count} of {max})",
+  "ai.none": "None yet. Open a memory and switch it on there.",
+  "ai.toMemories": "Go to memories",
+  "ai.remove": "Remove",
+  "ai.removeOne": "Remove: {title}",
+  "ai.memory": "Let the chatbot use this memory",
+  "ai.memoryHint":
+    "Only for your own chat, your partner does not see this. When you chat, the text goes to an AI company. Your partner may have written part of it.",
+  "ai.memoryOff": "You switched memories off for the chatbot in Settings, so it does not get this one.",
 
   // ---- M7: LINE sign-in and invites ----
 
@@ -228,6 +251,7 @@ export const en = {
   // Fixed answers in the LINE chat (features/line-bot/handle.ts).
   "line.hello":
     "Hello! I'm a computer program, not your partner. I only talk with the two people of this Memory Trip book. If you have never signed in to the app with LINE, do that once first, then write to me.\n\nWhoever manages this LINE account may be able to read what you write here. Private things are better written in the chat inside the app.",
+  "line.helloAi": "What you write to me also goes to an AI company to get an answer.",
   "line.stranger":
     "This bot only talks with the two people of one private Memory Trip book. If you are one of them, open the app, sign in with LINE once, then write to me again.",
   "line.onlyText": "I can only read text, up to {max} characters.",

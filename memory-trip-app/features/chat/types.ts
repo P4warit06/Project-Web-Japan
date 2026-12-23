@@ -10,7 +10,11 @@ export type ChatMessageDTO = {
   createdAt: string; // ISO datetime
 };
 
-/** Answer of POST /api/chat/messages. `error` is an i18n key. */
+/** How a message to POST /api/chat/messages ended. `error` is an i18n key. */
 export type SendMessageResponse =
   | { ok: true; messages: ChatMessageDTO[] } // the saved user message, then the reply
   | { ok: false; error: string; status: number };
+
+/** The response is one of these per line (NDJSON): the new pieces of the answer while it is being
+ *  written, if the bot can do that, and always the end, which replaces what the pieces showed. */
+export type ChatLine = { text: string } | SendMessageResponse;

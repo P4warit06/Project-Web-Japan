@@ -1,9 +1,13 @@
 import "server-only";
+import { createAnthropicProvider } from "./anthropic";
+import { aiProviderName } from "./config";
 import { MockProvider } from "./mock";
-import type { ChatProvider } from "./provider";
+import { AiError, type ChatProvider } from "./provider";
 
-/** Chosen by AI_PROVIDER. "mock" (the default) needs no key and sends nothing anywhere. */
-export function getChatProvider(name = process.env.AI_PROVIDER || "mock"): ChatProvider {
+/** The provider named by AI_PROVIDER. A wrong name or a missing setting is an error, never a silent
+ *  change to another provider. */
+export function getChatProvider(name = aiProviderName()): ChatProvider {
   if (name === "mock") return new MockProvider();
-  throw new Error(`AI_PROVIDER "${name}" is not supported yet (milestone M6). Use "mock".`);
+  if (name === "anthropic") return createAnthropicProvider();
+  throw new AiError('AI_PROVIDER must be "mock" or "anthropic"');
 }

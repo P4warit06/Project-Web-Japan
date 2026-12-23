@@ -17,6 +17,8 @@ import type { AnswerableEvent, LineEvent, UnsendEvent } from "./schema";
 export type LineBotDeps = AnswerDeps & {
   /** How often somebody who is not a member gets an answer. */
   strangers: RateLimiter;
+  /** Messages go to an AI company. The hello has to say so, as the chat page does. */
+  realAi: boolean;
   /** Answers an event. Never throws. */
   reply: (replyToken: string, text: string) => Promise<void>;
 };
@@ -29,6 +31,13 @@ function say(key: MessageKey, written?: string): string {
   const locales = written === undefined ? LOCALES : [languageOf(written, DEFAULT_LOCALE)];
   return locales.map((locale) => createT(locale)(key, { max: MAX_MESSAGE_LENGTH })).join("\n\n");
 }
+
+/** Sent when somebody adds the bot. Nothing is written yet, so in Thai and English. */
+const hello = (realAi: boolean): string =>
+  LOCALES.map((locale) => {
+    const t = createT(locale);
+    return realAi ? `${t("line.hello")} ${t("line.helloAi")}` : t("line.hello");
+  }).join("\n\n");
 
 /** Works on all events at the same time: a reply token lives about a minute, so nobody can wait for
  *  the others, and an event that fails must not stop them. */
@@ -64,7 +73,7 @@ async function respond(event: AnswerableEvent, deps: LineBotDeps): Promise<void>
 /** What to answer. Null = say nothing. */
 async function answerFor(event: AnswerableEvent, text: string | undefined, deps: LineBotDeps): Promise<string | null> {
   if (!(await claimEvent(deps.db, event))) return null;
-  if (event.type === "follow") return say("line.hello");
+  if (event.type === "follow") return hello(deps.realAi);
 
   const { userId } = event.source;
   const person = await memberByLineId(deps.db, userId);
@@ -84,5 +93,6 @@ async function answerText(person: CurrentUser, messageId: string, text: string, 
     await deleteExchangeFor(deps.db, person, messageId);
     return null;
   }
-  return answer.ok ? answer.messages[1].content : say(`line.${answer.reason}`, text);
+  if (answer.ok) return answer.messages[1].content;
+  return say(answer.daily ? "errors.chatDaily" : `line.${answer.reason}`, text);
 }

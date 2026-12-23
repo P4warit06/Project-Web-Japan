@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { answerDeps } from "@/features/chat/deps";
 import { handleWebhook } from "@/features/line-bot/http";
+import { usesRealAi } from "@/lib/ai/config";
 import { db } from "@/lib/db";
 import { DbRateLimiter } from "@/lib/security/shared-rate-limit";
 
@@ -11,5 +12,5 @@ export const maxDuration = 60;
 const strangers = new DbRateLimiter(db, "line-stranger", 3, 60 * 60_000);
 
 export async function POST(request: Request) {
-  return handleWebhook(request, { ...answerDeps, strangers, env: process.env, later: after });
+  return handleWebhook(request, { ...answerDeps, strangers, realAi: usesRealAi(), env: process.env, later: after });
 }

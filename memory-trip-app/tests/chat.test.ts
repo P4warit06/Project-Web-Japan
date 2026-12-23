@@ -4,10 +4,12 @@ import type { CurrentUser } from "@/features/auth/dal";
 import { answerMessage } from "@/features/chat/answer";
 import { clearHistoryFor, listMessagesFor, recentTurnsFor, saveExchangeFor, type ChatOwner } from "@/features/chat/core";
 import { handleSendMessage, type ChatHttpDeps } from "@/features/chat/http";
-import { MAX_MESSAGE_LENGTH } from "@/features/chat/types";
+import { readLines } from "@/features/chat/lines";
+import { MAX_MESSAGE_LENGTH, type ChatLine, type ChatMessageDTO } from "@/features/chat/types";
 import { PAGE_SIZE } from "@/features/common/pagination";
 import { MockProvider } from "@/lib/ai/mock";
 import type { ChatProvider } from "@/lib/ai/provider";
+import { SAFETY_MARKERS } from "@/lib/ai/safety-marker";
 import { MemoryRateLimiter } from "@/lib/security/rate-limit";
 import { parseChat } from "../demo/src/chat-store";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
@@ -28,6 +30,18 @@ beforeEach(async () => {
 });
 
 const save = (owner: ChatOwner, text: string) => saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` });
+/** What the page gets: the response, line by line. */
+async function linesOf(res: Response): Promise<ChatLine[]> {
+  const lines: ChatLine[] = [];
+  await readLines(res.body!, (line) => lines.push(line));
+  return lines;
+}
+/** The saved message and its answer: the last line of a response that went well. */
+async function exchangeOf(res: Response): Promise<ChatMessageDTO[]> {
+  const end = (await linesOf(res)).at(-1);
+  if (!end || !("ok" in end) || !end.ok) throw new Error(`no answer: ${JSON.stringify(end)}`);
+  return end.messages;
+}
 const texts = async (owner: ChatOwner) => (await listMessagesFor(db, owner)).items.map((m) => m.content);
 
 describe("chat storage", () => {
@@ -92,8 +106,10 @@ describe("chat privacy", () => {
 describe("POST /api/chat/messages", () => {
   let user: CurrentUser | null;
   let deps: ChatHttpDeps;
+  let work: Promise<void>[]; // what the server goes on with after it has answered
 
   beforeEach(() => {
+    work = [];
     user = { id: alex.userId, displayName: "Alex", coupleSpaceId: alex.coupleSpaceId };
     deps = {
       getUser: async () => user,
@@ -101,6 +117,7 @@ describe("POST /api/chat/messages", () => {
       getProvider: () => new MockProvider(),
       db,
       limiter: new MemoryRateLimiter(20, 60_000),
+      keepAlive: (promise) => void work.push(promise),
     };
   });
 
@@ -116,10 +133,9 @@ describe("POST /api/chat/messages", () => {
 
   it("saves the message and the answer, trimmed, and returns both", async () => {
     const res = await post({ content: "  hello  " });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    const { messages } = await res.json();
-    expect(messages.map((m: { role: string; content: string }) => [m.role, m.content])).toEqual([
+    expect((await exchangeOf(res)).map((m) => [m.role, m.content])).toEqual([
       ["user", "hello"],
       ["assistant", "Hello, Alex. How was today?"],
     ]);
@@ -138,7 +154,7 @@ describe("POST /api/chat/messages", () => {
         { role: "assistant", content: "re: earlier" },
         { role: "user", content: "now" },
       ],
-      { locale: "en", displayName: "Alex" },
+      { locale: "en", displayName: "Alex", onText: expect.any(Function) },
     ]);
   });
 
@@ -169,16 +185,16 @@ describe("POST /api/chat/messages", () => {
   });
 
   it("accepts the longest message in Thai (three bytes per letter)", async () => {
-    expect((await post({ content: "ก".repeat(MAX_MESSAGE_LENGTH) })).status).toBe(201);
+    expect((await post({ content: "ก".repeat(MAX_MESSAGE_LENGTH) })).status).toBe(200);
   });
 
   it("429 after too many messages, for that person only", async () => {
     deps.limiter = new MemoryRateLimiter(1, 60_000);
-    expect((await post({ content: "one" })).status).toBe(201);
+    expect((await post({ content: "one" })).status).toBe(200);
     const res = await post({ content: "two" });
     expect([res.status, (await res.json()).error]).toEqual([429, "errors.chatTooFast"]);
     user = { id: sam.userId, displayName: "Sam", coupleSpaceId: sam.coupleSpaceId };
-    expect((await post({ content: "three" })).status).toBe(201);
+    expect((await post({ content: "three" })).status).toBe(200);
   });
 
   it("saves nothing and logs no message text when the bot fails", async () => {
@@ -191,10 +207,92 @@ describe("POST /api/chat/messages", () => {
     log.mockRestore();
   });
 
+  describe("while the answer is being written", () => {
+    /** A bot that writes these pieces, waits, and then returns `end` (or all of the pieces). */
+    const writing = (pieces: string[], end?: () => Promise<string>, external = false): ChatProvider => ({
+      external,
+      reply: async (_turns, { onText }) => {
+        for (const piece of pieces) onText?.(piece);
+        return end ? end() : pieces.join("");
+      },
+    });
+
+    it("sends each piece, then the saved messages", async () => {
+      deps.getProvider = () => writing(["Good ", "ดีจัง"]);
+      const res = await post({ content: "hi" });
+      expect(res.headers.get("content-type")).toMatch(/^application\/x-ndjson/);
+      const lines = await linesOf(res);
+      expect(lines.slice(0, 2)).toEqual([{ text: "Good " }, { text: "ดีจัง" }]);
+      expect(lines[2]).toMatchObject({ ok: true, messages: [{ content: "hi" }, { content: "Good ดีจัง" }] });
+    });
+
+    it("answers before the end is known", async () => {
+      const end = Promise.withResolvers<string>();
+      deps.getProvider = () => writing(["Go"], () => end.promise);
+      const res = await post({ content: "hi" }); // would hang here if it waited
+      end.resolve("Good");
+      expect((await exchangeOf(res))[1].content).toBe("Good");
+    });
+
+    it("says so when it breaks off after the first words, and saves nothing", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      deps.getProvider = () => writing(["Go"], () => Promise.reject(new Error("broken")));
+      expect(await linesOf(await post({ content: "hi" }))).toEqual([
+        { text: "Go" },
+        { ok: false, error: "errors.chatFailed", status: 500 },
+      ]);
+      expect(await db.chatMessage.count()).toBe(0);
+      log.mockRestore();
+    });
+
+    it("still saves the answer when the person closes the page in the middle", async () => {
+      const end = Promise.withResolvers<string>();
+      deps.getProvider = () => writing(["Go"], () => end.promise);
+      const res = await post({ content: "hi" });
+      await res.body!.cancel();
+      end.resolve("Good");
+      await Promise.all(work);
+      expect(await texts(alex)).toEqual(["hi", "Good"]);
+    });
+
+    it("shows the safety message, and never the marker, when the AI notices danger", async () => {
+      const marker = SAFETY_MARKERS.self_harm;
+      deps.getProvider = () => writing([...marker]);
+      const res = await post({ content: "ขอไม่อยู่ตรงนี้แล้ว" });
+      const lines = await linesOf(res);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatchObject({ ok: true, messages: [{ role: "user" }, { role: "system" }] });
+      expect((await texts(alex))[1]).toMatch(/สายด่วนสุขภาพจิต: 1323/);
+    });
+
+    it("shows that safety message even when it cannot be saved", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      deps.db = { chatMessage: db.chatMessage, $transaction: () => Promise.reject(new Error("down")) } as unknown as typeof db;
+      deps.getProvider = () => writing([SAFETY_MARKERS.danger]);
+      const [, reply] = await exchangeOf(await post({ content: "he took my keys" }));
+      expect([reply.role, reply.content.includes("191")]).toEqual(["system", true]);
+      log.mockRestore();
+    });
+
+    it("counts messages per day only for an AI that costs money, and never stops the safety message", async () => {
+      deps.dailyLimiter = new MemoryRateLimiter(1, 60_000);
+      deps.getProvider = () => writing(["ok"]);
+      for (const content of ["a", "b"]) expect((await post({ content })).status).toBe(200);
+
+      deps.getProvider = () => writing(["ok"], undefined, true);
+      expect((await post({ content: "c" })).status).toBe(200);
+      const res = await post({ content: "d" });
+      expect([res.status, (await res.json()).error]).toEqual([429, "errors.chatDaily"]);
+      expect((await exchangeOf(await post({ content: "I want to die" })))[1].role).toBe("system");
+      user = { id: sam.userId, displayName: "Sam", coupleSpaceId: sam.coupleSpaceId };
+      expect((await post({ content: "e" })).status).toBe(200);
+    });
+  });
+
   describe("safety message", () => {
     const expectSafety = async (res: Response) => {
       expect(res.ok).toBe(true);
-      const { messages } = await res.json();
+      const messages = await exchangeOf(res);
       expect(messages[1].role).toBe("system");
       expect(messages[1].content).toContain("1323");
     };
@@ -229,6 +327,27 @@ describe("POST /api/chat/messages", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain("want to die");
       log.mockRestore();
     });
+  });
+});
+
+describe("readLines", () => {
+  const streamOf = (...chunks: Uint8Array[]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(chunk);
+        controller.close();
+      },
+    });
+
+  it("puts lines and Thai letters together again, wherever they were cut", async () => {
+    const lines: ChatLine[] = [{ text: "ดีจัง\n😀" }, { text: "b" }];
+    const bytes = new TextEncoder().encode(lines.map((line) => `${JSON.stringify(line)}\n`).join(""));
+    for (const size of [1, 2, 7, bytes.length]) {
+      const chunks = Array.from({ length: Math.ceil(bytes.length / size) }, (_, i) => bytes.slice(i * size, (i + 1) * size));
+      const got: ChatLine[] = [];
+      await readLines(streamOf(...chunks), (line) => got.push(line));
+      expect(got).toEqual(lines);
+    }
   });
 });
 

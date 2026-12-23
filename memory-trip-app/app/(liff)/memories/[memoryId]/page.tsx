@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getMemoryPermission } from "@/features/ai-memory/service";
 import { deleteMemoryAction } from "@/features/memories/actions";
 import { getMemory } from "@/features/memories/service";
 import { getT } from "@/lib/i18n/server";
+import { MemoryPermission } from "@/components/ai-memory/memory-permission";
 import { formatDateTime, lineStyle } from "@/components/format";
 import { PhotoGrid } from "@/components/media/photo";
 import { PhotoUploader } from "@/components/media/photo-uploader";
@@ -21,7 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MemoryPage({ params }: Props) {
   const { memoryId } = await params;
-  const [{ t, locale }, memory] = await Promise.all([getT(), getMemory(memoryId)]);
+  const [{ t, locale }, memory, permission] = await Promise.all([
+    getT(),
+    getMemory(memoryId),
+    getMemoryPermission(memoryId),
+  ]);
   if (!memory) notFound();
   return (
     <article>
@@ -61,6 +67,7 @@ export default async function MemoryPage({ params }: Props) {
           <p className="mt-3 text-soft">{t("media.memoryEmpty")}</p>
         )}
       </section>
+      {permission && <MemoryPermission id={memory.id} permission={permission} t={t} />}
       <div className="mt-10 flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row">
         <Link href={`/memories/${memory.id}/edit`} className={buttonClass("secondary")}>
           {t("memories.edit")}

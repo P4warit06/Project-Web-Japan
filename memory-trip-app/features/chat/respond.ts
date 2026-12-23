@@ -1,7 +1,8 @@
 // Decides the answer to one message. Pure (no database, no server-only), so the server and the
 // static demo use the same rules in the same order: safety first, the bot second.
 import { languageOf } from "@/lib/ai/language";
-import type { ChatContext, ChatProvider, ChatTurn } from "@/lib/ai/provider";
+import { AiError, type ChatContext, type ChatProvider, type ChatTurn } from "@/lib/ai/provider";
+import { markedDanger, withoutMarker } from "@/lib/ai/safety-marker";
 import { crisisReply, detectCrisis, type ChatPlace } from "@/lib/security/crisis";
 import type { Locale } from "@/lib/i18n/config";
 
@@ -22,8 +23,14 @@ export async function botReply(
   history: readonly ChatTurn[],
   content: string,
   ctx: ChatContext,
+  place?: ChatPlace,
 ): Promise<Reply> {
-  const text = (await provider.reply([...history.slice(-HISTORY_TURNS), { role: "user", content }], ctx)).trim();
-  if (!text) throw new Error("The chat provider returned an empty reply");
+  const turns: ChatTurn[] = [...history.slice(-HISTORY_TURNS), { role: "user", content }];
+  const onText = ctx.onText && withoutMarker(ctx.onText);
+  const text = (await provider.reply(turns, { ...ctx, onText })).trim();
+  if (!text) throw new AiError("empty answer");
+  // A real AI noticed danger that the word list above missed.
+  const danger = markedDanger(text);
+  if (danger) return { role: "system", content: crisisReply(danger, languageOf(content, ctx.locale), place) };
   return { role: "assistant", content: text.slice(0, MAX_REPLY_LENGTH) };
 }
