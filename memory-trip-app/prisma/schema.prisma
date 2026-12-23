@@ -20,8 +20,8 @@ model User {
   avatarUrl      String?
   // Every session token carries this number. Signing out adds one, so a copied cookie stops working.
   sessionVersion Int            @default(0)
-  // When this person was told that messages go to an AI company. Nothing older is ever sent there.
-  // Null again as soon as the simple program has answered: it had promised to send nothing.
+  // When this person was told that messages go to an AI company. Null again as soon as the simple program
+  // has answered: before the next message goes there, the bot in LINE has to tell them once more.
   aiNoticeAt     DateTime?
   createdAt      DateTime       @default(now())
   memberships    CoupleMember[]
@@ -151,6 +151,8 @@ model Tag {
 // (lib/storage), addressed by random keys. Never put binary data in the database.
 model MediaAsset {
   id            String       @id @default(cuid())
+  // Never changes and is never used again: the parts of a large download are made of it.
+  seq           Int          @default(autoincrement())
   coupleSpaceId String
   tripId        String
   // Optional: the memory this photo illustrates. Deleting the memory keeps the photo on the trip.
@@ -213,6 +215,9 @@ model ChatMessage {
   // LINE's id of the message, on the message AND on its answer, so that "unsend" in LINE can
   // delete both here. Null for messages written in the app.
   lineMessageId String?
+  // Whoever wrote this knew that messages go to an AI company. Only these messages (and the answers to
+  // them) ever go there: not what was written to the simple program, or before the person was told.
+  forAi         Boolean     @default(false)
   createdAt     DateTime    @default(now())
   session       ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 

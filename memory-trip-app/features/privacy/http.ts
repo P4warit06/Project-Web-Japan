@@ -13,7 +13,7 @@ import { isSameOrigin } from "@/lib/security/origin";
 import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
 import { readBookFor, type ExportedBook } from "./export-data";
-import { bordersCookie, MAX_PHOTOS_IN_PART, partBordersFor, readPart, type Part } from "./export-parts";
+import { blockOf, blocksFor, PHOTOS_PER_PART, type Part } from "./export-parts";
 import { dataJson, memoriesText, readmeText } from "./export-texts";
 import { dataPage } from "./types";
 
@@ -30,10 +30,7 @@ const WHOLE_BOOKS_PER_HOUR = 5;
 
 type About = { exportedAt: Date; part: Part; locale: Locale };
 
-const seeOther = (path: string, more: Record<string, string> = {}) =>
-  new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store", ...more } });
-/** The page has to look again which parts there are. */
-const partsChanged = () => seeOther(dataPage("changed"), { "Set-Cookie": bordersCookie(null) });
+const seeOther = (path: string) => new Response(null, { status: 303, headers: { Location: path, "Cache-Control": "no-store" } });
 
 export async function handleExport(request: Request, deps: ExportDeps): Promise<Response> {
   if (!isSameOrigin(request)) return new Response("Forbidden", { status: 403 });
@@ -42,15 +39,17 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
 
   const actor = { coupleSpaceId: user.coupleSpaceId, userId: user.id };
   try {
-    const partsNow = (await partBordersFor(deps.db, user.coupleSpaceId)).length + 1;
+    const partsNow = Math.max(1, (await blocksFor(deps.db, user.coupleSpaceId)).length);
     if (!(await deps.limiter(WHOLE_BOOKS_PER_HOUR * partsNow).allow(user.id))) return seeOther(dataPage("too-many"));
-    const query = new URL(request.url).searchParams;
-    const part = readPart(query);
-    if (!part) return partsChanged();
 
     const [book, locale] = await Promise.all([readBookFor(deps.db, actor), deps.getLocale()]);
-    const photos = book.photos.filter(({ createdAt }) => +createdAt >= part.from && +createdAt < part.to);
-    if (photos.length > MAX_PHOTOS_IN_PART) return partsChanged(); // many were added since the page was opened
+    const asked = new URL(request.url).searchParams.get("block"); // null: the button for the whole book
+    const blocks = [...new Set(book.photos.map(blockOf))].sort((a, b) => a - b);
+    const block = blocks.findIndex((known) => String(known) === asked);
+    // The page was opened when there were fewer photos, or when this part still had some.
+    if (asked === null ? book.photos.length > PHOTOS_PER_PART : block === -1) return seeOther(dataPage("changed"));
+    const photos = asked === null ? book.photos : book.photos.filter((photo) => String(blockOf(photo)) === asked);
+    const part = asked === null ? { number: 1, parts: 1 } : { number: block + 1, parts: blocks.length };
 
     await recordAudit(deps.db, { ...actor, action: "data.export" });
     const about = { exportedAt: new Date(), part, locale };
@@ -59,7 +58,6 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${zipName(about)}"`,
         "Cache-Control": "no-store",
-        ...(part.parts > 1 && { "Set-Cookie": bordersCookie(query.get("borders")) }),
       },
     });
   } catch (err) {

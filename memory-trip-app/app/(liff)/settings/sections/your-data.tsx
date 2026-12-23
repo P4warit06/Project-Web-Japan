@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import { getBookState, getPartBorders, getPhotoTotals, wasDeclined } from "@/features/privacy/service";
+import { PHOTOS_PER_PART } from "@/features/privacy/export-parts";
+import { getBookState, getDownloadBlocks, getPhotoTotals, wasDeclined } from "@/features/privacy/service";
 import { DATA_SECTION_ID } from "@/features/privacy/types";
 import { getT } from "@/lib/i18n/server";
 import { DataMessage } from "@/components/privacy/data-message";
@@ -10,12 +11,12 @@ import { SettingsSection } from "@/components/settings/settings-section";
 
 /** Download everything, leave the book, delete the book. */
 export async function YourDataSection() {
-  const [{ t, locale }, { partnerName: partner, deletionRequest: request }, declined, photos, borders, address] = await Promise.all([
+  const [{ t, locale }, { partnerName: partner, deletionRequest: request }, declined, photos, blocks, address] = await Promise.all([
     getT(),
     getBookState(),
     wasDeclined(),
     getPhotoTotals(),
-    getPartBorders(),
+    getDownloadBlocks(),
     pageAddress(),
   ]);
   return (
@@ -24,7 +25,7 @@ export async function YourDataSection() {
       <div className="flex flex-col gap-6">
         {request && partner !== null && <DeletionRequest request={request} partner={partner} t={t} locale={locale} />}
         {declined && partner !== null && <p className="note max-w-[36rem]">{t("data.request.declined", { partner })}</p>}
-        <Download photos={photos.count} bytes={photos.bytes} borders={borders} address={address} t={t} locale={locale} />
+        <Download photos={photos.count} bytes={photos.bytes} blocks={photos.count > PHOTOS_PER_PART ? blocks : []} address={address} t={t} locale={locale} />
         <LeaveOrDelete partner={partner} myPhotos={photos.mine} canAsk={!request} t={t} locale={locale} />
       </div>
     </SettingsSection>

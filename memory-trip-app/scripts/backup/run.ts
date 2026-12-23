@@ -29,7 +29,7 @@ async function main() {
   } else if (positionals[0] === "restore" && values.from) {
     const { people, ...photos } = await restore(databaseUrl, storage, values.from);
     console.log(`The database is restored. In the book: ${people.join(", ") || "nobody"}. Everybody has to sign in again.
-Has one of them left since the backup? Remove them before the site uses this database (docs/DEPLOY.md, "Restore").`);
+Has one of them left since the backup? Take them out before the site uses this database: npm run book:remove (docs/DEPLOY.md, "Restore").`);
     report(photos);
   } else throw new Error(USAGE);
 }

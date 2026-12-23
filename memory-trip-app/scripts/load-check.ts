@@ -14,10 +14,10 @@ import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTripFor } from "../features/trips/core";
 import { readBookFor } from "../features/privacy/export-data";
-import { partBordersFor, partQuery } from "../features/privacy/export-parts";
+import { blocksFor } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
 import { LocalStorage } from "../lib/storage/local";
-import { isOnThisComputer } from "./settings";
+import { isOnThisComputer } from "../lib/storage/where";
 
 config({ path: [".env.local", ".env"], quiet: true });
 
@@ -138,7 +138,7 @@ async function main() {
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
-    const zip = await request("POST", `/api/export?${partQuery(await partBordersFor(db, coupleSpaceId), 1)}`, cookie);
+    const zip = await request("POST", `/api/export?block=${(await blocksFor(db, coupleSpaceId))[0]}`, cookie);
     console.log(`Download, part 1: status ${zip.status}, ${zip.ms.toFixed(0)} ms, ${kB(zip.bytes)}`);
     if (process.argv.includes("--keep")) console.log(`\nKept. Cookie: ${cookie}`);
   } finally {

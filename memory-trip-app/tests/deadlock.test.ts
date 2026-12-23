@@ -2,13 +2,15 @@
 // second waits; nobody gets a "deadlock detected" and an error page.
 import { afterAll, describe, expect, it } from "vitest";
 import { allowMemoryFor } from "@/features/ai-memory/core";
-import { deleteMediaFor, setTripCoverFor } from "@/features/media/core";
+import { createMediaFor, deleteMediaFor, setTripCoverFor } from "@/features/media/core";
+import { MediaError } from "@/features/media/errors";
 import { createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, updatePlaceFor } from "@/features/places/core";
 import { agreeToBookDeletionFor, leaveBookFor, requestBookDeletionFor } from "@/features/privacy/core";
 import { deleteTripFor } from "@/features/trips/core";
 import { createPrismaClient, type Db } from "@/lib/db-client";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
+import { makeJpeg } from "./support/images";
 
 const db = testDb();
 const second = createPrismaClient(process.env.TEST_DATABASE_URL!); // so that nobody waits for a free connection
@@ -34,6 +36,8 @@ type Book = Awaited<ReturnType<typeof book>>;
 
 const words = { title: "t", content: "c", happenedAt: new Date(), mood: null, tags: ["new", "food"] };
 const place = { name: "p", address: null, note: null, latitude: null, longitude: null };
+const file = await makeJpeg(8, 8);
+const nowhere = { put: async () => {}, get: async () => null, delete: async () => {} };
 const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "deletes the trip": (b, by = second) => deleteTripFor(by, b.sam, b.trip.id),
   "deletes a photo": (b, by = second) => deleteMediaFor(by, b.sam, "photo0"),
@@ -44,6 +48,10 @@ const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "adds a place": (b, by = second) => createPlaceFor(by, b.coupleSpaceId, b.trip.id, place),
   "edits the memory": (b, by = second) => updateMemoryFor(by, b.coupleSpaceId, b.memory.id, words),
   "writes a memory": (b, by = second) => createMemoryFor(by, b.coupleSpaceId, b.trip.id, { ...words, tags: [...words.tags].reverse() }),
+  "adds a photo to the memory": (b, by = second) =>
+    createMediaFor(by, nowhere, b.sam, { tripId: b.trip.id, memoryId: b.memory.id, file }).catch((err) => {
+      if (!(err instanceof MediaError)) throw err; // the memory or the trip is gone
+    }),
   "lets the chatbot use the memory": (b, by = second) => allowMemoryFor(by, b.sam, b.memory.id),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>

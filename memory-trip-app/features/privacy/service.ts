@@ -1,10 +1,9 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { requireMember } from "@/features/auth/dal";
 import type { Actor } from "@/features/audit/core";
 import { db } from "@/lib/db";
 import { getBookStateFor, getPhotoTotalsFor, wasDeclinedFor } from "./core";
-import { BORDERS_COOKIE, partBordersFor, readBorders } from "./export-parts";
+import { blocksFor } from "./export-parts";
 import type { BookState, PhotoTotals } from "./types";
 
 /** The signed-in person and their book. */
@@ -26,10 +25,8 @@ export async function getPhotoTotals(): Promise<PhotoTotals> {
   return getPhotoTotalsFor(db, await currentActor());
 }
 
-/** The moments at which a new part of the download begins. Empty if one part is enough. The same as before
- *  for somebody who has downloaded a part today. */
-export async function getPartBorders(): Promise<number[]> {
+/** The parts in which a large book can be downloaded. */
+export async function getDownloadBlocks(): Promise<number[]> {
   const { coupleSpaceId } = await currentActor();
-  const kept = readBorders((await cookies()).get(BORDERS_COOKIE)?.value);
-  return kept?.length ? kept : partBordersFor(db, coupleSpaceId);
+  return blocksFor(db, coupleSpaceId);
 }

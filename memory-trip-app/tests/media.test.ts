@@ -1,7 +1,7 @@
-import { access, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMediaFor, deleteMediaFor, getMediaFor, listMediaFor, readMediaFileFor, setTripCoverFor } from "@/features/media/core";
 import { deleteMemoryFor } from "@/features/memories/core";
 import { LocalStorage } from "@/lib/storage/local";
@@ -55,6 +55,20 @@ describe("upload", () => {
     expect(ok.memoryId).toBe(s.a.memory.id);
     const otherTrip = await db.trip.create({ data: { coupleSpaceId: s.a.space.id, title: "Other" } });
     await expect(upload(otherTrip.id, s.a.memory.id)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("the partner deletes something while a photo is on its way", () => {
+  it.each(["memory", "trip"])("the %s: says so, and leaves no file behind", async (what) => {
+    const put = storage.put.bind(storage);
+    vi.spyOn(storage, "put").mockImplementationOnce(async (...args) => {
+      if (what === "trip") await db.trip.delete({ where: { id: s.a.trip.id } });
+      else await db.memoryEntry.delete({ where: { id: s.a.memory.id } });
+      return put(...args);
+    });
+    await expect(upload(s.a.trip.id, s.a.memory.id)).rejects.toMatchObject({ message: "errors.notFound" });
+    const files = (await readdir(dir, { recursive: true })).filter((name) => name.endsWith(".webp"));
+    expect([await db.mediaAsset.count(), await db.fileDeletion.count(), files]).toEqual([0, 0, []]);
   });
 });
 

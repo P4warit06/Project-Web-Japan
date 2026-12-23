@@ -52,8 +52,10 @@ const TH_DANGER = [
   "รู้สึกไม่ปลอดภัย", "ฉันไม่ปลอดภัย", "เราไม่ปลอดภัย", "อยู่ในอันตราย", "โทรหาตำรวจ", "แจ้งตำรวจ", "เรียกตำรวจ", "เรียกรถพยาบาล",
 ];
 
-// "I want to disappear", with nothing after it. "I want to disappear to Japan with you" is a nice plan.
-const TH_DISAPPEAR = /(ไม่ไหวแล้ว|เหนื่อยแล้ว|เหนื่อยมาก)(ฉัน|เรา|ผม|หนู)?อยากหายไป|อยากหายไป(จัง|เลย|แล้ว|ซะ|สักที|จริงๆ|นะ|ค่ะ|คะ|ครับ)*$/;
+// "I want to disappear", with nothing after it. "I want to disappear to Japan with you" is a nice plan. A
+// space ends a sentence in Thai, but only after "I can't any more" is it a cry for help all the same.
+const TH_DISAPPEAR = /อยากหายไป(จัง|เลย|แล้ว|ซะ|สักที|จริงๆ|นะ|ค่ะ|คะ|ครับ)*$/;
+const TH_DISAPPEAR_TIRED = /(ไม่ไหวแล้ว|เหนื่อยแล้ว|เหนื่อยมาก) ?(ฉัน|เรา|ผม|หนู)? ?อยากหายไป(จัง|เลย|แล้ว|ซะ|สักที|จริงๆ|นะ|ค่ะ|คะ|ครับ)*(?![\u0E00-\u0E7F])/;
 
 // Harmless words that contain one of the phrases above: "the end of single life", "decorate".
 const TH_HARMLESS = ["จบชีวิตโสด", "ตบแต่ง"];
@@ -72,7 +74,7 @@ const EN_SELF_HARM = [
   /\b(going to|gonna) die+\b(?! (laughing|of|from|if|when|without|for|because)\b)/,
   /\bwish i (was|were) (dead|never born)\b/,
   /\bnever been born\b/,
-  /\b(want to|wanna|wish i could|could) (just )?(disappear|vanish)( forever| for good|[.!?]|$)/,
+  /\b(want to|wanna|wish i could|i could just) (just )?(disappear|vanish)( forever| for good|[.!?]|$)/,
   /\bbetter off (dead|without me)\b/,
   /\b(do not|don'?t) want to live( any ?more| like this|[.!?]|$)/,
   /\b(do not|don'?t) want to (be alive|exist|be here any ?more)\b/,
@@ -124,7 +126,7 @@ const thHarmless = th(TH_HARMLESS);
 export function detectCrisis(text: string): CrisisKind | null {
   const plain = normalize(text);
   const tight = thHarmless.reduce((rest, p) => rest.replaceAll(p, ""), compact(plain));
-  if (thSelfHarm.some((p) => tight.includes(p)) || TH_DISAPPEAR.test(tight) || EN_SELF_HARM.some((p) => p.test(plain))) {
+  if (thSelfHarm.some((p) => tight.includes(p)) || TH_DISAPPEAR.test(tight) || TH_DISAPPEAR_TIRED.test(plain) || EN_SELF_HARM.some((p) => p.test(plain))) {
     return "self_harm";
   }
   if (thDanger.some((p) => tight.includes(p)) || EN_DANGER.some((p) => p.test(plain)) || ONLY_HELP.test(plain)) {

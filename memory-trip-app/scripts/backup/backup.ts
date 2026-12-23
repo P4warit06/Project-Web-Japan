@@ -61,14 +61,14 @@ export async function backup(databaseUrl: string, storage: StorageProvider, pare
 
 // A backup also brings back what people have ended since: sessions they signed out of, invites they took back,
 // a request to delete the book, a chat they cleared. So nobody is signed in afterwards, no code and no request
-// counts any more, and nothing old goes to the AI company (null: they have not been told yet, so nothing
-// before the next notice is sent). The memories somebody had allowed stay chosen, but the switch is off.
+// counts any more. Nothing old goes to the AI company, and everybody chooses again which memories may.
 // A new random number, not one more: an old cookie could carry that one.
 const FORGET_WHAT_HAS_ENDED = `
   delete from "Invite";
   update "CoupleSpace" set "deletionRequestedById" = null, "deletionRequestedAt" = null;
   update "User" set "sessionVersion" = 1000000 + floor(random() * 1000000000)::int, "aiNoticeAt" = null;
-  update "ChatSession" set "memoryEnabled" = false;`;
+  update "ChatMessage" set "forAi" = false;
+  delete from "AiMemory";`;
 
 export async function restore(databaseUrl: string, storage: StorageProvider, folder: string) {
   const connection = connectionEnv(databaseUrl);
@@ -77,7 +77,8 @@ export async function restore(databaseUrl: string, storage: StorageProvider, fol
 
   const dump = resolve(folder, DUMP);
   // Photos first: if that breaks off, the database is still empty and the same command works again.
-  const photos = await copyPhotos(dump, [photosOf(resolve(folder))], storage);
+  // Is one damaged in the backup? Then the storage may still have a good one: that must not be replaced.
+  const photos = await copyPhotos(dump, [photosOf(resolve(folder)), storage], storage);
   postgres("pg_restore", ["--single-transaction", "--exit-on-error", "--no-owner", "--no-acl", `--dbname=${connection.PGDATABASE}`, dump], connection);
   try {
     postgres("psql", ["-Xq", "--single-transaction", "--set=ON_ERROR_STOP=1", "-c", FORGET_WHAT_HAS_ENDED], connection);

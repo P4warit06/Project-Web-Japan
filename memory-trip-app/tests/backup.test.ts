@@ -84,14 +84,16 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     await db.invite.create({ data: { coupleSpaceId, role: "partner", codeHash: "h", expiresAt: new Date(Date.now() + 1e6) } });
     await db.coupleSpace.update({ where: { id: coupleSpaceId }, data: { deletionRequestedById: userId, deletionRequestedAt: new Date() } });
     await db.user.update({ where: { id: userId }, data: { aiNoticeAt: new Date(), sessionVersion: 3 } });
-    await db.chatSession.create({ data: { coupleSpaceId, userId } });
+    await db.chatSession.create({ data: { coupleSpaceId, userId, messages: { create: { role: "user", content: "c", forAi: true } } } });
+    await db.aiMemory.create({ data: { userId, memoryEntryId: a.memory.id } });
     const { folder } = await backup(url, photos, join(dir, "ended"));
     await restore(emptyUrl.href, new LocalStorage(join(dir, "ended-photos")), folder);
     const copy = createPrismaClient(emptyUrl.href);
     try {
       expect(await copy.invite.count()).toBe(0);
       expect(await copy.coupleSpace.count({ where: { deletionRequestedById: { not: null } } })).toBe(0);
-      expect(await copy.chatSession.findFirstOrThrow()).toMatchObject({ memoryEnabled: false });
+      expect(await copy.chatMessage.findMany({ select: { content: true, forAi: true } })).toEqual([{ content: "c", forAi: false }]);
+      expect(await copy.aiMemory.count()).toBe(0);
       const people = await copy.user.findMany();
       expect(people.map((person) => person.aiNoticeAt)).toEqual([null, null]);
       expect(new Set(people.map((person) => person.sessionVersion)).size).toBe(2);
@@ -114,6 +116,16 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     await writeFile(join(second.folder, "photos", key), "full");
     await photos.put(key, Buffer.from("fu"));
     expect((await backup(url, photos, to, new Date("2026-01-03"))).missing).toEqual([key]);
+  });
+
+  it("does not replace a good photo with a damaged one from the backup", async () => {
+    const { a } = await seedTwoCouples(db);
+    const [cut, lost] = [await addPhoto("cut", a), await addPhoto("lost", a)];
+    const { folder } = await backup(url, photos, join(dir, "cut"));
+    for (const key of [cut, lost]) await writeFile(join(folder, "photos", key), "fu");
+    await photos.delete(lost);
+    expect(await restore(emptyUrl.href, photos, folder)).toMatchObject({ missing: [lost] });
+    expect((await photos.get(cut))!.toString()).toBe("full cut");
   });
 
   it("downloads only new photos, and says which ones are missing", async () => {

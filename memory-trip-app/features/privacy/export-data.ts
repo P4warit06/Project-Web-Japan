@@ -34,7 +34,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
       db.mediaAsset.findMany({
         where: { coupleSpaceId },
         orderBy: oldestFirst,
-        select: { tripId: true, memoryEntryId: true, storageKey: true, createdAt: true, width: true, height: true },
+        select: { seq: true, tripId: true, memoryEntryId: true, storageKey: true, createdAt: true, width: true, height: true },
       }),
       db.chatSession.findUnique({
         where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
@@ -81,10 +81,10 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   };
 }
 
-/** "2026-12-23 17.13.57.123" (UTC, as in data.json). Photos of the same millisecond get "-2", "-3". */
-function momentAdded(rows: { createdAt: Date }[], i: number): string {
-  const moment = rows[i].createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");
-  let first = i;
-  while (first > 0 && +rows[first - 1].createdAt === +rows[i].createdAt) first--;
-  return first === i ? moment : `${moment}-${i - first + 1}`;
+/** "2026-12-23 17.13.57.123" (UTC, as in data.json). Photos of the same millisecond also get their number. */
+function momentAdded(rows: { createdAt: Date; seq: number }[], i: number): string {
+  const { createdAt, seq } = rows[i];
+  const moment = createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");
+  const isShared = [rows[i - 1], rows[i + 1]].some((next) => +next?.createdAt === +createdAt);
+  return isShared ? `${moment}-${seq}` : moment;
 }

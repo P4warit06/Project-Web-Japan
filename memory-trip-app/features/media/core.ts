@@ -26,20 +26,15 @@ export async function createMediaFor(
   { coupleSpaceId, userId }: Actor,
   input: { tripId: string; memoryId: string | null; file: Buffer },
 ): Promise<MediaDTO> {
-  const trip = await db.trip.findFirst({
-    where: { id: input.tripId, coupleSpaceId },
-    select: { id: true, coverMediaId: true },
-  });
-  if (!trip) throw new MediaError("errors.notFound", 404);
-
-  if (input.memoryId) {
-    const memory = await db.memoryEntry.findFirst({
-      where: { id: input.memoryId, tripId: trip.id },
-      select: { id: true },
+  const findTrip = async (tx: Pick<Db, "trip">) => {
+    const trip = await tx.trip.findFirst({
+      where: { id: input.tripId, coupleSpaceId, ...(input.memoryId && { memories: { some: { id: input.memoryId } } }) },
+      select: { id: true, coverMediaId: true },
     });
-    if (!memory) throw new MediaError("errors.notFound", 404);
-  }
-
+    if (!trip) throw new MediaError("errors.notFound", 404);
+    return trip;
+  };
+  await findTrip(db); // first of all: no work for a photo that has no place here
   const image = await processImage(input.file);
 
   // Random keys: the original file name is never used for storage (no path tricks, no leaks).
@@ -54,6 +49,7 @@ export async function createMediaFor(
     await storage.put(thumbnailKey, image.thumb, image.mimeType);
     const row = await db.$transaction(async (tx) => {
       await holdBook(tx, coupleSpaceId);
+      const trip = await findTrip(tx); // again: the partner may have deleted it while the photo was on its way
       const photo = await tx.mediaAsset.create({
         data: {
           coupleSpaceId,
@@ -70,9 +66,7 @@ export async function createMediaFor(
         select: mediaSelect,
       });
       // The first photo of a trip becomes its cover automatically.
-      if (!trip.coverMediaId) {
-        await tx.trip.updateMany({ where: { id: trip.id, coverMediaId: null }, data: { coverMediaId: photo.id } });
-      }
+      if (!trip.coverMediaId) await tx.trip.update({ where: { id: trip.id }, data: { coverMediaId: photo.id } });
       await finishUpload(tx, keys);
       return photo;
     });

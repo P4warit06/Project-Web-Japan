@@ -18,13 +18,12 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Name and LINE user ID of somebody who has entered your invite code and waits for your "yes". Deleted with a "no" or a new code; after 7 days the request no longer counts and goes with the next invite | Database at Neon |
 | Trips, places, memories, tags | Database |
 | Your chat, and which memories the bot may use | Database |
-| When you were told that messages go to an AI company | Database |
+| When you were told that messages go to an AI company, and for each message whether you knew it | Database |
 | A person who has entered your invite code: LINE user ID and name, until you say yes or no, 7 days at most | Database |
 | Photos: one large and one small copy of each | File storage at [Cloudflare R2](https://developers.cloudflare.com/r2/reference/data-security/) |
 | A short log of important events (see below) | Database |
 | How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
 | A cookie that keeps you signed in for 7 days, and your language | Your browser |
-| After downloading one part of a large book: where its parts begin, for one day | Your browser |
 
 Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
 
@@ -75,7 +74,7 @@ Two things are **left out on purpose**: clearing your chat, and changing what th
 
 Your partner's chat is not in it. Your own chat is, so delete `data.json` before you give the folder to anyone.
 
-- A book with more than 500 photos comes in parts. Download all of them before you leave the page, and unpack them into the same folder. If one of you changes something in between, a photo can be in there twice, but none is missing.
+- A book with more than 500 photos comes in parts. Download all of them and unpack them into the same folder. If one of you changes something in between, a photo can be in there twice, but none is missing.
 - You can download everything five times an hour.
 - If the connection breaks, the browser shows that the download failed. Start it again.
 - The browser inside LINE cannot always save files. Open the site in Safari or Chrome.

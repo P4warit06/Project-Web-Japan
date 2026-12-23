@@ -42,6 +42,7 @@ npm run dev                   # http://localhost:3000 (log in as a demo user)
 | `npm run preflight` | Check the environment variables before a deployment |
 | `npm run book:create -- --name "…"` | Make the real book and print the invite code for its first person. For the real site add `--env-file <file>` |
 | `npm run backup` / `backup:restore` | Copy database and photos to your computer / put them back |
+| `npm run book:remove -- --name "…"` | After a restore: take out a person who had left the book since the backup ([DEPLOY.md](docs/DEPLOY.md), "Restore") |
 | `npm run files:cleanup` | Try again to delete photo files that could not be deleted |
 | `npm run load:check` | Measure the photo pages with 600 photos |
 | `npm run demo:dev` / `demo:build` | Static UI demo with sample data (GitHub Pages, see docs/DEMO.md) |

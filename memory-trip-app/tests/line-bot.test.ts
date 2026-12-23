@@ -371,6 +371,21 @@ describe("a real AI, switched on later", () => {
     await deliver(text(ALEX, "fine"));
     expect(company()).not.toMatch(/die|partner/);
   });
+
+  it("never passes on a cry for help that was written before the notice could be read, whenever it arrives", async () => {
+    switchOn();
+    const late = text(ALEX, "my partner hits me"); // written before the notice, delivered by LINE after it
+    await deliver(text(ALEX, "hi"));
+    await deliver(text(ALEX, "I want to die"));
+    minutesLater = 1;
+    await deliver(late);
+    await deliver(text(ALEX, "good morning"));
+    expect(said().at(-1)).toBe("Hi.");
+    expect(await saved()).toHaveLength(6);
+    expect(company()).not.toMatch(/die|hits/);
+    await deliver(text(ALEX, "and good night")); // what they wrote knowingly does go along
+    expect(company()).toMatch(/good morning.*and good night/);
+  });
 });
 
 describe("somebody in danger", () => {

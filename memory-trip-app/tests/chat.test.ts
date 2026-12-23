@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 
 const save = async (owner: ChatOwner, text: string) =>
-  (await saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` }, { clears: await clearsFor(db, owner) }))!;
+  (await saveExchangeFor(db, owner, text, { role: "assistant", content: `re: ${text}` }, { clears: await clearsFor(db, owner), forAi: false }))!;
 /** What the page gets: the response, line by line. */
 async function linesOf(res: Response): Promise<ChatLine[]> {
   const lines: ChatLine[] = [];
@@ -50,7 +50,7 @@ describe("chat storage", () => {
     await save(alex, "one");
     await save(alex, "two");
     expect(await texts(alex)).toEqual(["one", "re: one", "two", "re: two"]);
-    expect(await recentTurnsFor(db, alex, 3)).toEqual([
+    expect(await recentTurnsFor(db, alex, 3, false)).toEqual([
       { role: "assistant", content: "re: one" },
       { role: "user", content: "two" },
       { role: "assistant", content: "re: two" },
@@ -84,7 +84,7 @@ describe("chat privacy", () => {
     const [mine] = await save(alex, "secret");
     for (const who of [sam, other]) {
       expect(await texts(who)).toEqual([]);
-      expect(await recentTurnsFor(db, who, 10)).toEqual([]);
+      expect(await recentTurnsFor(db, who, 10, false)).toEqual([]);
       expect(await listMessagesFor(db, who, mine.id)).toEqual({ items: [], nextCursor: null });
     }
     // The right person with the wrong couple gets nothing either.
@@ -300,7 +300,10 @@ describe("POST /api/chat/messages", () => {
         await say(words);
         use(true);
         await say("three");
-        expect(sent()).toEqual(["three"]);
+        const knowingly = sent();
+        expect(knowingly.slice(0, 4)).toEqual(["one", "ok", "two", "ok"]); // the company had these already
+        expect(knowingly.at(-1)).toBe("three");
+        expect(knowingly.join()).not.toMatch(/simple/);
       }
     });
 
@@ -312,6 +315,11 @@ describe("POST /api/chat/messages", () => {
       expect(deps.getProvider).not.toHaveBeenCalled();
       expect(await db.chatMessage.count()).toBe(0);
       expect((await exchangeOf(await post({ content: "I want to die" })))[1].role).toBe("system"); // help comes all the same
+      // Another page has told them by now. What was written on this one still stays here.
+      const seen = vi.fn(async () => "ok");
+      deps.getProvider = () => ({ reply: seen });
+      await exchangeOf(await post({ content: "hello", realAi: true }));
+      expect(JSON.stringify(seen.mock.calls)).not.toContain("die");
     });
 
     it("shows the safety message, and never the marker, when the AI notices danger", async () => {

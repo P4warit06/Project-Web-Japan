@@ -45,10 +45,11 @@ export async function listMessagesFor(
   return { ...page, items: page.items.reverse() };
 }
 
-/** The last `limit` messages, oldest first: what the bot gets to see. With `since`, nothing older. */
-export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number, since?: Date): Promise<ChatTurn[]> {
+/** The last `limit` messages, oldest first: what the bot gets to see. A real AI (`forAi`) sees only what
+ *  was written by somebody who knew about the AI company. */
+export async function recentTurnsFor(db: Db, owner: ChatOwner, limit: number, forAi: boolean): Promise<ChatTurn[]> {
   const rows = await db.chatMessage.findMany({
-    where: { ...ownedBy(owner), createdAt: { gte: since } },
+    where: { ...ownedBy(owner), ...(forAi && { forAi }) },
     select: { role: true, content: true },
     orderBy: { seq: "desc" },
     take: limit,
@@ -81,6 +82,8 @@ type SaveOptions = {
   lineMessageId?: string;
   /** What clearsFor() said when the message arrived. */
   clears: number;
+  /** May a real AI see this later? Only if the person knew about the AI company when they wrote it. */
+  forAi: boolean;
 };
 
 /** Saves a message and its answer together: both or neither. Null when the chat was cleared while the
@@ -90,14 +93,14 @@ export async function saveExchangeFor(
   owner: ChatOwner,
   content: string,
   reply: ChatTurn,
-  { lineMessageId, clears }: SaveOptions,
+  { lineMessageId, clears, forAi }: SaveOptions,
 ): Promise<[ChatMessageDTO, ChatMessageDTO] | null> {
   return db.$transaction(async (tx) => {
     const chat = await lockChat(tx, owner);
     if (clears !== chat.clears) return null;
     const sessionId = chat.id;
     const save = async (turn: ChatTurn) =>
-      toMessageDTO(await tx.chatMessage.create({ data: { sessionId, lineMessageId, ...turn }, select: messageSelect }));
+      toMessageDTO(await tx.chatMessage.create({ data: { sessionId, lineMessageId, forAi, ...turn }, select: messageSelect }));
     return [await save({ role: "user", content }), await save(reply)];
   });
 }
@@ -118,17 +121,13 @@ export async function aiNoticeFor(db: Db, userId: string): Promise<Date | null> 
   return (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { aiNoticeAt: true } })).aiNoticeAt;
 }
 
-/** Call this once the person has really been told, not before. Keeps an earlier moment. Returns it. */
-export async function noteAiFor(db: Db, userId: string): Promise<Date> {
-  const known = await aiNoticeFor(db, userId);
-  if (known) return known;
-  const now = new Date();
-  await db.user.update({ where: { id: userId }, data: { aiNoticeAt: now } });
-  return now;
+/** Call this once the person has really been told, not before. Keeps an earlier moment. */
+export async function noteAiFor(db: Db, userId: string): Promise<void> {
+  await db.user.updateMany({ where: { id: userId, aiNoticeAt: null }, data: { aiNoticeAt: new Date() } });
 }
 
-/** The simple program has answered. It promises to send nothing anywhere, so what is written to it must
- *  not go to a company later, when the real AI is switched on (again). */
+/** The simple program has answered, and it sends nothing anywhere. So this person has to be told once more
+ *  when the real AI is switched on (again). */
 export async function forgetAiNoticeFor(db: Db, userId: string): Promise<void> {
   await db.user.updateMany({ where: { id: userId, aiNoticeAt: { not: null } }, data: { aiNoticeAt: null } });
 }

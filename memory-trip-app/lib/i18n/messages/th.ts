@@ -318,7 +318,7 @@ export const th: Record<MessageKey, string> = {
   "data.message.taken-back": "ยกเลิกคำขอแล้ว ไม่มีอะไรถูกลบ",
   "data.download.title": "ดาวน์โหลดทั้งหมด",
   "data.download.body": "ไฟล์ ZIP ที่มีทริป สถานที่ ความทรงจำ และรูปภาพทั้งหมด รวมถึงแชทของคุณเอง ตอนนี้มี {photos} ประมาณ {size} MB",
-  "data.download.parts": "สมุดของคุณใหญ่มาก จึงแบ่งเป็น {parts} ส่วน ดาวน์โหลดให้ครบทุกส่วนก่อนออกจากหน้านี้นะ",
+  "data.download.parts": "สมุดของคุณใหญ่มาก จึงแบ่งเป็น {parts} ส่วน ดาวน์โหลดให้ครบทุกส่วนนะ",
   "data.download.button": "ดาวน์โหลด",
   "data.download.part": "ดาวน์โหลดส่วนที่ {part}",
   "data.download.browser": "ไฟล์ไม่ถูกบันทึกใช่ไหม เบราว์เซอร์ใน LINE อาจบันทึกไฟล์ไม่ได้ ให้คัดลอกที่อยู่นี้ไปเปิดใน Safari หรือ Chrome แล้วเข้าสู่ระบบและดาวน์โหลดที่นั่น",

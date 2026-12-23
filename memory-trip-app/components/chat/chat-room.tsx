@@ -50,7 +50,7 @@ const localMessage = (role: ChatMessageDTO["role"], content: string): ChatMessag
 export function ChatRoom({
   initial,
   olderHref,
-  realAi = false,
+  realAi: pageSaysAi = false,
   name,
   clearAction,
 }: {
@@ -72,6 +72,8 @@ export function ChatRoom({
   const [pending, setPending] = useState<{ content: string; answer: string } | null>(null);
   const [error, setError] = useState<string>();
   const [cleared, setCleared] = useState(false);
+  const [aiSince, setAiSince] = useState(false); // the server has switched to a real AI since this page was opened
+  const realAi = pageSaysAi || aiSince;
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true);
@@ -136,7 +138,9 @@ export function ChatRoom({
       return;
     }
     setError(result.error);
-    if (result.status === 409) router.refresh(); // the page now says who gets the messages
+    // From now on the page says who gets the messages. No router.refresh(): after a new deployment that
+    // loads the page anew, and the text and this explanation would be gone.
+    if (result.status === 409) setAiSince(true);
     setDraft((newer) => (newer ? `${content}\n${newer}` : content)); // give the text back
   };
 

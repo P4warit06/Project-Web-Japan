@@ -136,7 +136,7 @@ describe("the safety marker", () => {
 
   it("is never shown, however it is cut into pieces", () => {
     const inexact = ["[[safety:self_harm]]", "[SAFETY:SELF_HARM]", "[[ SAFETY : DANGER ]]", "SAFETY:SELF_HARM"];
-    inexact.push("[[SELF_HARM]]", "[[ DANGER ]]", "SAFETY SELF_HARM", "SELF_HARM", "SAFETY：DANGER", "【SAFETY：DANGER】", "[[SELF-HARM]]");
+    inexact.push("[[SELF_HARM]]", "[[ DANGER ]]", "SAFETY SELF_HARM", "SELF_HARM", "SAFETY：DANGER", "【SAFETY：DANGER】", "[[SELF-HARM]]", "[[SAFTY:DANGER]]", "[[ความปลอดภัย:DANGER]]");
     for (const marker of [...Object.values(SAFETY_MARKERS), ...inexact]) {
       for (let size = 1; size <= marker.length; size++) {
         expect(shown(marker, size)).toBe("");
@@ -146,7 +146,7 @@ describe("the safety marker", () => {
   });
 
   it("holds nothing back from an ordinary answer", () => {
-    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip", "Safety first, says Sam", "ดีsafe", "Danger! Slow down", "a self", "self-help", "stop self-harm today", "no danger"]) {
+    for (const answer of ["Hello.", "a [note] and [[brackets]] [s", "ดีจัง [1]", "[[safe]] trip", "Safety first, says Sam", "ดีsafe", "Danger! Slow down", "a self", "self-help", "stop self-harm today", "no danger", "Danger!", "The food safety danger zone is 5 to 60 °C", "[Danger Zone], the bar you wrote about", "[Safety tips] for Osaka", "The DANGERS of [dangerous] roads"]) {
       for (const size of [1, 3, 100]) expect(shown(`${answer}.`, size)).toBe(`${answer}.`);
     }
   });
@@ -230,7 +230,7 @@ describe("the real SDK against a server on this machine", () => {
       vi.spyOn(stream, "write").mockImplementation((chunk) => (out.push(String(chunk)), true));
     }
     const empty = { findMany: async () => [], findUnique: async () => null };
-    const user = { findUniqueOrThrow: async () => ({ aiNoticeAt: new Date() }) };
+    const user = { updateMany: async () => ({ count: 0 }) };
     const save = [{ role: "user" }, { role: "assistant" }];
     const deps = {
       db: { chatMessage: empty, chatSession: empty, aiMemory: empty, user, $transaction: async () => save } as never,

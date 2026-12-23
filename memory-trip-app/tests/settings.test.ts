@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { databaseAndStorage, isOnThisComputer, readSettings } from "@/scripts/settings";
+import { isOnThisComputer } from "@/lib/storage/where";
+import { databaseAndStorage, readSettings } from "@/scripts/settings";
 
 const REMOTE = "postgresql://u:p@ep-1-pooler.neon.tech/db";
 const HERE = "postgresql://u:p@localhost:5432/db";

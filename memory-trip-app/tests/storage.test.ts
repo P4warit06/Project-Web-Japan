@@ -2,7 +2,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalStorage } from "@/lib/storage/local";
 import { assertSafeKey } from "@/lib/storage/types";
 
@@ -36,5 +36,22 @@ describe("LocalStorage", () => {
       await expect(storage.delete(key)).rejects.toThrow("Unsafe");
       expect(() => assertSafeKey(key)).toThrow();
     }
+  });
+});
+
+describe("getStorage", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+  const choose = async (url: string) => {
+    vi.stubEnv("STORAGE_PROVIDER", "local");
+    vi.stubEnv("DATABASE_URL", url);
+    return (await import("@/lib/storage")).getStorage();
+  };
+
+  it("does not look on this computer for the photos of a database that is somewhere else", async () => {
+    await expect(choose("postgresql://u:p@ep-1.neon.tech/db")).rejects.toThrow("STORAGE_PROVIDER=local needs a database on this computer");
+    expect(await choose("postgresql://u:p@localhost:5432/db")).toHaveProperty("get");
   });
 });

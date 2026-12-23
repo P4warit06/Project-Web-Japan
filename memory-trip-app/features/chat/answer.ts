@@ -79,10 +79,10 @@ export async function answerMessage(
   const owner = { coupleSpaceId: person.coupleSpaceId, userId: person.id };
   const place = lineMessageId ? "line" : "app";
   const save = async (reply: Reply, clears: number) => {
-    // The simple program promises to send nothing anywhere. So what is written to it, a cry for help
-    // above all, must not go to a company later either, when a real AI is switched on (again).
     if (!realAi) await forgetAiNoticeFor(db, person.id);
-    return saveExchangeFor(db, owner, content, reply, { lineMessageId, clears });
+    // What people write without knowing about the AI company, a cry for help above all, must not go
+    // there later either, along with the next message.
+    return saveExchangeFor(db, owner, content, reply, { lineMessageId, clears, forAi: realAi && knowsAboutAi });
   };
 
   // SAFETY FIRST: nothing below may stand between a cry for help and this answer, not the rate
@@ -103,9 +103,9 @@ export async function answerMessage(
     if (realAi && dailyLimiter && !(await dailyLimiter.allow(person.id))) {
       return { ok: false, reason: "tooFast", daily: true };
     }
-    const since = realAi ? await noteAiFor(db, person.id) : undefined;
+    if (realAi) await noteAiFor(db, person.id);
     const [history, memories] = await Promise.all([
-      recentTurnsFor(db, owner, HISTORY_TURNS, since),
+      recentTurnsFor(db, owner, HISTORY_TURNS, realAi),
       realAi ? memoryNotesFor(db, owner) : undefined,
     ]);
     const ctx = { locale, displayName: person.displayName, memories, onText };

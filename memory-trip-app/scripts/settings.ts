@@ -6,6 +6,7 @@ import { config } from "dotenv";
 import { createR2Storage } from "../lib/storage/r2";
 import { LocalStorage } from "../lib/storage/local";
 import type { StorageProvider } from "../lib/storage/types";
+import { isOnThisComputer } from "../lib/storage/where";
 
 export type Settings = Record<string, string>;
 
@@ -18,13 +19,6 @@ export function readSettings(file = ".env.local", shell: NodeJS.ProcessEnv = pro
     throw new Error(`${different} is also set outside "${file}", with another value. Put all settings into one file and use --env-file <file>.`);
   }
   return parsed;
-}
-
-export function isOnThisComputer(url: string): boolean {
-  if (!URL.canParse(url)) return false;
-  const { hostname, searchParams } = new URL(url);
-  // "?host=" in a database address wins over the host in front of it.
-  return ["localhost", "127.0.0.1", "[::1]"].includes(hostname) && !searchParams.has("host");
 }
 
 /** The database and the storage that belong together. Throws if they cannot. */

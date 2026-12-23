@@ -322,7 +322,7 @@ export const en = {
   "data.message.taken-back": "You took your question back. Nothing was deleted.",
   "data.download.title": "Download everything",
   "data.download.body": "A ZIP file with all trips, places, memories and photos, and your own chat. Now: {photos}, about {size} MB.",
-  "data.download.parts": "Your book is large, so it comes in {parts} parts. Download all of them before you leave this page.",
+  "data.download.parts": "Your book is large, so it comes in {parts} parts. Download all of them.",
   "data.download.button": "Download",
   "data.download.part": "Download part {part}",
   "data.download.browser": "Nothing is saved? The browser inside LINE cannot always save files. Copy this address, open it in Safari or Chrome, sign in and download it there.",

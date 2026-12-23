@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/features/auth/dal";
 import { createMediaFor } from "@/features/media/core";
 import { createMemoryFor } from "@/features/memories/core";
-import { bordersCookie, MAX_PHOTOS_IN_PART, partBordersFor, partQuery, PHOTOS_PER_PART, readBorders, readPart } from "@/features/privacy/export-parts";
+import { blocksFor, PHOTOS_PER_PART } from "@/features/privacy/export-parts";
 import { safeName } from "@/features/privacy/file-names";
 import { handleExport, type ExportDeps } from "@/features/privacy/http";
 import { deleteMediaFor } from "@/features/media/core";
@@ -180,10 +180,10 @@ describe("a book with more photos than one download can carry", () => {
         mimeType: "image/webp", sizeBytes: 1, width: 1, height: 1, createdAt: new Date(from + i * 1000),
       })),
     });
-  const borders = () => partBordersFor(db, s.a.space.id);
+  const blocks = () => blocksFor(db, s.a.space.id);
   /** Downloads one part, and returns the names of the photos in it with what is in them: their storage key. */
-  const part = async (from: number[], number: number) => {
-    const files = [...openZip(await bytes(`?${partQuery(from, number)}`))];
+  const part = async (block: number) => {
+    const files = [...openZip(await bytes(`?block=${block}`))];
     return new Map(files.filter(([name]) => name.startsWith("photos/")).map(([name, content]) => [name, content.toString()]));
   };
   /** Unpacks parts into one folder: a file with the same name replaces the one before. */
@@ -191,8 +191,9 @@ describe("a book with more photos than one download can carry", () => {
   const keysInBook = async () => (await db.mediaAsset.findMany({ where: { coupleSpaceId: s.a.space.id } })).map((row) => row.storageKey);
   let later: { id: string };
 
-  // 700 photos: "Osaka" (400), then "Kyoto" (300), added in this order and with the dates in this order.
+  // 700 photos: "Osaka" (400), then "Kyoto" (300), with the numbers 1000 to 1699: two parts, 500 and 200.
   beforeEach(async () => {
+    await db.$executeRaw`ALTER SEQUENCE "MediaAsset_seq_seq" RESTART WITH 1000`;
     storage.get = async (key) => Buffer.from(key);
     await db.trip.update({ where: { id: s.a.trip.id }, data: { title: "Osaka", startDate: new Date("2025-01-01") } });
     later = await db.trip.create({ data: { coupleSpaceId: s.a.space.id, title: "Kyoto", startDate: new Date("2025-06-01") } });
@@ -201,14 +202,14 @@ describe("a book with more photos than one download can carry", () => {
   });
 
   it("comes in parts that together hold every photo once", async () => {
-    const page = await borders();
-    expect(page).toEqual([START + 3600_000 + 100_000]); // the 501st photo
-    const [first, second] = [await part(page, 1), await part(page, 2)];
+    expect(await blocks()).toEqual([2, 3]);
+    const [first, second] = [await part(2), await part(3)];
     expect([first.size, second.size]).toEqual([PHOTOS_PER_PART, 200]);
     expect(unpacked(first, second)).toEqual(new Set(await keysInBook()));
-    const files = openZip(await bytes(`?${partQuery(page, 2)}`));
+    const res = await request("?block=3");
+    expect(res.headers.get("content-disposition")).toContain("-part-2-of-2.zip");
+    const files = openZip(Buffer.from(await res.arrayBuffer()));
     expect(files.get("README-part-2-of-2.txt")!.toString()).toContain("part 2 of 2");
-    expect((await request(`?${partQuery(page, 2)}`)).headers.get("content-disposition")).toContain("-part-2-of-2.zip");
   });
 
   const changes: [string, () => Promise<unknown>][] = [
@@ -225,69 +226,45 @@ describe("a book with more photos than one download can carry", () => {
     ["the first trip is deleted, with 400 photos", () => deleteTripFor(db, { coupleSpaceId: s.a.space.id, userId: partner.id }, s.a.trip.id)],
     ["a photo is added", () => addPhotos(s.a.trip.id, 1, Date.now(), "new")],
   ];
+  // The page is opened again in between, on another day or in a second tab: the parts are the same.
   it.each(changes)("no photo is lost when, between two parts, %s", async (_, change) => {
-    const page = await borders();
-    const first = await part(page, 1);
+    const first = await part(2);
     await change();
-    const second = await part(page, 2);
-    const have = unpacked(first, second);
+    const later = await Promise.all((await blocks()).filter((block) => block !== 2).map(part));
+    expect(later.length).toBeGreaterThan(0);
+    const have = unpacked(first, ...later);
     expect((await keysInBook()).filter((key) => !have.has(key))).toEqual([]);
-    expect(second.size).toBeGreaterThan(0);
   });
 
-  it("the parts stay the same for a day, also when the page is opened again between two of them", async () => {
-    const page = await borders();
-    const cookie = (await request(`?${partQuery(page, 1)}`)).headers.get("set-cookie")!;
-    expect(cookie).toMatch(/^export-parts=[\d.]+; Path=\/settings; Max-Age=86400; HttpOnly; SameSite=Lax$/);
-    expect(readBorders(cookie.match(/=([^;]*)/)![1])).toEqual(page);
-    expect(bordersCookie("1", true)).toContain("; Secure");
-    const small = await request("?part=1&borders="); // one part, too large here
-    expect(small.headers.get("set-cookie")).toMatch(/^export-parts=; Path=\/settings; Max-Age=0;/);
+  it("photos of the same moment never share a name, also when one of them is deleted between two parts", async () => {
+    const same = ["kyoto/98", "kyoto/99", "kyoto/100"]; // the numbers 1498, 1499 and 1500: two parts
+    await db.mediaAsset.updateMany({ where: { storageKey: { in: same } }, data: { createdAt: new Date(START + 3600_000 + 100_000) } });
+    const first = await part(2);
+    const gone = await db.mediaAsset.findFirstOrThrow({ where: { storageKey: same[0] } });
+    await deleteMediaFor(db, { coupleSpaceId: s.a.space.id, userId: partner.id }, gone.id);
+    expect(unpacked(first, await part(3)).size).toBe(700);
   });
 
-  it("two photos of the same moment never share a name, and are never cut apart", async () => {
-    await db.mediaAsset.updateMany({ where: { storageKey: { in: ["kyoto/98", "kyoto/99", "kyoto/100"] } }, data: { createdAt: new Date(START + 3600_000 + 100_000) } });
-    const page = await borders();
-    const [first, second] = [await part(page, 1), await part(page, 2)];
-    expect([first.size, second.size]).toEqual([498, 202]);
-    expect(unpacked(first, second).size).toBe(700);
-  });
-
-  it("asks to look again when many photos were added since the page was opened", async () => {
-    const page = await borders();
-    await addPhotos(s.a.trip.id, MAX_PHOTOS_IN_PART - 200 + 1, Date.now(), "new");
-    const res = await request(`?${partQuery(page, 2)}`);
-    expect([res.status, res.headers.get("location")]).toEqual([303, "/settings?data=changed#your-data"]);
+  it("asks to look again when a part is empty by now, or the whole book has become too large", async () => {
+    await db.mediaAsset.deleteMany({ where: { seq: { gte: 1500 } } });
+    expect((await request()).status).toBe(200); // 500 photos
+    expect((await request("?block=3")).headers.get("location")).toBe("/settings?data=changed#your-data");
+    await addPhotos(s.a.trip.id, 1, Date.now(), "new");
+    expect((await request()).headers.get("location")).toBe("/settings?data=changed#your-data");
   });
 
   it("the whole book can be downloaded five times an hour, however many parts it has", async () => {
-    const page = await borders();
-    for (let i = 0; i < 10; i++) expect((await request(`?${partQuery(page, (i % 2) + 1)}`)).status).toBe(200);
-    expect((await request(`?${partQuery(page, 1)}`)).headers.get("location")).toBe("/settings?data=too-many#your-data");
+    for (let i = 0; i < 10; i++) expect((await request(`?block=${2 + (i % 2)}`)).status).toBe(200);
+    expect((await request("?block=2")).headers.get("location")).toBe("/settings?data=too-many#your-data");
   });
 
-  it("borders in the address choose a time, never whose photos", async () => {
-    await upload(s.b.trip.id, null, s.b.space.id, s.b.user.id);
-    const res = await request("?part=2&borders=1"); // all 700 at once
-    expect(res.headers.get("location")).toBe("/settings?data=changed#your-data");
-    const kyoto = await part([1, START + 3600_000], 3);
-    expect(new Set([...kyoto.values()].map((key) => key.split("/")[0]))).toEqual(new Set(["kyoto"]));
+  it("a part never holds photos of another book", async () => {
+    await upload(s.b.trip.id, null, s.b.space.id, s.b.user.id); // its number is 1700, in the same block
+    expect(new Set([...(await part(3)).values()].map((key) => key.split("/")[0]))).toEqual(new Set(["kyoto"]));
   });
-});
 
-describe("readPart", () => {
-  it("knows the first, a middle and the last part", () => {
-    expect(readPart(new URLSearchParams())).toEqual({ number: 1, parts: 1, from: -Infinity, to: Infinity });
-    const read = (number: number) => readPart(new URLSearchParams(partQuery([10, 20], number)));
-    expect([read(1), read(2), read(3)]).toEqual([
-      { number: 1, parts: 3, from: -Infinity, to: 10 },
-      { number: 2, parts: 3, from: 10, to: 20 },
-      { number: 3, parts: 3, from: 20, to: Infinity },
-    ]);
-  });
-  it.each(["part=0", "part=2", "part=1.5", "part=x", "part=-1", "part=1&borders=x", "part=1&borders=1,,2", "part=1&borders=20.10", "part=1&borders=10.10", "part=1&borders=1,5", "part=1&borders=-5"])("refuses %s", async (query) => {
-    expect(readPart(new URLSearchParams(query))).toBeNull();
-    const res = await request(`?${query}`);
+  it.each(["0", "1", "4", "2.0", "02", "x", "-2", "", "2,3", "NaN"])("refuses the part %j", async (block) => {
+    const res = await request(`?block=${block}`);
     expect([res.status, res.headers.get("location")]).toEqual([303, "/settings?data=changed#your-data"]);
     expect(await db.auditLog.count()).toBe(0);
   });
