@@ -248,40 +248,43 @@ Each task is small enough to finish and verify on its own. **Verify** lines are 
 - [x] **5.3** **Safety rule first:** `lib/security/crisis.ts` detects self-harm/danger phrases → the bot is skipped and a fixed message with helplines is sent. It runs before the rate limit and before any provider, still answers when saving fails, and runs again in the browser when the server cannot be reached. Numbers live in one file, `lib/security/helplines.ts`, checked 2026-12-22 with sources (Thailand 1323, 1300, 191, 1669; Japan 110, 119): **check them again once a year**. It is a word list, not a diagnosis: it will miss some messages and sometimes show up for no reason. Tests: over 110 Thai and English examples in `tests/crisis.test.ts`.
 - [x] **5.4** `/chat` page + `POST /api/chat/messages`; persist both sides; banner "This is an AI, not your partner" always visible under the writing box. On phones the chat opens from Home (five tabs is the most that fits).
 - [x] **5.5** "Clear chat" Server Action (hard delete) with confirmation.
-- [x] **5.6** Rate limit (20 messages per minute per person, with the existing in-memory limiter; shared store later, 9.5) and 2,000-char message cap.
+- [x] **5.6** Rate limit (20 messages per minute per person) and 2,000-char message cap.
 - **Verify:** crisis phrase bypasses mock persona; history persists across reload; clear removes rows; other users cannot read my session.
 
 ### M6 — Real AI provider
-- [ ] **6.1** `lib/ai/prompts.ts`: system prompt states it is an AI, no impersonation of a real person, safety rules, tone.
-- [ ] **6.2** `lib/ai/memory-context.ts`: build context **only** from `AiMemory` rows with `approvedForChat = true` and from the nickname; cap token budget; never include raw photos or unapproved memories.
-- [ ] **6.3** `AiMemory` model + settings UI: per-memory "allow chatbot to use", global toggle "turn off memory" (`ChatSession.memoryEnabled`).
-- [ ] **6.4** Real provider adapter selected by `AI_PROVIDER` (default `mock`; works with no key). Server-side only; stream the response; timeout + retry; never log message bodies or the key. Reference: [Claude API docs](https://docs.claude.com) / the chosen vendor's docs.
-- [ ] **6.5** Prompt-injection hygiene: treat stored memories as data inside delimiters, not instructions; cap length.
-- **Verify:** with `AI_PROVIDER=mock` the app still works with empty key; unapproved memory never appears in the prompt (unit test on `memory-context`); toggling memory off removes context.
+Guide: [`CHATBOT.md`](CHATBOT.md). Built and tested against a stand-in for the AI company; **the real one has not answered yet**, because that needs your key.
+- [x] **6.1** `lib/ai/prompts.ts`: says it is an AI, never plays the partner, takes no sides, does not guess what the partner thinks, is brief and warm.
+- [x] **6.2** What the AI gets: the nickname, the language, the last part of this person's chat (20 messages, about 8,000 characters) and the memories this person allowed (`features/ai-memory/core.ts`: 20 at most, 300 characters each). Never photos, places, other memories, ids or the partner's chat.
+- [x] **6.3** `AiMemory`: a row means "allowed", no row means no. A switch on each memory, a list and one main switch in Settings. The choice belongs to one person; the partner does not see it.
+- [x] **6.4** `AI_PROVIDER="anthropic"` with `AI_API_KEY` and `AI_MODEL`; `mock` stays the default and needs no key. The answer is streamed, 25 seconds at most with one second try, 200 messages a day per person. No text and no key in the log.
+- [x] **6.5** Memories are sent as marked data, not as instructions. The bot can only write text, so the worst case is a strange answer.
+- [x] **6.6** Second safety net: when the AI notices danger that the word list missed, it answers with a code and the person gets the helplines.
+- **Verify:** the app works with an empty key; a memory that is not allowed never reaches the prompt; the main switch removes all of them.
 
-### M7 — LINE LIFF login  *(requires external setup by you)*
-You do in [LINE Developers Console](https://developers.line.biz/console/): create Provider → LINE Login channel → LIFF app, set Endpoint URL to the HTTPS tunnel; give me `LINE_CHANNEL_ID`, `LINE_LIFF_ID` (secrets go in `.env.local`, never in chat/git).
-- [ ] **7.1** Install `@line/liff`; `features/auth/line-client.tsx` (client component) calls `liff.init`, gets ID token.
-- [ ] **7.2** `POST /api/auth/line`: verify ID token **server-side** with LINE's [verify endpoint](https://developers.line.biz/en/reference/line-login/#verify-id-token) (check `aud` = channel id, `exp`, signature); upsert `User` by `sub`; issue our session cookie. Never trust a client-sent `userId` (handoff rule).
-- [ ] **7.3** Single-couple join: single-use, expiring invite code for the partner, then lock the space at 2 members; LINE accounts outside the couple get 403 (see "Single-couple mode").
-- [ ] **7.4** Test through Cloudflare Tunnel/ngrok inside LINE on a real phone; fix WebView quirks (cookies `SameSite`, back-button).
-- **Verify:** login works in LINE; forged/expired token returns 401; mock login still disabled in prod.
+### M7 — LINE sign-in with LIFF
+Guide: [`LINE-SETUP.md`](LINE-SETUP.md), part 1 (what you do in the LINE Developers Console).
+- [x] **7.1** `lib/line/liff.ts` and `features/auth/line-client.ts`: the login page starts LIFF and gets the ID token. No other page loads LINE's code.
+- [x] **7.2** `POST /api/auth/line`: LINE's [verify endpoint](https://developers.line.biz/en/reference/line-login/#verify-id-token) checks the token, and we check issuer, channel, expiry and user ID again. An ID that the browser claims is never used.
+- [x] **7.3** The only way in is an invite code: used once, short-lived, stored as a hash. The first comes from `npm run book:create`, the second from Settings. The database refuses a third person.
+- [ ] **7.4** Test inside LINE on a real phone, first through a tunnel. Only possible with your LINE account.
+- **Verify:** a forged or expired token gives 401; the demo sign-in cannot exist in Production.
 
 ### M8 — LINE Official Account webhook
-- [ ] **8.1** `POST /api/line/webhook`: read **raw body**, verify `x-line-signature` (HMAC-SHA256 with channel secret, constant-time compare) before parsing; reject otherwise ([docs](https://developers.line.biz/en/docs/messaging-api/receiving-messages/#verifying-signatures)).
-- [ ] **8.2** Return `200` quickly; process events in `after()` ([Next `after`](https://nextjs.org/docs/app/api-reference/functions/after)); dedupe by `webhookEventId`.
-- [ ] **8.3** Map LINE user → CoupleSpace; route text to the chat service; reply with the reply API using `LINE_CHANNEL_ACCESS_TOKEN` (server only).
-- **Verify:** unsigned request → 401; replayed event not processed twice; token never in client bundle (`grep` build output).
+Guide: [`LINE-SETUP.md`](LINE-SETUP.md), part 2. Tested with signed calls and a stand-in for LINE.
+- [x] **8.1** `POST /api/line/webhook`: checks `x-line-signature` over the raw body (HMAC-SHA256, constant time) before reading anything.
+- [x] **8.2** Answers `200` at once and works in `after()`; each event is handled once (`webhookEventId`).
+- [x] **8.3** The same chat, safety rules and limits as the page. Only the two people of the book, only one-to-one chats, only replies (never a push). "Unsend" deletes the message and its answer. A cry for help always gets the helplines, also from a stranger.
+- **Verify:** unsigned call 401; a repeated event is not answered twice; no LINE secret in the browser files.
 
 ### M9 — Production readiness
-- [ ] **9.0** Create free accounts (guide ready: `docs/DEPLOY.md`): Vercel (Hobby), Neon, Cloudflare (R2). Set billing alerts where offered. Add env vars in Vercel (never commit them).
-- [x] **9.1** Switch to PostgreSQL (Neon) — done in phase 2, migrations are run by hand (`npm run db:deploy`): `provider = "postgresql"`, `@prisma/adapter-pg`, re-create migrations; run the test suite against Postgres in CI. Use Neon's pooled connection string for serverless.
-- [x] **9.2** `R2Storage` (S3-compatible, `@aws-sdk/client-s3`) implementing `StorageProvider`, served through the authenticated `/api/media/[id]` route — code and tests done; still to do: create the real bucket and test against R2. Files in the bucket stay **private** (no public bucket/`r2.dev` URL).
-- [ ] **9.3** `AuditLog` model; log login, delete, export, member changes (no message/photo content).
-- [ ] **9.4** Data export (ZIP of JSON + originals) and "delete my data / delete couple space" with cascading file deletion.
-- [ ] **9.5** Security headers + CSP ([Next CSP guide](https://nextjs.org/docs/app/guides/content-security-policy)), production rate limiting, secure cookies, `npm audit`.
-- [ ] **9.6** Backups (DB point-in-time + bucket versioning), env vars in the host, error monitoring without PII.
-- [ ] **9.7** Real-device test in LINE; load check on gallery with 500+ photos.
+- [ ] **9.0** Create free accounts (guide ready: [`DEPLOY.md`](DEPLOY.md)): Vercel (Hobby), Neon, Cloudflare (R2). Set billing alerts where offered. Add env vars in Vercel (never commit them).
+- [x] **9.1** PostgreSQL (done in phase 2); migrations are run by hand (`npm run db:deploy`). Use Neon's pooled connection string for serverless.
+- [x] **9.2** `R2Storage` implementing `StorageProvider`, served through the authenticated `/api/media/[id]` route. Still to do with 9.0: create the real bucket and test against it. The bucket stays **private**.
+- [x] **9.3** `AuditLog`: sign-in, invites, joining, leaving, every deletion, download, requests to delete the book. Ids only, kept for one year. Clearing the chat and changing the bot's permissions are left out on purpose (`features/audit/core.ts`).
+- [x] **9.4** Download everything as a ZIP; leave the book alone at any time; delete the book if both agree. Photo files are marked in the same transaction, so a failed deletion is tried again. What is stored and for how long: [`PRIVACY.md`](PRIVACY.md).
+- [x] **9.5** Security headers and a Content-Security-Policy with a nonce ([Next CSP guide](https://nextjs.org/docs/app/guides/content-security-policy)), rate limits in the database, so all server instances share them, `__Host-` session cookie, `npm audit` in CI.
+- [ ] **9.6** Backups and error log. Built: `npm run backup`, `backup:restore`, and errors without personal data in the log. Still to do with 9.0: make the first real backup and restore it once.
+- [ ] **9.7** Load check done with 600 photos (`npm run load:check`). Still to do: test in LINE on a real phone.
 
 ---
 
@@ -306,12 +309,15 @@ Mirrors the handoff checklist, with how each is proven:
 | Next 16 / Prisma 7 behave differently from training data | Read bundled docs (`node_modules/next/dist/docs`) before each new Next API; pin versions; verify with small spikes |
 | Photo/privacy leak | D1, D8, authorized media route, tests |
 | SQLite → Postgres drift | D3/D4, no SQLite-only features, Postgres CI in M9 |
-| LINE needs public HTTPS and external console steps | Isolate M7/M8; document tunnel setup in `docs/line-setup.md` |
+| LINE needs public HTTPS and external console steps | Isolate M7/M8; tunnel setup in `docs/LINE-SETUP.md` |
 | Chatbot emotional harm / impersonation | M5.3 crisis rule, permanent AI banner, memory consent controls |
 | Scope creep | Strict milestone gates; MVP = M1–M5 |
 
 ## 6. Open items
 
-1. **D1** — confirm photo location (see "Confirmed decisions"). Default if you say nothing: outside `public/`.
-2. **M6 AI** — decide later whether to stay on the mock bot, use a free-tier model (privacy trade-off above) or a paid one.
-3. **M7/M8** — you will need a LINE account that can open LINE Developers Console; the plan will not start M7 until CRUD, photos and mock chat work.
+Only you can do these, because they need your accounts, your money or your phone:
+
+1. Accounts at Vercel, Neon and Cloudflare (9.0), then a first backup and a test restore (9.6).
+2. A LINE Login channel (part 1 of `LINE-SETUP.md`), and a Messaging API channel if you want the bot (part 2). Both under the **same provider**.
+3. The sign-in and the whole app inside LINE on a real phone (7.4, 9.7).
+4. The simple bot or a real AI. A real one costs money and sends messages to a company: read `CHATBOT.md` first.

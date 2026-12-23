@@ -1,8 +1,15 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos, plus a small rule-based chatbot. Thai and English. Built to run inside the LINE in-app browser.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos, plus a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
-Requirements and plan: [`CLAUDE_HANDOFF.md`](./CLAUDE_HANDOFF.md) (original brief), [`docs/PLAN.md`](./docs/PLAN.md) (milestones). Deploying: [`docs/DEPLOY.md`](./docs/DEPLOY.md). Clickable UI demo (GitHub Pages): [`docs/DEMO.md`](./docs/DEMO.md).
+| Guide | For |
+|---|---|
+| [`docs/DEPLOY.md`](./docs/DEPLOY.md) | Putting the app online, backups |
+| [`docs/LINE-SETUP.md`](./docs/LINE-SETUP.md) | Signing in with LINE, the LINE bot |
+| [`docs/CHATBOT.md`](./docs/CHATBOT.md) | Simple program or real AI, what is sent, what it costs |
+| [`docs/PRIVACY.md`](./docs/PRIVACY.md) | What is stored, who can see it, download and deletion |
+| [`docs/DEMO.md`](./docs/DEMO.md) | The clickable demo on GitHub Pages |
+| [`docs/PLAN.md`](./docs/PLAN.md), [`CLAUDE_HANDOFF.md`](./CLAUDE_HANDOFF.md) | Milestones, original brief |
 
 ## Stack
 
@@ -32,6 +39,11 @@ npm run dev                   # http://localhost:3000 (log in as a demo user)
 | `npm run db:migrate` | Create/apply migrations in development |
 | `npm run db:deploy` | Apply existing migrations (production/preview, run by hand) |
 | `npm run db:seed` | Insert demo users (refuses to run in production) |
+| `npm run preflight` | Check the environment variables before a deployment |
+| `npm run book:create -- --name "…"` | Make the real book and print the invite code for its first person |
+| `npm run backup` / `backup:restore` | Copy database and photos to your computer / put them back |
+| `npm run files:cleanup` | Try again to delete photo files that could not be deleted |
+| `npm run load:check` | Measure the photo pages with 600 photos |
 | `npm run demo:dev` / `demo:build` | Static UI demo with sample data (GitHub Pages, see docs/DEMO.md) |
 
 ## Layout
@@ -41,15 +53,18 @@ app/            pages and API routes (route group (liff) = signed-in area)
 components/     UI (ui, shell, trip, place, memory, media)
 features/       business logic per feature: core.ts (database), schema.ts (validation),
                 actions.ts (Server Actions), service.ts (reads for pages)
-lib/            db, i18n, storage (local / R2), ai (chat providers), security helpers
+lib/            db, i18n, storage (local / R2), ai (chat providers), line, security helpers
 prisma/         schema and migrations
-tests/          Vitest suites (isolation between couples, uploads, forms)
+tests/          Vitest suites (isolation between couples, sign-in, chat, LINE bot, export, deletion, ...)
 ```
 
 ## Security rules of this codebase
 
 - Every page, action and API route calls `requireMember()` (`features/auth/dal.ts`); the couple space always comes from the session, never from user input.
 - All input is validated on the server with zod; error messages are i18n keys.
+- Who someone is, LINE's server says, never the browser. The only way into a book is an invite code.
 - Photos are re-encoded (EXIF/GPS removed), stored with random keys outside `public/`, and served only through `/api/media/[id]` after a membership check.
-- The chat belongs to one person: the partner cannot read it. Every message is checked for self-harm or danger first (`lib/security/crisis.ts`); then the bot is skipped and helplines are shown. Message text is never logged.
+- The chat belongs to one person: the partner cannot read it. Every message is checked for self-harm or danger first (`lib/security/crisis.ts`); then the bot is skipped and helplines are shown. Message text is never logged. A real AI gets only the memories this person has allowed.
+- A webhook call from LINE is read only after its signature was checked.
+- What belongs to one person, that person deletes alone; the whole book goes only if both agree.
 - Secrets live in environment variables only (`.env.local` is git-ignored).
