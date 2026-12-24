@@ -78,6 +78,18 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     await expect(restore(emptyUrl.href, target, made.folder)).rejects.toThrow("not empty");
   });
 
+  it("leaves nothing behind in the database when it breaks off in the middle", async () => {
+    await seedTwoCouples(db);
+    const { folder } = await backup(url, photos, join(dir, "middle"));
+    const sql = (text: string) => postgres("psql", ["-XAtqc", text], connectionEnv(emptyUrl.href)).trim();
+    sql('create sequence "MediaAsset_seq_seq"'); // is in the way of the one in the backup
+    await expect(restore(emptyUrl.href, photos, folder)).rejects.toThrow("psql failed");
+    expect(sql("select count(*) from pg_tables where schemaname = 'public'")).toBe("0");
+    sql('drop sequence "MediaAsset_seq_seq"');
+    await restore(emptyUrl.href, photos, folder); // the same command works again
+    expect(sql('select count(*) from "User"')).not.toBe("0");
+  });
+
   it("does not bring back what people have ended: sessions, invites, requests, and what the AI may see", async () => {
     const { a } = await seedTwoCouples(db);
     const [coupleSpaceId, userId] = [a.space.id, a.user.id];

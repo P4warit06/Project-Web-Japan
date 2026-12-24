@@ -64,6 +64,7 @@ export async function backup(databaseUrl: string, storage: StorageProvider, pare
 // counts any more. Nothing old goes to the AI company, and everybody chooses again which memories may.
 // A new random number, not one more: an old cookie could carry that one.
 const FORGET_WHAT_HAS_ENDED = `
+  set search_path = public;
   delete from "Invite";
   update "CoupleSpace" set "deletionRequestedById" = null, "deletionRequestedAt" = null;
   update "User" set "sessionVersion" = 1000000 + floor(random() * 1000000000)::int, "aiNoticeAt" = null;
@@ -79,12 +80,11 @@ export async function restore(databaseUrl: string, storage: StorageProvider, fol
   // Photos first: if that breaks off, the database is still empty and the same command works again.
   // Is one damaged in the backup? Then the storage may still have a good one: that must not be replaced.
   const photos = await copyPhotos(dump, [photosOf(resolve(folder)), storage], storage);
-  postgres("pg_restore", ["--single-transaction", "--exit-on-error", "--no-owner", "--no-acl", `--dbname=${connection.PGDATABASE}`, dump], connection);
-  try {
-    postgres("psql", ["-Xq", "--single-transaction", "--set=ON_ERROR_STOP=1", "-c", FORGET_WHAT_HAS_ENDED], connection);
-  } catch {
-    throw new Error("The data is restored, but old sessions and invites could not be ended. Do not use this database: make a new, empty one and try again");
-  }
+  // Programs from version 17 on begin with a setting that an older database does not know, and would stop there.
+  // It is above all data, so the first one found is the right one.
+  const sql = postgres("pg_restore", ["--no-owner", "--no-acl", "--file=-", dump]).replace("\nSET transaction_timeout = 0;", "");
+  // All in one go: the data never comes back without ending what has ended.
+  postgres("psql", ["-Xq", "--single-transaction", "--set=ON_ERROR_STOP=1", "--file=-"], connection, sql + FORGET_WHAT_HAS_ENDED);
   const people = postgres("psql", ["-XAtc", 'select "displayName" from "User" join "CoupleMember" on "userId" = "User"."id" order by "role"'], connection);
   return { ...photos, people: people.split("\n").filter(Boolean) };
 }

@@ -18,9 +18,9 @@ export function connectionEnv(databaseUrl: string): Record<string, string> {
   return Object.fromEntries(Object.entries(settings).filter(([, value]) => value !== ""));
 }
 
-export function postgres(program: "pg_dump" | "pg_restore" | "psql", args: string[], connection: Record<string, string> = {}): string {
+export function postgres(program: "pg_dump" | "pg_restore" | "psql", args: string[], connection: Record<string, string> = {}, input = ""): string {
   try {
-    return execFileSync(program, args, { env: { ...process.env, ...connection }, encoding: "utf8", maxBuffer: Infinity, stdio: ["ignore", "pipe", "inherit"] });
+    return execFileSync(program, args, { env: { ...process.env, ...connection }, encoding: "utf8", maxBuffer: Infinity, input, stdio: ["pipe", "pipe", "inherit"] });
   } catch (error) {
     const notInstalled = (error as NodeJS.ErrnoException).code === "ENOENT";
     throw new Error(notInstalled ? `${program} is not installed (docs/DEPLOY.md, "Backups")` : `${program} failed, see above`);
