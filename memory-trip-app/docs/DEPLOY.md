@@ -32,19 +32,28 @@ In this order. Each line says where it is explained.
 
 ## 1. Database: Neon
 
-1. Create a Neon project. Pick region **AWS Asia Pacific (Singapore) `aws-ap-southeast-1`** to be close to Thailand. The region **cannot be changed later** ([regions](https://neon.com/docs/introduction/regions)). Confirm it is offered on the Free plan when you create the project. **Postgres version:** our tests run on 16. New projects get [18 by default](https://neon.com/docs/postgresql/postgres-version-support); it should work too, but was not tried here. It cannot be changed later without moving to a new project.
-2. In the project, open **Connect** and copy two connection strings ([Neon + Prisma guide](https://neon.com/docs/guides/prisma)):
-   - **Pooled** (host contains `-pooler`) → will be `DATABASE_URL`, used by the running app.
-   - **Direct** (no `-pooler`) → will be `DIRECT_URL`, used only by migrations and backups.
-3. Create a second **branch** (Neon feature) called `preview` and copy its two strings too. Preview deployments must use this branch so that previews never touch production data.
-4. Create the tables in each database from **your computer** (explicit, so a Vercel build can never change production by accident):
+1. Create **two Neon projects**: `memory-trip-preview` (test) and `memory-trip` (your real book). The [Free plan](https://neon.com/pricing) allows many. For both:
+   - **Region: AWS Asia Pacific (Singapore) `aws-ap-southeast-1`**, close to Thailand. It **cannot be changed later** ([regions](https://neon.com/docs/introduction/regions)).
+   - **Postgres version: 18.** All tests pass on 16 and 18; newer ones were not tried. It cannot be changed later without moving to a new project ([versions](https://neon.com/docs/postgresql/postgres-version-support)).
 
-```bash
-cd memory-trip-app
-DIRECT_URL="<direct string of the branch>" DATABASE_URL="<same string>" npm run db:deploy
-```
+   > Why not one project with a *branch* for tests? A branch [has the same password as the real database](https://neon.com/docs/guides/protected-branches), starts with a copy of its data, and is [deleted after one day](https://neon.com/docs/guides/branch-expiration) unless you switch that off.
+2. In each project open **Connect** and copy two connection strings ([Neon + Prisma guide](https://neon.com/docs/guides/prisma)). The switch **Connection pooling** changes between them:
+   - **On** (host contains `-pooler`) → `DATABASE_URL`, used by the running app.
+   - **Off** (no `-pooler`) → `DIRECT_URL`, used only by migrations and backups.
+3. Write them into two files in `memory-trip-app/`, `.env.neon-preview` and `.env.neon-production`. Git ignores both. In a file the password does not end up in the history of your terminal. They hold real passwords, so keep the strings in your password manager as well.
 
-Run it once for `production` and once for `preview`. It applies the migrations in `prisma/migrations` and nothing else. Run it again **before** you deploy a version that has a new folder in `prisma/migrations`; it skips the ones already applied.
+   ```
+   DATABASE_URL="<string with -pooler>"
+   DIRECT_URL="<string without -pooler>"
+   ```
+4. Create the tables from **your computer** (explicit, so a Vercel build can never change production by accident). The same line works on Mac, Windows and Linux:
+
+   ```bash
+   cd memory-trip-app
+   node --env-file=.env.neon-preview node_modules/prisma/build/index.js migrate deploy
+   ```
+
+   Do the same with `.env.neon-production`. It applies the migrations in `prisma/migrations` and nothing else. Run it again **before** you deploy a version that has a new folder in `prisma/migrations`; it skips the ones already applied.
 
 > **Heads-up:** on the free plan you can set the database back by [at most 6 hours](https://neon.com/pricing). For anything older you need your own copy, see [Backups](#7-backups).
 
@@ -65,14 +74,15 @@ References: [Monorepos / Root Directory](https://vercel.com/docs/monorepos), [En
 2. **Project name: `keepmemoryiceandjapan`.** Vercel names must be lowercase, so `keepmemoryIceAndJapan` becomes `keepmemoryiceandjapan`. Production then lives at `https://keepmemoryiceandjapan.vercel.app` **if that name is still free** (first come, first served; if taken, Vercel tells you and you pick another).
 3. **Root Directory: `memory-trip-app`** (click *Edit* next to it). The app lives in a subfolder; without this you get "No Next.js version detected".
 4. Framework: Next.js (auto-detected). Leave build/install commands on their defaults (`postinstall` runs `prisma generate`).
-5. Add the environment variables below **before** the first deploy.
+5. Do not type any variables on this page: here they would count for Production and Preview at once. Click **Deploy** to create the project. This first deployment fails with `DATABASE_URL is not set`, or does not start at all. Both are fine.
+6. **Settings → Environment Variables:** add the ones below, and choose the environment for each one.
 
 | Variable | Production | Preview | Notes |
 |---|---|---|---|
-| `DATABASE_URL` | Neon **pooled**, production | Neon **pooled**, preview branch | |
-| `DIRECT_URL` | Neon direct, production | Neon direct, preview branch | Not needed by the running site, only on your computer (migrations, backups) |
-| `SESSION_SECRET` | new random value | another random value | `openssl rand -base64 32`. Never reuse between environments |
-| `STORAGE_PROVIDER` | `r2` | `r2` | Required: Vercel has no persistent disk, `local` is refused on Vercel |
+| `DATABASE_URL` | Neon **pooled**, project `memory-trip` | Neon **pooled**, project `memory-trip-preview` | |
+| `DIRECT_URL` | leave unset | leave unset | The running site does not need it, only your computer does (migrations, backups) |
+| `SESSION_SECRET` | new random value | another random value | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`, or `openssl rand -base64 32`. Never reuse between environments |
+| `STORAGE_PROVIDER` | `r2` | `r2` | Required: Vercel has no persistent disk, `local` is refused on Vercel. Without the four values below the site works, but no photo can be uploaded |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | production bucket | preview bucket | |
 | `CRON_SECRET` | new random value | leave unset | `openssl rand -base64 32`. Once a day Vercel calls `/api/cron/cleanup` with it ([how that works](https://vercel.com/docs/cron-jobs/manage-cron-jobs)). The call deletes photo files that could not be deleted earlier, and old log entries, invites and counters. Without the variable it never runs: if the photo storage was down while the whole book was deleted, the photos stay there |
 | `LINE_CHANNEL_ID`, `LINE_LIFF_ID` | from [LINE-SETUP.md](LINE-SETUP.md), part 1 | leave unset | Without them nobody can sign in on Production. The second begins with the first |
@@ -85,8 +95,8 @@ References: [Monorepos / Root Directory](https://vercel.com/docs/monorepos), [En
 
    A running site does not notice new or changed variables. Deploy again after every change.
 
-6. **Region:** `vercel.json` asks for `sin1` (Singapore) to sit next to the database. Hobby allows **one** function region ([docs](https://vercel.com/docs/functions/configuring-functions/region)). If the deployment is rejected because of the region, delete the `regions` line in `memory-trip-app/vercel.json`; the app still works, just slower from Thailand.
-7. Click **Deploy** (once, to create the project). From then on GitHub Actions deploys, see section 11.
+7. **Region:** `vercel.json` asks for `sin1` (Singapore) to sit next to the database. Hobby allows **one** function region ([docs](https://vercel.com/docs/functions/configuring-functions/region)). If the deployment is rejected because of the region, delete the `regions` line in `memory-trip-app/vercel.json`; the app still works, just slower from Thailand.
+8. From now on GitHub Actions deploys, see section 11.
 
 ## 4. Protect Preview deployments (do this before enabling the demo sign-in)
 
@@ -98,7 +108,7 @@ The demo sign-in lists the people that exist in the database. Seed the **preview
 
 ```bash
 cd memory-trip-app
-DATABASE_URL="<preview direct string>" npm run db:seed
+node --env-file=.env.neon-preview --import tsx prisma/seed.ts
 ```
 
 ## 6. Verify the deployment (checklist)
@@ -271,7 +281,7 @@ Other lines begin with `media`, `export failed`, `line login failed`, `line bot`
 
 ## 11. Deploy with GitHub Actions (the method you chose)
 
-`.github/workflows/deploy.yml` deploys with the Vercel CLI instead of Vercel's own Git integration. `memory-trip-app/vercel.json` sets `git.deploymentEnabled: false`, so pushes do **not** also deploy through Vercel (otherwise you would get every deployment twice). If Vercel rejects that setting, turn Git deployments off in *Project Settings → Git*.
+`.github/workflows/deploy.yml` deploys with the Vercel CLI instead of Vercel's own Git integration. GitHub runs the checks, Vercel builds the site. So the passwords of the site stay at Vercel, and none of them is ever given to GitHub. `memory-trip-app/vercel.json` sets `git.deploymentEnabled: false`, so pushes do **not** also deploy through Vercel (otherwise you would get every deployment twice). If Vercel rejects that setting, turn Git deployments off in *Project Settings → Git*.
 
 | Event | What happens |
 |---|---|
@@ -283,19 +293,15 @@ Other lines begin with `media`, `export failed`, `line login failed`, `line bot`
 
 ### One-time setup
 
-1. Create the Vercel project (section 3). Then get its two IDs by running this once on your computer, from the **repository root**:
-   ```bash
-   npx vercel@66.6.0 link        # choose your account and the project keepmemoryiceandjapan
-   cat .vercel/project.json      # shows "orgId" and "projectId"; this folder is git-ignored
-   ```
-2. Create a token: Vercel → [Account Settings → Tokens](https://vercel.com/account/tokens). Give it an expiry and a name like `github-actions`.
+1. Create the Vercel project (section 3). Then copy its two IDs from the dashboard ([where they are](https://vercel.com/kb/guide/how-can-i-use-github-actions-with-vercel)): the **Project ID** (`prj_…`) from the project's *Settings → General*, and the **Team ID** (`team_…`) from the team's *Settings → General*.
+2. Create a token: Vercel → [Account Settings → Tokens](https://vercel.com/account/tokens). Name it `github-actions`, choose **only this project** as its scope, and give it an expiry.
 3. GitHub → repository **Settings → Secrets and variables → Actions → New repository secret**, three secrets:
 
    | Name | Value |
    |---|---|
    | `VERCEL_TOKEN` | the token from step 2 |
-   | `VERCEL_ORG_ID` | `orgId` from `.vercel/project.json` |
-   | `VERCEL_PROJECT_ID` | `projectId` from `.vercel/project.json` |
+   | `VERCEL_ORG_ID` | the Team ID, `team_…` |
+   | `VERCEL_PROJECT_ID` | the Project ID, `prj_…` |
 
 4. Optional but recommended: GitHub **Settings → Environments → production → Required reviewers** (add yourself) so a production deploy needs one extra approval click.
 
@@ -312,7 +318,7 @@ cd memory-trip-app
 npm run preflight
 
 # 2. a hosted environment: download its variables into a git-ignored file, check, delete
-npx vercel@66.6.0 env pull .env.vercel.preview --environment=preview     # run vercel link first
+npx vercel@66.6.0 env pull .env.vercel.preview --environment=preview     # run "npx vercel@66.6.0 link" first
 npm run preflight -- --target preview --env-file .env.vercel.preview --live
 rm .env.vercel.preview
 

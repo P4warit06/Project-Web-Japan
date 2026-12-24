@@ -72,24 +72,15 @@ jobs:
       - if: steps.guard.outputs.enabled == 'true'
         run: npm install --global vercel@66.6.0
 
-      # Run from the repository root. The project's "Root Directory" setting (memory-trip-app)
-      # tells Vercel where the app lives. Environment variables come from the Vercel project.
-      - name: Pull Vercel settings and environment variables
-        if: steps.guard.outputs.enabled == 'true'
-        run: vercel pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
-
-      - name: Build
-        if: steps.guard.outputs.enabled == 'true'
-        run: |
-          if [ "$TARGET" = "production" ]; then vercel build --prod --token="$VERCEL_TOKEN"
-          else vercel build --token="$VERCEL_TOKEN"; fi
-
+      # Vercel builds, not this job. Variables of type "Secret" can only be read there, and so no password
+      # of the site ever gets to GitHub. Run from the repository root: the project's "Root Directory"
+      # setting (memory-trip-app) tells Vercel where the app lives.
       - name: Deploy
         id: deploy
         if: steps.guard.outputs.enabled == 'true'
         run: |
-          if [ "$TARGET" = "production" ]; then url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
-          else url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN"); fi
+          if [ "$TARGET" = "production" ]; then url=$(vercel deploy --yes --prod --token="$VERCEL_TOKEN")
+          else url=$(vercel deploy --yes --token="$VERCEL_TOKEN"); fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
           {
             echo "### Deployed ($TARGET)"
