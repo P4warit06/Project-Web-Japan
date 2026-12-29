@@ -6,6 +6,8 @@ import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
 import { parseForm } from "@/features/common/form";
+import { arrangePlan } from "@/features/plan/days";
+import { MAX_PLAN_ITEMS, type PlanItemInput } from "@/features/plan/types";
 import { readSearch } from "@/features/search/schema";
 import { createTripSchema } from "@/features/trips/schema";
 
@@ -182,6 +184,59 @@ describe("writing", () => {
   it("stores dates the way the real app does", () => {
     const s = d.createTrip(createSeed(), { ...trip(), startDate: new Date("2030-05-01T00:00:00Z"), endDate: new Date("2030-05-04T00:00:00Z") }, stamp("n"))!;
     expect(s.trips.at(-1)).toMatchObject({ startDate: "2030-05-01", endDate: "2030-05-04" });
+  });
+});
+
+describe("the plan for each day", () => {
+  const today = "2028-02-10"; // Tokyo: 4 to 8 March
+  const input = (more: Partial<PlanItemInput> = {}): PlanItemInput => ({
+    title: "Udon", note: null, day: null, startsAt: null, placeId: null, ...more,
+  });
+  const arranged = (s: d.DemoState) => arrangePlan(d.getTrip(s, "tokyo")!, d.listPlan(s, "tokyo"), today);
+
+  it("has sample lines on the days of the trip, one free day, and ideas; places are of the same trip", () => {
+    const s = createSeed(today);
+    const { days, outside, ideas } = arranged(s);
+    expect(days.map((day) => [day.day, day.items.length])).toEqual([
+      ["2028-03-04", 3], ["2028-03-05", 3], ["2028-03-06", 2], ["2028-03-07", 0], ["2028-03-08", 2],
+    ]);
+    expect([outside.length, ideas.length]).toEqual([0, 2]);
+    const placed = s.plan.filter((x) => x.placeId);
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.every((x) => s.places.some((p) => p.id === x.placeId && p.tripId === x.tripId))).toBe(true);
+    expect(new Set(s.plan.map((x) => x.id)).size).toBe(s.plan.length);
+  });
+
+  it("adds, changes and deletes a line without changing the state it was given", () => {
+    const s = createSeed(today);
+    const before = JSON.stringify(s);
+    const added = d.createPlanItem(s, "tokyo", input({ day: "2028-03-07", startsAt: 0, placeId: "p-shibuya" }), stamp("new")) as d.DemoState;
+    expect(arranged(added).days[3].items).toMatchObject([{ id: "new", title: "Udon", startsAt: 0, place: { name: "ห้าแยกชิบุยะ" } }]);
+    const moved = d.updatePlanItem(added, "new", input({ title: "Soba" })) as d.DemoState;
+    expect(arranged(moved).ideas.at(-1)).toMatchObject({ id: "new", title: "Soba", day: null, place: null });
+    expect(d.listPlan(d.deletePlanItem(moved, "new"), "tokyo")).toEqual(d.listPlan(s, "tokyo"));
+    expect(JSON.stringify(s)).toBe(before);
+  });
+
+  it("has the real app's rules: day, place, limit, unknown ids", () => {
+    const s = createSeed(today);
+    expect(d.createPlanItem(s, "tokyo", input({ day: "2028-03-09" }), stamp("n"))).toBe("plan.noSuchDay");
+    expect(d.createPlanItem(s, "tokyo", input({ placeId: "p-fushimi" }), stamp("n"))).toBe("plan.noSuchPlace");
+    expect(d.createPlanItem(s, "ghost", input(), stamp("n"))).toBe("errors.notFound");
+    expect(d.updatePlanItem(s, "ghost", input())).toBe("errors.notFound");
+    const full = { ...s, plan: Array.from({ length: MAX_PLAN_ITEMS }, (_, i) => ({ ...s.plan[0], id: `x${i}` })) };
+    expect(d.createPlanItem(full, "tokyo", input(), stamp("n"))).toBe("plan.full");
+  });
+
+  it("keeps lines when the dates change or a place goes, and drops them with the trip", () => {
+    const s = createSeed(today);
+    const later = { ...trip(), startDate: new Date("2028-04-01"), endDate: new Date("2028-04-03") };
+    const changed = d.updateTrip(s, "tokyo", later)!;
+    expect(arranged(changed).outside).toHaveLength(10);
+    const { id, day } = arranged(changed).outside[0];
+    expect(d.updatePlanItem(changed, id, input({ day }))).toBeTypeOf("object"); // it may keep its old day
+    expect(d.listPlan(d.deletePlace(s, "p-asakusa").state, "tokyo").find((x) => x.id === "plan-4")).toMatchObject({ place: null });
+    expect(d.deleteTrip(s, "tokyo").plan).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 // Sample trips shown the first time the demo opens (and after "reset demo data").
 import { yearsEarlier } from "@/features/dashboard/days";
 import { todayIn } from "@/lib/time-zone";
-import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type TripRec } from "./data";
+import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type PlanItemRec, type TripRec } from "./data";
 
 const at = (iso: string) => `${iso}:00.000Z`;
 
@@ -141,5 +141,29 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     photo("m-kyoto-5", "gion", "mem-gion-1", `${lastYear}T21:45`),
   ];
 
-  return { version: STATE_VERSION, trips, places, memories, media, plan: [], packing: [], budget: [] };
+  // `day` 0 is the first day of the trip, null is an idea without a day. One day is still empty.
+  const planned = (id: string, day: number | null, time: string | null, title: string, note: string | null = null, placeId: string | null = null): PlanItemRec => {
+    const [hours, minutes] = time?.split(":").map(Number) ?? [];
+    return {
+      id, tripId: "tokyo", title, note, placeId, createdAt: at("2026-04-21T09:00"),
+      day: day === null ? null : daysAfter(today, 23 + day),
+      startsAt: time ? hours * 60 + minutes : null,
+    };
+  };
+  const plan: PlanItemRec[] = [
+    planned("plan-1", 0, "14:10", "ถึงสนามบินฮาเนดะ", "ซื้อบัตร Suica ก่อนขึ้นรถไฟเข้าเมือง"),
+    planned("plan-2", 0, "16:30", "เช็กอินโรงแรมแถวอุเอโนะ"),
+    planned("plan-3", 0, "19:00", "ราเมงร้านเล็กหลังสถานี"),
+    planned("plan-4", 1, "08:00", "เดินเล่นวัดเซ็นโซจิก่อนคนเยอะ", null, "p-asakusa"),
+    planned("plan-5", 1, "12:30", "ข้าวหน้าเทมปุระ"),
+    planned("plan-6", 1, null, "หาถ้วยชาที่ถนนคัปปะบาชิ", "เอาใบเล็กสองใบ สีไม่ต้องเหมือนกัน"),
+    planned("plan-7", 2, "10:00", "กาแฟกับขนมปังที่ชิโมคิตาซาวะ"),
+    planned("plan-8", 2, "18:30", "ห้าแยกชิบุยะตอนเปิดไฟ", null, "p-shibuya"),
+    planned("plan-9", 4, "09:30", "ซื้อของฝากรอบสุดท้าย"),
+    planned("plan-10", 4, "13:00", "ออกไปสนามบิน"),
+    planned("plan-11", null, null, "นั่งรถไฟไปคามาคุระ ถ้าอากาศดี"),
+    planned("plan-12", null, null, "แช่ออนเซ็นในเมือง"),
+  ];
+
+  return { version: STATE_VERSION, trips, places, memories, media, plan, packing: [], budget: [] };
 }

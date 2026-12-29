@@ -99,6 +99,11 @@ export function lineStyle(tripId: string): React.CSSProperties {
   return { "--line": `var(--line-${tripColorIndex(tripId)})` } as React.CSSProperties;
 }
 
+/** A day of the plan: "Sat 3 Apr", or "Sat, 3 Apr 2027" where the year is not clear from the page. */
+export function formatDay(day: string, locale: Locale, withYear = false): string {
+  return fmt(day, locale, { weekday: "short", day: "numeric", month: "short", ...(withYear && { year: "numeric" }) });
+}
+
 /** 570 -> "09:30": minutes after midnight, as in the plan of a trip. */
 export function formatClock(minutes: number): string {
   const two = (n: number) => String(n).padStart(2, "0");
