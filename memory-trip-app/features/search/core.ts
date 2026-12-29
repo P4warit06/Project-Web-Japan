@@ -22,7 +22,7 @@ const isIn = (text: Prisma.Sql, word: Word) => sql`(${join(word.map((spelling) =
 const hasOtherCapitals = (word: Word) => [...word.join("")].some((c) => c > "\x7f" && c.toLowerCase() !== c.toUpperCase());
 
 /** Is every word somewhere in these columns? `elsewhere` is a second place to look for a word. */
-function hasWords(words: Word[], columns: Prisma.Sql, elsewhere?: (word: Word) => Prisma.Sql): Prisma.Sql {
+function containsAll(words: Word[], columns: Prisma.Sql, elsewhere?: (word: Word) => Prisma.Sql): Prisma.Sql {
   if (words.length === 0) return sql`true`;
   const all = sql`concat_ws(E'\n', ${columns})`;
   const lower = words.some(hasOtherCapitals) ? sql`lower(${all})` : sql`lower(${all} COLLATE "C")`;
@@ -40,7 +40,7 @@ async function matching(db: Db, query: Prisma.Sql): Promise<string[]> {
 async function findTrips(db: Db, coupleSpaceId: string, words: Word[]): Promise<SearchResults["trips"]> {
   const ids = await matching(db, sql`
     SELECT t."id" FROM "Trip" t
-    WHERE t."coupleSpaceId" = ${coupleSpaceId} AND ${hasWords(words, sql`t."title", t."description"`)}
+    WHERE t."coupleSpaceId" = ${coupleSpaceId} AND ${containsAll(words, sql`t."title", t."description"`)}
     ORDER BY t."startDate" DESC NULLS LAST, t."createdAt" DESC, t."id" DESC`);
   const rows = await db.trip.findMany({
     where: { id: { in: ids.slice(0, MAX_SHOWN) }, coupleSpaceId },
@@ -53,7 +53,7 @@ async function findTrips(db: Db, coupleSpaceId: string, words: Word[]): Promise<
 async function findPlaces(db: Db, coupleSpaceId: string, words: Word[]): Promise<SearchResults["places"]> {
   const ids = await matching(db, sql`
     SELECT p."id" FROM "Place" p JOIN "Trip" t ON t."id" = p."tripId"
-    WHERE t."coupleSpaceId" = ${coupleSpaceId} AND ${hasWords(words, sql`p."name", p."address", p."note"`)}
+    WHERE t."coupleSpaceId" = ${coupleSpaceId} AND ${containsAll(words, sql`p."name", p."address", p."note"`)}
     ORDER BY p."createdAt" DESC, p."id" DESC`);
   const rows = await db.place.findMany({
     where: { id: { in: ids.slice(0, MAX_SHOWN) }, trip: { coupleSpaceId } },
@@ -72,7 +72,7 @@ async function findMemories(db: Db, coupleSpaceId: string, { words, tag, mood, c
     WHERE t."coupleSpaceId" = ${coupleSpaceId}
       AND ${mood ? sql`m."mood" = ${mood}` : sql`true`}
       AND ${tag ? tagged(sql`g."name" = ${tag}`) : sql`true`}
-      AND ${hasWords(words, sql`m."title", t."title", m."content"`, (word) => tagged(isIn(sql`g."name"`, word)))}
+      AND ${containsAll(words, sql`m."title", t."title", m."content"`, (word) => tagged(isIn(sql`g."name"`, word)))}
     ORDER BY m."happenedAt" DESC, m."id" DESC`);
   // A cursor that is not among them (deleted, changed, of another book) starts from the beginning.
   const next = cursor ? ids.indexOf(cursor) + 1 : 0;

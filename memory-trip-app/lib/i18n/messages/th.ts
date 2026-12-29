@@ -375,7 +375,7 @@ export const th: Record<MessageKey, string> = {
   "search.clear": "ล้างตัวกรอง",
   "search.tags": "แท็กในสมุดเล่มนี้",
   "search.found": "เจอ {list}",
-  "search.some": "นี่คือ {shown} จาก {total} รายการ พิมพ์เพิ่มอีกคำจะหาง่ายขึ้น",
+  "search.some": "แสดง {shown} จาก {total} รายการ พิมพ์เพิ่มอีกคำจะหาง่ายขึ้น",
   "search.cut": "ข้อความยาวไปหน่อย เลยค้นจากคำแรกๆ เท่านั้น",
   "search.none": "ยังหาไม่เจอ",
   "search.none.words": "ลองใช้คำที่สั้นลง หรือสะกดอีกแบบ",

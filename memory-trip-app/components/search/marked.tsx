@@ -4,7 +4,7 @@ import { splitAtWords, type Word } from "@/features/search/text";
 export function Marked({ text, words }: { text: string; words: Word[] }) {
   return splitAtWords(text, words).map((piece, i) =>
     piece.found ? (
-      <mark key={i} className="rounded-[2px] bg-accent/20 text-inherit">
+      <mark key={i} className="rounded-[2px] bg-accent/25 text-inherit">
         {piece.text}
       </mark>
     ) : (
