@@ -56,7 +56,7 @@ function useSaving(action: PlanAction, onSaved: (state: PlanFormState) => void) 
 }
 
 /** The sections of the plan with their forms. The links that open a form have an address of their own, so they
- *  also work before (or without) JavaScript. */
+ *  also work while the JavaScript of the page has not loaded. */
 export function PlanBoard({
   tripId,
   sections,
@@ -144,21 +144,22 @@ export function PlanBoard({
     </li>
   );
 
+  const noteText = note && (
+    <div className={timetable}>
+      <p id={NOTE_ID} tabIndex={-1} className="col-start-3 py-2 text-[0.9375rem] text-soft [overflow-wrap:anywhere]">
+        {note.text}
+      </p>
+    </div>
+  );
+  // It was the last line of a section that is only there while it has lines.
+  const noteIsHomeless = note && !sections.some((section) => section.key === note.section);
+
   return (
     <>
+      {noteIsHomeless && noteText}
       {sections.map((section, i) => {
         const rows = section.items.map((item, index) => renderItem(section, item, index));
-        if (note?.section === section.key) {
-          rows.splice(
-            note.index,
-            0,
-            <li key={NOTE_ID} className={timetable}>
-              <p id={NOTE_ID} tabIndex={-1} className="col-start-3 py-2 text-[0.9375rem] text-soft [overflow-wrap:anywhere]">
-                {note.text}
-              </p>
-            </li>,
-          );
-        }
+        if (note?.section === section.key) rows.splice(note.index, 0, <li key={NOTE_ID}>{noteText}</li>);
         const List = section.day ? "ol" : "ul"; // ideas have no order yet
         return (
           <section key={section.key} aria-labelledby={`plan-${section.key}`} className="relative pb-8">

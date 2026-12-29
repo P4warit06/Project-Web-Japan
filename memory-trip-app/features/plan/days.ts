@@ -60,7 +60,7 @@ export function arrangePlan(
     })),
     outside: inOrder
       .filter((item) => item.day !== null && !isTripDay(trip, item.day))
-      .sort((a, b) => (a.day! < b.day! ? -1 : a.day! > b.day! ? 1 : 0)),
+      .sort((a, b) => a.day!.localeCompare(b.day!)),
     ideas: inOrder.filter((item) => item.day === null),
   };
 }
