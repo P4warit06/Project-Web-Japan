@@ -50,7 +50,10 @@ function describedBy(name: string, hint?: string, error?: string) {
 export function TextField(
   props: FieldShell & {
     defaultValue?: string;
-    type?: "text" | "date" | "datetime-local" | "number";
+    type?: "text" | "date" | "time" | "datetime-local" | "number";
+    min?: string;
+    max?: string;
+    autoFocus?: boolean;
     maxLength?: number;
     step?: string;
     inputMode?: "decimal" | "text";
