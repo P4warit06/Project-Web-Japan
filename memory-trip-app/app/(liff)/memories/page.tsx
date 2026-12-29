@@ -7,6 +7,7 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
 import { MemoryStops } from "@/components/memory/memory-stops";
+import { SearchLink } from "@/components/search/search-link";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -31,7 +32,9 @@ export default async function MemoriesPage({
             {t("memories.new")}
           </LinkButton>
         }
-      />
+      >
+        <SearchLink t={t} className="-ml-2 mt-1" />
+      </PageHeader>
       {page.items.length === 0 ? (
         <EmptyState
           title={t("memories.empty.title")}

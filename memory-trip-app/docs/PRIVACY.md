@@ -28,6 +28,8 @@ For the two people who use this book. It says what is stored, who can see it, ho
 
 Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
 
+What you search for is not stored by the app. But the words are part of the address of the page, so they stay in the history of your browser, and [Vercel](https://vercel.com/legal/privacy-notice), the company that runs the site, sees them like every address you open. The search looks in trips, places, memories and tags, never in a chat.
+
 There are no ads, and the app has no tracking or statistics about you.
 
 ## Who can see what

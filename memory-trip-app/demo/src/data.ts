@@ -9,6 +9,8 @@ import type { MemoryDTO, Mood } from "@/features/memories/types";
 import type { PackingItemDTO } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
 import type { PlanItemDTO } from "@/features/plan/types";
+import { excerpt, hasWords } from "@/features/search/text";
+import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 
 export type TripRec = {
@@ -141,6 +143,25 @@ export const listPlaces = (s: DemoState): PlaceWithTrip[] =>
     ...placeDto(p),
     tripTitle: s.trips.find((t) => t.id === p.tripId)?.title ?? "",
   }));
+
+export const listTags = (s: DemoState): string[] => [...new Set(s.memories.flatMap((m) => m.tags))].sort();
+
+/** The same rules as the real app, but everything on one page: this browser holds no thousands of memories. */
+export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchResults {
+  const all = <T,>(items: T[]) => ({ total: items.length, items });
+  const onlyMemories = Boolean(tag || mood);
+  const trips = sortedTrips(s).filter((t) => !onlyMemories && hasWords([t.title, t.description], words));
+  const places = listPlaces(s).filter((p) => !onlyMemories && hasWords([p.name, p.address, p.note], words));
+  const memories = listMemories(s)
+    .filter((m) => (!tag || m.tags.includes(tag)) && (!mood || m.mood === mood))
+    .filter((m) => hasWords([m.title, m.tripTitle, m.content, ...m.tags], words))
+    .map((m) => ({ ...m, content: excerpt(m.content, words) }));
+  return {
+    trips: all(trips.map((t) => summary(s, t))),
+    places: all(places),
+    memories: { ...all(memories), nextCursor: null, isFirstPage: true },
+  };
+}
 
 export function listMedia(s: DemoState, tripId?: string): MediaWithTrip[] {
   return s.media

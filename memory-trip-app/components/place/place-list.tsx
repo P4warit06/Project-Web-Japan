@@ -8,13 +8,15 @@ export function PlaceList({
   places,
   t,
   showTrip = false,
+  headingLevel = showTrip ? 2 : 3,
 }: {
   places: (PlaceDTO | PlaceWithTrip)[];
   t: TFunction;
   /** For the page of all places: names the trip, and the list stands directly under the page title. */
   showTrip?: boolean;
+  headingLevel?: 2 | 3;
 }) {
-  const Heading = showTrip ? "h2" : "h3";
+  const Heading = `h${headingLevel}` as "h2" | "h3";
   return (
     <ul className="border-t border-rule">
       {places.map((p) => (

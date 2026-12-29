@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { PlaceForm } from "@/components/place/place-form";
 import { PlaceList } from "@/components/place/place-list";
+import { SearchLink } from "@/components/search/search-link";
 import { TripForm } from "@/components/trip/trip-form";
 import { TripRouteBody, TripRouteList } from "@/components/trip/trip-route";
 import {
@@ -39,9 +40,12 @@ export function TripsPage() {
           </LinkButton>
         }
       >
-        <Link href="/places" className="btn btn-ghost -ml-2 mt-1">
-          {t("places.all")}
-        </Link>
+        <div className="-ml-2 mt-1 flex flex-wrap gap-x-2">
+          <Link href="/places" className="btn btn-ghost">
+            {t("places.all")}
+          </Link>
+          <SearchLink t={t} />
+        </div>
       </PageHeader>
       {trips.length === 0 ? (
         <EmptyState

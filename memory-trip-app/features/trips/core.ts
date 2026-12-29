@@ -20,7 +20,7 @@ export type TripInput = {
 
 export const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-const summarySelect = {
+export const summarySelect = {
   id: true,
   title: true,
   startDate: true,
