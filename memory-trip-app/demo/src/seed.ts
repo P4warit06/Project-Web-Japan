@@ -1,4 +1,5 @@
 // Sample trips shown the first time the demo opens (and after "reset demo data").
+import { yearsEarlier } from "@/features/dashboard/days";
 import { todayIn } from "@/lib/time-zone";
 import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type TripRec } from "./data";
 
@@ -7,7 +8,8 @@ const at = (iso: string) => `${iso}:00.000Z`;
 /** "YYYY-MM-DD", this many days after another day. */
 const daysAfter = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** `today` as "YYYY-MM-DD": the trip that is still to come is always about three weeks away. */
+/** `today` as "YYYY-MM-DD": the trip that is still to come is always about three weeks away, and one night in
+ *  Kyoto was always a year ago today, so that the home page has something to look back on. */
 export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)): DemoState {
   // Real photos (CC0, credits in public/photos/CREDITS.md), served from the demo's own files.
   const photo = (
@@ -21,6 +23,8 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     const base = `${import.meta.env.BASE_URL}photos/${id}`;
     return { id, tripId, memoryId, width: w, height: h, createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg` };
   };
+
+  const lastYear = yearsEarlier(today, 1);
 
   const trips: TripRec[] = [
     {
@@ -63,9 +67,20 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
       satangPer100Yen: null,
       createdAt: at("2024-12-20T09:00"),
     },
+    {
+      id: "gion",
+      title: "แวะเกียวโตคืนเดียว",
+      description: "ค้างแค่คืนเดียว แต่ได้เดินเล่นในกิออนจนดึก",
+      startDate: lastYear,
+      endDate: daysAfter(lastYear, 1),
+      coverMediaId: null,
+      satangPer100Yen: null,
+      createdAt: at(`${daysAfter(lastYear, -14)}T09:00`),
+    },
   ];
 
   const places: PlaceRec[] = [
+    { id: "p-gion", tripId: "gion", name: "ย่านกิออน", address: "Gion, Higashiyama Ward, Kyoto", note: "สวยที่สุดตอนร้านปิดแล้ว", latitude: null, longitude: null, createdAt: at(`${daysAfter(lastYear, -14)}T10:00`) },
     { id: "p-asakusa", tripId: "tokyo", name: "วัดเซ็นโซจิ อาซากุสะ", address: "2-3-1 Asakusa, Taito City, Tokyo", note: null, latitude: 35.7148, longitude: 139.7967, createdAt: at("2026-04-20T10:00") },
     { id: "p-shibuya", tripId: "tokyo", name: "ห้าแยกชิบุยะ", address: "Shibuya, Tokyo", note: "อยากดูจากข้างบนตอนกลางคืน", latitude: 35.6595, longitude: 139.7005, createdAt: at("2026-04-20T10:05") },
     { id: "p-fushimi", tripId: "kyoto", name: "ศาลเจ้าฟูชิมิ อินาริ", address: "68 Fukakusa Yabunouchicho, Fushimi Ward, Kyoto", note: "ไปตอนเช้ามืด คนยังน้อย เดินขึ้นไปครึ่งทางก็พอ", latitude: 34.9671, longitude: 135.7727, createdAt: at("2026-03-01T10:00") },
@@ -107,6 +122,11 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
       content: "ยืนอ้าปากรับหิมะอยู่กลางถนนเหมือนเด็กๆ คนข้างๆ ถ่ายรูปเก็บไว้ตั้งสิบรูป",
       happenedAt: at("2025-01-10T18:00"), mood: "happy", tags: ["snow"], createdAt: at("2025-01-10T21:00"),
     },
+    {
+      id: "mem-gion-1", tripId: "gion", title: "กิออนตอนดึก",
+      content: "ร้านปิดหมดแล้ว ทั้งถนนเหลือแค่เราสองคนกับตู้ไปรษณีย์สีแดงตรงหัวมุม เราเดินช้าๆ คุยกันว่าจะส่งโปสการ์ดหากันเองจากตรงนี้ แล้วก็หัวเราะ เพราะไม่มีใครพกแสตมป์มาเลย",
+      happenedAt: at(`${lastYear}T21:40`), mood: "calm", tags: ["kyoto"], createdAt: at(`${lastYear}T23:10`),
+    },
   ];
 
   const media: MediaRec[] = [
@@ -114,11 +134,11 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     photo("m-kyoto-2", "kyoto", "mem-kyoto-1", "2026-03-29T07:05"),
     photo("m-kyoto-3", "kyoto", "mem-kyoto-2", "2026-03-31T16:20", true),
     photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00"),
-    photo("m-kyoto-5", "kyoto", null, "2026-04-01T20:30"),
     photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00"),
     photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30"),
     photo("m-osaka-2", "osaka", null, "2025-11-15T12:00"),
     photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
+    photo("m-kyoto-5", "gion", "mem-gion-1", `${lastYear}T21:45`),
   ];
 
   return { version: STATE_VERSION, trips, places, memories, media, plan: [], packing: [], budget: [] };

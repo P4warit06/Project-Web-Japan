@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
+import { MemoryDaySection } from "@/components/home/memory-day";
+import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { MemoryStops } from "@/components/memory/memory-stops";
@@ -8,14 +10,13 @@ import { Hero } from "@/components/shell/hero";
 import { Statement } from "@/components/shell/statement";
 import { TripRouteList } from "@/components/trip/trip-route";
 import { dashboard } from "../data";
-import { DEMO_USER_NAME, useTitle, useView } from "../view";
+import { DEMO_USER_NAME, today, useTitle, useView } from "../view";
 
 export function HomePage() {
   const { t, locale, s } = useView();
   useTitle(t("nav.home"));
-  const data = dashboard(s);
-  const latest = data.latestTrips[0];
-  const addMemoryHref = latest ? `/memories/new?trip=${encodeURIComponent(latest.id)}` : "/trips/new";
+  const data = dashboard(s, today());
+  const addMemoryHref = data.memoryTripId ? `/memories/new?trip=${encodeURIComponent(data.memoryTripId)}` : "/trips/new";
   const isEmpty = data.counts.trips === 0;
 
   return (
@@ -67,6 +68,8 @@ export function HomePage() {
         />
       ) : (
         <>
+          {data.tripDays && <TripCountdown trip={data.tripDays} t={t} />}
+          {data.memoryDay && <MemoryDaySection day={data.memoryDay} t={t} locale={locale} />}
           <section aria-labelledby="latest-trips">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="latest-trips" className="text-lg font-semibold">

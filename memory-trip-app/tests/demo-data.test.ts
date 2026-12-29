@@ -37,6 +37,16 @@ describe("sample data", () => {
     expect([next.startDate, next.endDate]).toEqual(["2028-03-04", "2028-03-08"]);
   });
 
+  it("always has something to count down to and something to look back on", () => {
+    for (const today of ["2026-12-29", "2027-01-01", "2027-02-28", "2028-07-15"]) {
+      const dash = d.dashboard(createSeed(today), today);
+      expect(dash.tripDays).toEqual({ id: "tokyo", title: "โตเกียว ครั้งหน้า", state: "ahead", days: 23 });
+      expect(dash.memoryDay?.onTheDay).toBe(true);
+      expect(dash.memoryDay?.memories[0]).toMatchObject({ id: "mem-gion-1", yearsAgo: 1 });
+      expect(dash.memoryDay?.memories[0].photo?.thumbUrl).toMatch(/m-kyoto-5-thumb\.jpg$/);
+    }
+  });
+
   it("has unique ids", () => {
     const all = [...s.trips, ...s.places, ...s.memories, ...s.media].map((x) => x.id);
     expect(new Set(all).size).toBe(all.length);
@@ -49,15 +59,16 @@ describe("sample data", () => {
 });
 
 describe("reading", () => {
-  const s = createSeed();
+  const TODAY = "2026-12-29"; // the order of the trips depends on it
+  const s = createSeed(TODAY);
 
   it("lists trips newest first and counts places and memories", () => {
     const list = d.listTrips(s);
     const kyoto = list[1];
-    expect(list.map((t) => t.id)).toEqual(["tokyo", "kyoto", "osaka", "hokkaido"]); // Tokyo is still to come
+    expect(list.map((t) => t.id)).toEqual(["tokyo", "kyoto", "gion", "osaka", "hokkaido"]); // Tokyo is still to come
     expect(kyoto).toMatchObject({ placeCount: 3, memoryCount: 3 });
     expect(kyoto.coverThumbUrl).toBe(s.media.find((m) => m.id === "m-kyoto-1")!.thumbUrl);
-    expect(list[2].coverThumbUrl).toBeNull();
+    expect(list[3].coverThumbUrl).toBeNull();
   });
 
   it("puts trips without a start date last", () => {
@@ -79,10 +90,11 @@ describe("reading", () => {
   });
 
   it("builds the dashboard", () => {
-    const dash = d.dashboard(s);
-    expect(dash.counts).toEqual({ trips: 4, places: 8, memories: 6 });
+    const dash = d.dashboard(s, TODAY);
+    expect(dash.counts).toEqual({ trips: 5, places: 9, memories: 7 });
     expect(dash.latestTrips).toHaveLength(3);
     expect(dash.recentMemories).toHaveLength(5);
+    expect(dash.memoryTripId).toBe("kyoto"); // the last one that began, not Tokyo
   });
 });
 
@@ -99,7 +111,7 @@ describe("writing", () => {
 
   it("deleting a trip removes its places, memories and photos", () => {
     const next = d.deleteTrip(createSeed(), "kyoto");
-    expect(next.trips.map((t) => t.id)).toEqual(["tokyo", "osaka", "hokkaido"]);
+    expect(next.trips.map((t) => t.id)).toEqual(["tokyo", "osaka", "hokkaido", "gion"]);
     expect(next.places.some((p) => p.tripId === "kyoto")).toBe(false);
     expect(next.memories.some((m) => m.tripId === "kyoto")).toBe(false);
     expect(next.media.some((m) => m.tripId === "kyoto")).toBe(false);

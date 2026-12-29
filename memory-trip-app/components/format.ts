@@ -116,7 +116,7 @@ export function formatMoney(amount: number, currency: Currency, locale: Locale):
   }).format(isBaht ? amount / 100 : amount);
 }
 
-type CountKind = "trips" | "places" | "memories" | "photos";
+type CountKind = "trips" | "places" | "memories" | "photos" | "yearsAgo";
 
 /** "1 trip" / "3 trips" using Intl.PluralRules so both languages stay correct. */
 export function countLabel(t: TFunction, locale: Locale, kind: CountKind, n: number): string {

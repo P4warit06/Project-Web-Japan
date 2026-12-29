@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { createT, type TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
+import { todayIn } from "@/lib/time-zone";
 import { LinkButton } from "@/components/ui/button";
 import type { DemoState } from "./data";
 import { useDemoLocale, useDemoState } from "./store";
@@ -15,6 +16,9 @@ export function useView(): { t: TFunction; locale: Locale; s: DemoState } {
   const t = useMemo(() => createT(locale), [locale]);
   return { t, locale, s };
 }
+
+/** The date in this browser: what lib/today.ts is for the real app. */
+export const today = () => todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 export function useTitle(title: string | undefined) {
   const { t } = useView();

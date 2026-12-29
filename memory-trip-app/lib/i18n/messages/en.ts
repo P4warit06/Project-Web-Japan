@@ -374,6 +374,15 @@ export const en = {
 
   // ---- M11: memory days ----
   "days.onThisDay": "On this day",
+  "days.aroundThisDay": "Around this day, in earlier years",
+  "count.yearsAgo.one": "One year ago",
+  "count.yearsAgo.other": "{count} years ago",
+  // Before and on a trip. The name of the trip follows on the next line.
+  "days.until": "{count} days until",
+  "days.tomorrow": "Tomorrow",
+  "days.today": "Today",
+  "days.dayOf": "Day {day} of {days}",
+  "days.openPlan": "Open the plan",
 
   // ---- M12: trip planner ----
   "planner.open": "Plan the trip",

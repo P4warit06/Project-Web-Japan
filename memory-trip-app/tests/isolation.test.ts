@@ -81,9 +81,11 @@ describe("memories", () => {
 
 describe("dashboard and tags", () => {
   it("counts only own data", async () => {
-    const d = await getDashboardFor(db, s.a.space.id);
+    const d = await getDashboardFor(db, s.a.space.id, "2027-03-01"); // a year after both memories
     expect(d.counts).toEqual({ trips: 1, places: 1, memories: 1 });
     expect(d.latestTrips[0].id).toBe(s.a.trip.id);
+    expect(d.memoryTripId).toBe(s.a.trip.id);
+    expect(d.memoryDay?.memories.map((m) => m.id)).toEqual([s.a.memory.id]);
   });
   it("keeps tags separate per couple", async () => {
     expect(await db.tag.count({ where: { name: "food" } })).toBe(2);
