@@ -4,10 +4,10 @@ import { useEffect, useMemo } from "react";
 import { createT, type TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 import { LinkButton } from "@/components/ui/button";
-import type { DemoState } from "./data";
+import { DEMO_PEOPLE, type DemoState } from "./data";
 import { useDemoLocale, useDemoState } from "./store";
 
-export const DEMO_USER_NAME = "Alex";
+export const DEMO_USER_NAME = DEMO_PEOPLE[0].name;
 
 export function useView(): { t: TFunction; locale: Locale; s: DemoState } {
   const locale = useDemoLocale();

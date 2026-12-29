@@ -1,6 +1,15 @@
 // Sample trips shown the first time the demo opens (and after "reset demo data").
 import { todayIn } from "@/lib/time-zone";
-import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type TripRec } from "./data";
+import {
+  STATE_VERSION,
+  type BudgetItemRec,
+  type DemoState,
+  type MediaRec,
+  type MemoryRec,
+  type PackingItemRec,
+  type PlaceRec,
+  type TripRec,
+} from "./data";
 
 const at = (iso: string) => `${iso}:00.000Z`;
 
@@ -30,7 +39,7 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
       startDate: daysAfter(today, 23),
       endDate: daysAfter(today, 27),
       coverMediaId: null,
-      satangPer100Yen: null,
+      satangPer100Yen: 2150,
       createdAt: at("2026-04-20T09:00"),
     },
     {
@@ -121,5 +130,24 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
   ];
 
-  return { version: STATE_VERSION, trips, places, memories, media, plan: [], packing: [], budget: [] };
+  const packing: PackingItemRec[] = [
+    { id: "pack-1", tripId: "tokyo", name: "พาสปอร์ต", carrierId: null, packed: true, createdAt: at("2026-04-21T20:00") },
+    { id: "pack-2", tripId: "tokyo", name: "หัวแปลงปลั๊กญี่ปุ่น (ขาแบน 2 ขา)", carrierId: "sam", packed: true, createdAt: at("2026-04-21T20:01") },
+    { id: "pack-3", tripId: "tokyo", name: "เงินเยน", carrierId: "alex", packed: false, createdAt: at("2026-04-21T20:02") },
+    { id: "pack-4", tripId: "tokyo", name: "บัตร Suica ใบเดิมจากโอซาก้า", carrierId: null, packed: false, createdAt: at("2026-04-21T20:03") },
+    { id: "pack-5", tripId: "tokyo", name: "ยาแก้แพ้", carrierId: "sam", packed: false, createdAt: at("2026-04-21T20:04") },
+    { id: "pack-6", tripId: "tokyo", name: "กล้องฟิล์มกับฟิล์ม 3 ม้วน", carrierId: "alex", packed: false, createdAt: at("2026-04-21T20:05") },
+    { id: "pack-7", tripId: "tokyo", name: "ร่มพับ", carrierId: null, packed: false, createdAt: at("2026-04-21T20:06") },
+  ];
+
+  const budget: BudgetItemRec[] = [
+    { id: "money-1", tripId: "tokyo", name: "ตั๋วเครื่องบินไปกลับ", category: "travel", currency: "THB", planned: 24_000_00, spent: 22_780_00, createdAt: at("2026-04-22T20:00") },
+    { id: "money-2", tripId: "tokyo", name: "รถไฟในโตเกียว", category: "travel", currency: "JPY", planned: 8_000, spent: null, createdAt: at("2026-04-22T20:01") },
+    { id: "money-3", tripId: "tokyo", name: "โรงแรมที่อาซากุสะ 4 คืน", category: "stay", currency: "JPY", planned: 60_000, spent: 57_600, createdAt: at("2026-04-22T20:02") },
+    { id: "money-4", tripId: "tokyo", name: "มื้อเย็นและขนมทุกวัน", category: "food", currency: "JPY", planned: 40_000, spent: null, createdAt: at("2026-04-22T20:03") },
+    { id: "money-5", tripId: "tokyo", name: "ขึ้นชิบุยะสกาย", category: "fun", currency: "JPY", planned: 5_000, spent: null, createdAt: at("2026-04-22T20:04") },
+    { id: "money-6", tripId: "tokyo", name: "ประกันเดินทาง", category: "other", currency: "THB", planned: null, spent: 780_50, createdAt: at("2026-04-22T20:05") },
+  ];
+
+  return { version: STATE_VERSION, trips, places, memories, media, plan: [], packing, budget };
 }

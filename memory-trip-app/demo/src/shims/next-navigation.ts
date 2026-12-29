@@ -18,3 +18,6 @@ export function useRouter() {
     refresh: () => {},
   };
 }
+
+/** Next.js throws to redirect; the demo's actions change the address instead, so there is nothing to pass on. */
+export function unstable_rethrow() {}
