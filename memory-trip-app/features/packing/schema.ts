@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { idField, requiredText } from "@/features/common/form";
+import { splitNames } from "./names";
 import { MAX_PACKING_ITEMS, MAX_PACKING_NAME } from "./types";
-
-/** "Socks, toothbrush" -> two things. Commas of Thai, Japanese and Chinese keyboards count too. */
-export function splitNames(text: string): string[] {
-  return text.split(/[,，、\r\n]/).map((name) => name.trim()).filter(Boolean);
-}
 
 const names = z
   .string()

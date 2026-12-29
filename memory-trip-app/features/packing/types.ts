@@ -21,6 +21,14 @@ export type PackingListDTO = {
 export const MAX_PACKING_ITEMS = 200;
 export const MAX_PACKING_NAME = 80;
 
+/** Why nothing was written, and how the page says it. noPerson: whoever should take it is not in this book. */
+export const PACKING_PROBLEMS = {
+  notFound: "errors.notFound",
+  noPerson: "errors.personGone",
+  full: "errors.packingFull",
+} as const;
+export type PackingProblem = keyof typeof PACKING_PROBLEMS;
+
 /** Keys of what a trip to Japan usually needs: "packing.starter.passport" and so on in the i18n messages. */
 export const STARTER_KEYS = [
   "passport",

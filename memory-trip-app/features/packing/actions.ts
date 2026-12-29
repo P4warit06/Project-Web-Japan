@@ -11,12 +11,9 @@ import {
   deletePackingItemFor,
   setPackedFor,
   updatePackingItemFor,
-  type PackingProblem,
 } from "./core";
 import { addSchema, deleteSchema, packedSchema, starterSchema, updateSchema } from "./schema";
-import { STARTER_KEYS } from "./types";
-
-const PROBLEMS = { notFound: "errors.notFound", noPerson: "errors.personGone", full: "errors.packingFull" };
+import { PACKING_PROBLEMS, STARTER_KEYS, type PackingProblem } from "./types";
 
 /** The page then shows what is in the database now, also what the other person has changed meanwhile. */
 function saved(): FormState {
@@ -27,7 +24,7 @@ function saved(): FormState {
 function problem(what: PackingProblem): FormState {
   // A line that is gone stays on the page a little longer: the message stands there.
   if (what !== "notFound") refresh();
-  return { ok: false, formError: PROBLEMS[what] };
+  return { ok: false, formError: PACKING_PROBLEMS[what] };
 }
 
 /** Fields: tripId, names (several with commas between them), carrierId (empty: both). */

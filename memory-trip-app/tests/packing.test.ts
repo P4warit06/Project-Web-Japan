@@ -9,7 +9,7 @@ import {
   updatePackingItemAction,
 } from "@/features/packing/actions";
 import { addPackingItemsFor, addStarterListFor, getPackingListFor, setPackedFor, updatePackingItemFor } from "@/features/packing/core";
-import { splitNames } from "@/features/packing/schema";
+import { splitNames } from "@/features/packing/names";
 import { getPackingList } from "@/features/packing/service";
 import { MAX_PACKING_ITEMS, MAX_PACKING_NAME, STARTER_KEYS } from "@/features/packing/types";
 import { leaveBookFor } from "@/features/privacy/core";

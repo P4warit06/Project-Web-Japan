@@ -2,11 +2,9 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
-import { MAX_PACKING_ITEMS, type PackingListDTO } from "./types";
+import { MAX_PACKING_ITEMS, type PackingListDTO, type PackingProblem } from "./types";
 
 type Tx = Prisma.TransactionClient;
-/** "noPerson": whoever should take it is not (or no longer) in this book. */
-export type PackingProblem = "notFound" | "noPerson" | "full";
 
 const itemSelect = { id: true, tripId: true, name: true, carrierId: true, packed: true } as const;
 
