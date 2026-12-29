@@ -83,6 +83,7 @@ describe("what is in the ZIP", () => {
     await db.planItem.createMany({
       data: [
         { tripId, title: "Buy a rail pass" },
+        { tripId, title: "Walk", day: new Date("2026-04-01") },
         { tripId, title: "Ramen", day: new Date("2026-04-01"), startsAt: 19 * 60 + 5, note: "cash only", placeId: s.a.place.id },
       ],
     });
@@ -97,6 +98,7 @@ describe("what is in the ZIP", () => {
     const trip = JSON.parse(files.get("data.json")!.toString()).trips[0];
     expect(trip.plan).toEqual([
       { day: "2026-04-01", time: "19:05", title: "Ramen", note: "cash only", place: "Place A" },
+      { day: "2026-04-01", time: null, title: "Walk", note: null, place: null }, // without a time: last, as on the page
       { day: null, time: null, title: "Buy a rail pass", note: null, place: null },
     ]);
     expect(trip.packing).toEqual([{ name: "Passport", carriedBy: null, packed: true }, { name: "Camera", carriedBy: "Sam", packed: false }]);
@@ -108,7 +110,7 @@ describe("what is in the ZIP", () => {
       ],
     });
     const text = files.get("memories.txt")!.toString();
-    expect(text).toContain("Day by day\n- 1 Apr 2026 19:05: Ramen, Place A, cash only\n- No day yet: Buy a rail pass");
+    expect(text).toContain("Day by day\n- 1 Apr 2026 19:05: Ramen, Place A, cash only\n- 1 Apr 2026: Walk\n- No day yet: Buy a rail pass");
     expect(text).toContain("Packing\n- Passport, packed\n- Camera, Sam");
     expect(text).toContain("Budget\n- Hotel, Hotels, planned ¥24,000\n- Flight, Getting there and around, planned ฿12,500.50, spent ฿11,999\n- 100 yen = ฿21.45");
   });

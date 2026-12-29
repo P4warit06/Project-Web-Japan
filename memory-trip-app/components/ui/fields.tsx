@@ -106,6 +106,8 @@ export function SelectField(
   return (
     <Shell name={name} label={label} hint={hint} optional={optional} error={error}>
       <select
+        // After an error React puts a select back to its first default, not to what was sent. A new one starts right.
+        key={defaultValue}
         id={name}
         name={name}
         defaultValue={defaultValue}

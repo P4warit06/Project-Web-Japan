@@ -53,8 +53,6 @@ function Fields({
         />
         {places.length > 0 && (
           <SelectField
-            // React puts a select back to the choice it was first shown with, not to its new default value.
-            key={place}
             name="placeId"
             label={t("plan.field.place")}
             optional
@@ -95,9 +93,7 @@ function DayField({
   };
   if (!Array.isArray(choice)) return <TextField {...field} {...choice} type="date" optional />;
   if (choice.length === 0) return null; // the trip has no days
-  return (
-    <SelectField {...field} key={field.defaultValue} options={[{ value: "", label: t("planner.noDay") }, ...choice]} />
-  );
+  return <SelectField {...field} options={[{ value: "", label: t("planner.noDay") }, ...choice]} />;
 }
 
 const panel = "relative z-10 my-2 rounded-[var(--radius-control)] border border-soft bg-surface p-4";

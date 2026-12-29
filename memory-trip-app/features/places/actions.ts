@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/features/auth/dal";
-import { parseForm } from "@/features/common/form";
+import { parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
 import { createPlaceFor, deletePlaceFor, updatePlaceFor } from "./core";
@@ -14,7 +14,7 @@ export async function createPlaceAction(_prev: FormState, formData: FormData): P
   if (!parsed.ok) return parsed.state;
   const { tripId, ...input } = parsed.data;
   const id = await createPlaceFor(db, coupleSpaceId, tripId, input);
-  if (!id) return { ok: false, formError: "errors.notFound" };
+  if (!id) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
 }
 
@@ -25,7 +25,7 @@ export async function updatePlaceAction(_prev: FormState, formData: FormData): P
   if (!parsed.ok) return parsed.state;
   const { id, ...input } = parsed.data;
   const tripId = await updatePlaceFor(db, coupleSpaceId, id, input);
-  if (!tripId) return { ok: false, formError: "errors.notFound" };
+  if (!tripId) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
 }
 

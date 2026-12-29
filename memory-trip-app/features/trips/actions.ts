@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/features/auth/dal";
-import { parseForm } from "@/features/common/form";
+import { parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { deleteMarkedFilesLater } from "@/features/media/service";
 import { db } from "@/lib/db";
@@ -24,7 +24,7 @@ export async function updateTripAction(_prev: FormState, formData: FormData): Pr
   if (!parsed.ok) return parsed.state;
   const { id, ...input } = parsed.data;
   const found = await updateTripFor(db, coupleSpaceId, id, input);
-  if (!found) return { ok: false, formError: "errors.notFound" };
+  if (!found) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${id}`);
 }
 
