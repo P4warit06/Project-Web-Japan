@@ -15,5 +15,22 @@ export type PlanItemDTO = {
   place: Omit<PlaceDTO, "tripId" | "note"> | null;
 };
 
+/** What a form sends, checked by schema.ts. */
+export type PlanItemInput = {
+  title: string;
+  note: string | null;
+  /** "YYYY-MM-DD" */
+  day: string | null;
+  startsAt: number | null;
+  placeId: string | null;
+};
+
+/** The page shows the whole plan at once, so it has to end somewhere. */
+export const MAX_PLAN_ITEMS = 200;
+
+/** Why a line was not saved, as the message for the person. */
+export type PlanProblem = "errors.notFound" | "plan.full" | "plan.noSuchDay" | "plan.noSuchPlace";
+
 /** Saving a line does not lead to another page, so the page has to hear what was saved. */
 export type PlanFormState = FormState & { saved?: { title: string; day: string | null } };
+export const initialPlanState: PlanFormState = { ok: false };

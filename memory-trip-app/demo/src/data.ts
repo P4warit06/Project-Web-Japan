@@ -7,7 +7,8 @@ import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import type { PackingItemDTO } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
-import type { PlanItemDTO } from "@/features/plan/types";
+import { isTripDay } from "@/features/plan/days";
+import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "@/features/plan/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 
 export type TripRec = {
@@ -315,6 +316,42 @@ export function setCover(s: DemoState, tripId: string, mediaId: string | null): 
   if (mediaId && !s.media.some((m) => m.id === mediaId && m.tripId === tripId)) return null;
   return { ...s, trips: s.trips.map((t) => (t.id === tripId ? { ...t, coverMediaId: mediaId } : t)) };
 }
+
+// ---- the plan for each day (the same rules as features/plan/core.ts) -----------
+
+/** In the order they were added: `arrangePlan` puts them on their days. */
+export function listPlan(s: DemoState, tripId: string): PlanItemDTO[] {
+  return s.plan
+    .filter((x) => x.tripId === tripId)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0))
+    .map(({ placeId, id, day, startsAt, title, note }) => {
+      const place = s.places.find((p) => p.id === placeId);
+      return { id, tripId, day, startsAt, title, note, place: place ? placeDto(place) : null };
+    });
+}
+
+function planProblem(s: DemoState, trip: TripRec, input: PlanItemInput, keptDay: string | null = null): PlanProblem | null {
+  if (input.day && input.day !== keptDay && !isTripDay(trip, input.day)) return "plan.noSuchDay";
+  if (input.placeId && !s.places.some((p) => p.id === input.placeId && p.tripId === trip.id)) return "plan.noSuchPlace";
+  return null;
+}
+
+/** The new state, or why the line can not be saved. */
+export function createPlanItem(s: DemoState, tripId: string, input: PlanItemInput, { id, now }: Stamp): DemoState | PlanProblem {
+  const trip = s.trips.find((t) => t.id === tripId);
+  if (!trip) return "errors.notFound";
+  if (s.plan.filter((x) => x.tripId === tripId).length >= MAX_PLAN_ITEMS) return "plan.full";
+  return planProblem(s, trip, input) ?? { ...s, plan: [...s.plan, { ...input, id, tripId, createdAt: now }] };
+}
+
+export function updatePlanItem(s: DemoState, id: string, input: PlanItemInput): DemoState | PlanProblem {
+  const item = s.plan.find((x) => x.id === id);
+  const trip = s.trips.find((t) => t.id === item?.tripId);
+  if (!item || !trip) return "errors.notFound";
+  return planProblem(s, trip, input, item.day) ?? { ...s, plan: s.plan.map((x) => (x.id === id ? { ...x, ...input } : x)) };
+}
+
+export const deletePlanItem = (s: DemoState, id: string): DemoState => ({ ...s, plan: s.plan.filter((x) => x.id !== id) });
 
 // ---- loading from storage ----------------------------------------------------
 

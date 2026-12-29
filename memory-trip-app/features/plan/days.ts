@@ -49,10 +49,9 @@ export function arrangePlan(
   today: string,
 ): { days: PlanDay[]; outside: PlanItemDTO[]; ideas: PlanItemDTO[] } {
   const inOrder = [...items].sort((a, b) => (a.startsAt ?? NO_TIME) - (b.startsAt ?? NO_TIME));
-  const planned = [...new Set([today, ...items.map((item) => item.day)])]
-    .filter((day) => day !== null && isTripDay(trip, day))
+  const days = everyDay(trip) ?? [...new Set([today, ...items.flatMap((item) => item.day ?? [])])]
+    .filter((day) => isTripDay(trip, day))
     .sort();
-  const days = everyDay(trip) ?? planned;
   return {
     days: days.map((day) => ({
       day,

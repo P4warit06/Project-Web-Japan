@@ -8,6 +8,7 @@ import { ChatPage } from "./pages/chat";
 import { GalleryPage, PhotoPage } from "./pages/gallery";
 import { HomePage } from "./pages/home";
 import { EditMemoryPage, MemoriesPage, MemoryPage, NewMemoryPage } from "./pages/memories";
+import { PlanPage } from "./pages/plan";
 import { SettingsPage } from "./pages/settings";
 import { EditPlacePage, EditTripPage, NewPlacePage, NewTripPage, PlacesPage, TripPage, TripsPage } from "./pages/trips";
 
@@ -18,6 +19,7 @@ const routes: Route[] = [
   { path: "/trips/new", render: () => <NewTripPage /> },
   { path: "/trips/:tripId", render: (p) => <TripPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/edit", render: (p) => <EditTripPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/plan", render: (p) => <PlanPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/places/new", render: (p) => <NewPlacePage tripId={p.tripId} /> },
   { path: "/trips/:tripId/places/:placeId/edit", render: (p) => <EditPlacePage tripId={p.tripId} placeId={p.placeId} /> },
   { path: "/places", render: () => <PlacesPage /> },

@@ -1,9 +1,11 @@
 // Form handlers of the demo. Same contract as the real Server Actions (features/*/actions.ts)
 // and the SAME validation (the real zod schemas), but they write to the browser store.
-import { idField, parseForm } from "@/features/common/form";
+import { idField, parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, updateMemorySchema } from "@/features/memories/schema";
 import { createPlaceSchema, deleteSchema as deletePlaceSchema, updatePlaceSchema } from "@/features/places/schema";
+import { createPlanItemSchema, deleteSchema as deletePlanItemSchema, updatePlanItemSchema } from "@/features/plan/schema";
+import type { PlanFormState } from "@/features/plan/types";
 import { createTripSchema, deleteSchema as deleteTripSchema, updateTripSchema } from "@/features/trips/schema";
 import { z } from "zod";
 import { chatStore } from "./chat-store";
@@ -92,6 +94,33 @@ export async function deleteMemoryAction(formData: FormData): Promise<void> {
   const { state, tripId } = data.deleteMemory(demoStore.get(), parsed.data.id);
   demoStore.commit(state);
   navigate(tripId ? `/trips/${tripId}` : "/trips");
+}
+
+/** Saves the plan without leaving the page. `next` may also be the reason why a line can not be saved. */
+function savePlan(next: data.DemoState | string, formData: FormData): FormState {
+  if (typeof next === "string") return { ok: false, formError: next, values: rawFormValues(formData) };
+  return demoStore.commit(next) ? { ok: true } : { ...STORAGE_FULL, values: rawFormValues(formData) };
+}
+
+export async function createPlanItemAction(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  const parsed = parseForm(createPlanItemSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, ...input } = parsed.data;
+  const state = savePlan(data.createPlanItem(demoStore.get(), tripId, input, stamp()), formData);
+  return state.ok ? { ok: true, saved: { title: input.title, day: input.day }, values: { day: input.day ?? "" } } : state;
+}
+
+export async function updatePlanItemAction(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  const parsed = parseForm(updatePlanItemSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, ...input } = parsed.data;
+  const state = savePlan(data.updatePlanItem(demoStore.get(), id, input), formData);
+  return state.ok ? { ok: true, saved: { title: input.title, day: input.day } } : state;
+}
+
+export async function deletePlanItemAction(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  const parsed = parseForm(deletePlanItemSchema, formData);
+  return parsed.ok ? savePlan(data.deletePlanItem(demoStore.get(), parsed.data.id), formData) : parsed.state;
 }
 
 const returnTo = z.string().optional();

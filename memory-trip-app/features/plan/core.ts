@@ -5,22 +5,7 @@ import { holdBook } from "@/lib/db-lock";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import type { PlaceDTO } from "@/features/places/types";
 import { isTripDay } from "./days";
-import type { PlanItemDTO } from "./types";
-
-export type PlanItemInput = {
-  title: string;
-  note: string | null;
-  /** "YYYY-MM-DD" */
-  day: string | null;
-  startsAt: number | null;
-  placeId: string | null;
-};
-
-/** The page shows the whole plan at once, so it has to end somewhere. */
-export const MAX_PLAN_ITEMS = 200;
-
-/** Why a line was not saved, as the message for the person. */
-export type PlanProblem = "errors.notFound" | "plan.full" | "plan.noSuchDay" | "plan.noSuchPlace";
+import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "./types";
 
 const dayOf = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 
