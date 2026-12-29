@@ -32,6 +32,11 @@ describe("sample data", () => {
     }
   });
 
+  it("has a trip that is always still to come, about three weeks away", () => {
+    const next = createSeed("2028-02-10").trips.find((t) => t.id === "tokyo")!;
+    expect([next.startDate, next.endDate]).toEqual(["2028-03-04", "2028-03-08"]);
+  });
+
   it("has unique ids", () => {
     const all = [...s.trips, ...s.places, ...s.memories, ...s.media].map((x) => x.id);
     expect(new Set(all).size).toBe(all.length);
@@ -48,10 +53,11 @@ describe("reading", () => {
 
   it("lists trips newest first and counts places and memories", () => {
     const list = d.listTrips(s);
-    expect(list.map((t) => t.id)).toEqual(["kyoto", "osaka", "hokkaido"]);
-    expect(list[0]).toMatchObject({ placeCount: 3, memoryCount: 3 });
-    expect(list[0].coverThumbUrl).toBe(s.media.find((m) => m.id === "m-kyoto-1")!.thumbUrl);
-    expect(list[1].coverThumbUrl).toBeNull();
+    const kyoto = list[1];
+    expect(list.map((t) => t.id)).toEqual(["tokyo", "kyoto", "osaka", "hokkaido"]); // Tokyo is still to come
+    expect(kyoto).toMatchObject({ placeCount: 3, memoryCount: 3 });
+    expect(kyoto.coverThumbUrl).toBe(s.media.find((m) => m.id === "m-kyoto-1")!.thumbUrl);
+    expect(list[2].coverThumbUrl).toBeNull();
   });
 
   it("puts trips without a start date last", () => {
@@ -74,7 +80,7 @@ describe("reading", () => {
 
   it("builds the dashboard", () => {
     const dash = d.dashboard(s);
-    expect(dash.counts).toEqual({ trips: 3, places: 6, memories: 6 });
+    expect(dash.counts).toEqual({ trips: 4, places: 8, memories: 6 });
     expect(dash.latestTrips).toHaveLength(3);
     expect(dash.recentMemories).toHaveLength(5);
   });
@@ -93,7 +99,7 @@ describe("writing", () => {
 
   it("deleting a trip removes its places, memories and photos", () => {
     const next = d.deleteTrip(createSeed(), "kyoto");
-    expect(next.trips.map((t) => t.id)).toEqual(["osaka", "hokkaido"]);
+    expect(next.trips.map((t) => t.id)).toEqual(["tokyo", "osaka", "hokkaido"]);
     expect(next.places.some((p) => p.tripId === "kyoto")).toBe(false);
     expect(next.memories.some((m) => m.tripId === "kyoto")).toBe(false);
     expect(next.media.some((m) => m.tripId === "kyoto")).toBe(false);

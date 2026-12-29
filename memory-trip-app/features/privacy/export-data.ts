@@ -23,8 +23,14 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
         where: { coupleSpaceId },
         orderBy: [{ startDate: { sort: "asc", nulls: "last" } }, ...oldestFirst],
         select: {
-          id: true, title: true, description: true, startDate: true, endDate: true, createdAt: true,
+          id: true, title: true, description: true, startDate: true, endDate: true, createdAt: true, satangPer100Yen: true,
           places: { orderBy: oldestFirst, select: { name: true, address: true, note: true, latitude: true, longitude: true } },
+          plan: {
+            orderBy: [{ day: { sort: "asc", nulls: "last" } }, { startsAt: { sort: "asc", nulls: "first" } }, ...oldestFirst],
+            select: { day: true, startsAt: true, title: true, note: true, place: { select: { name: true } } },
+          },
+          packing: { orderBy: oldestFirst, select: { name: true, packed: true, carrier: { select: { displayName: true } } } },
+          budget: { orderBy: oldestFirst, select: { name: true, category: true, currency: true, planned: true, spent: true } },
           memories: {
             orderBy: [{ happenedAt: "asc" }, { id: "asc" }],
             select: { id: true, title: true, content: true, happenedAt: true, mood: true, tags: { select: { name: true }, orderBy: { name: "asc" } } },

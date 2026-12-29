@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getDashboardFor } from "@/features/dashboard/core";
 import { createMemoryFor, deleteMemoryFor, getMemoryFor, listMemoriesFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, listPlacesFor, updatePlaceFor } from "@/features/places/core";
-import { createTripFor, deleteTripFor, getTripFor, listTripsFor, updateTripFor } from "@/features/trips/core";
+import { createTripFor, deleteTripFor, getTripFor, getTripHeadFor, listTripsFor, updateTripFor } from "@/features/trips/core";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const db = testDb();
@@ -28,6 +28,8 @@ describe("trips", () => {
   });
   it("cannot read another couple's trip", async () => {
     expect(await getTripFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
+    expect(await getTripHeadFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
+    expect(await getTripHeadFor(db, s.a.space.id, s.a.trip.id)).toMatchObject({ title: "Trip A" });
   });
   it("cannot update another couple's trip", async () => {
     expect(await updateTripFor(db, s.a.space.id, s.b.trip.id, tripInput)).toBe(false);

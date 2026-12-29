@@ -4,7 +4,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 
 ## In short
 
-- Trips, places, memories and photos belong to **both of you**. Both can see, change and delete them.
+- Trips, plans, places, memories and photos belong to **both of you**. Both can see, change and delete them.
 - Your chat with the bot, and what you allow the bot to use, belong to **you alone**. The app never shows them to your partner.
 - You can download everything, and you can leave at any time without asking.
 - The whole book is deleted only if both of you agree, or when the last person leaves.
@@ -17,13 +17,14 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
 | Name and LINE user ID of somebody who has entered your invite code and waits for your "yes". Deleted with a "no" or a new code; after 7 days the request no longer counts and goes with the next invite | Database at Neon |
 | Trips, places, memories, tags | Database |
+| Plans for your trips: what to do on which day, the packing list and who takes what, the budget | Database |
 | Your chat, and which memories the bot may use | Database |
 | When you were told that messages go to an AI company, and for each message whether you knew it | Database |
 | A person who has entered your invite code: LINE user ID and name, until you say yes or no, 7 days at most | Database |
 | Photos: one large and one small copy of each | File storage at [Cloudflare R2](https://developers.cloudflare.com/r2/reference/data-security/) |
 | A short log of important events (see below) | Database |
 | How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
-| A cookie that keeps you signed in for 7 days, and your language | Your browser |
+| A cookie that keeps you signed in for 7 days, your language, and the name of your time zone (such as "Asia/Bangkok"), so that "today" is right | Your browser |
 
 Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
 
@@ -49,7 +50,7 @@ There are no ads, and the app has no tracking or statistics about you.
 
 | What | How long |
 |---|---|
-| Trips, places, memories, photos, chat | Until you delete them |
+| Trips, plans, places, memories, photos, chat | Until you delete them |
 | The log | One year |
 | An invite code, and who has entered it | Until it is used or cancelled, about 7 days at most |
 | Error messages of the app at Vercel. They are written so that they hold no names, texts or photos | [One hour](https://vercel.com/docs/logs/runtime) on the free plan |
@@ -59,7 +60,7 @@ There are no ads, and the app has no tracking or statistics about you.
 
 It answers "who deleted this trip, and when?". It holds the time, the person, the kind of event, and the internal number of the thing. It never holds a title, a text, a file name or an IP address.
 
-These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request.
+These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list or a budget are not in it.
 
 Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. The app only looks up in it what concerns you both, to tell you that your partner wants to keep the book or has left it. Everything else can only be read by someone with the password for the database.
 
@@ -68,7 +69,7 @@ Two things are **left out on purpose**: clearing your chat, and changing what th
 *Settings → Your data → Download.* You get a ZIP file ([how to open one](https://support.microsoft.com/en-us/windows/experience/storage-filemanagement/zip-and-unzip-files)) with:
 
 - `photos`: all photos as the app keeps them, one folder for each trip. A name begins with the date and time at which the photo was added ([UTC](https://en.wikipedia.org/wiki/Coordinated_Universal_Time)). The app makes large photos smaller when you add them (at most 2048 pixels on the long side), so keep your originals too
-- `memories.txt`: trips, places and memories, to read
+- `memories.txt`: trips, plans, places and memories, to read
 - `data.json`: the same for computer programs, and **your own** chat and bot settings
 - `README.txt`: how it is arranged, and which photos could not be found, if any
 
@@ -84,7 +85,7 @@ Your partner's chat is not in it. Your own chat is, so delete `data.json` before
 *Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
 
 - **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, and open invites to the book.
-- **Stays with your partner:** all trips, places, memories and photos. If you want, the photos you added are deleted too.
+- **Stays with your partner:** all trips, plans, places, memories and photos. The packing list then no longer says what was yours to take. If you want, the photos you added are deleted too.
 - If you are the only person in the book, the **whole book** is deleted.
 
 The log then still says that someone left, and when, but no longer who. LINE keeps its own list of the apps you have signed in to. You can remove this app there: [how to do it](https://help.line.me/line/smartphone/?contentId=200001131). Messages with the bot inside LINE stay in LINE until you delete them there.
@@ -96,7 +97,7 @@ This needs both of you.
 1. One of you asks: *Settings → Your data → Leave or delete the book*.
 2. The other one sees the question on the home page and can keep the book or agree. There is no time limit, and no answer means that nothing is deleted.
 3. Until then, the one who asked can take it back. If the other one keeps the book, *Settings* says so for seven days.
-4. If the other one agrees, everything is deleted at once: trips, places, memories, photos, the log, both chats and both accounts.
+4. If the other one agrees, everything is deleted at once: trips, plans, places, memories, photos, the log, both chats and both accounts.
 
 ## What can remain for a while after a deletion
 

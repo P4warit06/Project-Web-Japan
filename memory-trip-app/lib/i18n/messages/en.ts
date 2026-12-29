@@ -365,9 +365,37 @@ export const en = {
   "data.zip.made": "Downloaded for {name} on {date}.",
   "data.zip.part": "This is part {part} of {parts}. Every part has all the text and some of the photos. Unpack all parts into the same folder.",
   "data.zip.contents":
-    "photos: all photos as the app keeps them (at most {max} pixels on the long side), one folder for each trip. Keep your originals too. A name begins with the date and time (UTC) at which the photo was added.\nmemories.txt: your trips, places and memories, to read.\ndata.json: the same for computer programs, and also your own chat with the bot and what the bot may use.",
+    "photos: all photos as the app keeps them (at most {max} pixels on the long side), one folder for each trip. Keep your originals too. A name begins with the date and time (UTC) at which the photo was added.\nmemories.txt: your trips, plans, places and memories, to read.\ndata.json: the same for computer programs, and also your own chat with the bot and what the bot may use.",
   "data.zip.private": "Keep this folder in a safe place. Delete data.json before you give the folder to anyone: your chat is in it.",
   "data.zip.missing": "These photos could not be found any more, so they are missing here:",
+
+  // ---- M10: search ----
+  "search.title": "Search",
+
+  // ---- M11: memory days ----
+  "days.onThisDay": "On this day",
+
+  // ---- M12: trip planner ----
+  "planner.open": "Plan the trip",
+  "planner.title": "Plan the trip",
+  "planner.days": "Day by day",
+  "planner.packing": "Packing",
+  "planner.budget": "Budget",
+  "planner.noDay": "No day yet",
+  // The plan for each day
+  "plan.empty.title": "Nothing planned yet",
+  // The packing list
+  "packing.packed": "packed",
+  // The budget
+  "budget.planned": "planned",
+  "budget.spent": "spent",
+  "budget.rate": "100 yen = {baht}",
+  "budget.category.travel": "Getting there and around",
+  "budget.category.stay": "Hotels",
+  "budget.category.food": "Food and drinks",
+  "budget.category.fun": "Tickets and fun",
+  "budget.category.shopping": "Shopping",
+  "budget.category.other": "Other",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

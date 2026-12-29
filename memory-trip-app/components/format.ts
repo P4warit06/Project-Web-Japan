@@ -4,6 +4,7 @@
 // Years are Gregorian (th-TH-u-ca-gregory) so photos, phones and LINE all agree.
 import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
+import type { Currency } from "@/features/budget/types";
 
 function tag(locale: Locale): string {
   return locale === "th" ? "th-TH-u-ca-gregory" : "en-GB";
@@ -96,6 +97,23 @@ export function tripColorIndex(tripId: string): number {
 
 export function lineStyle(tripId: string): React.CSSProperties {
   return { "--line": `var(--line-${tripColorIndex(tripId)})` } as React.CSSProperties;
+}
+
+/** 570 -> "09:30": minutes after midnight, as in the plan of a trip. */
+export function formatClock(minutes: number): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+}
+
+/** An amount in the smallest unit (yen, or satang): "¥1,200", "฿350" or "฿350.50". */
+export function formatMoney(amount: number, currency: Currency, locale: Locale): string {
+  const isBaht = currency === "THB";
+  return new Intl.NumberFormat(tag(locale), {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: isBaht && amount % 100 !== 0 ? 2 : 0,
+  }).format(isBaht ? amount / 100 : amount);
 }
 
 type CountKind = "trips" | "places" | "memories" | "photos";

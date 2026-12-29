@@ -15,6 +15,9 @@ export type TripSummary = {
   coverThumbUrl: string | null;
 };
 
+/** Just enough for the head of a page, and to know which days the trip has. */
+export type TripHead = Pick<TripSummary, "id" | "title" | "startDate" | "endDate">;
+
 export type TripDetail = TripSummary & {
   description: string | null;
   places: PlaceDTO[];

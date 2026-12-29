@@ -29,6 +29,7 @@ model User {
   photos         MediaAsset[]
   aiMemories     AiMemory[]
   auditLogs      AuditLog[]
+  packing        PackingItem[]
 }
 
 model CoupleSpace {
@@ -86,33 +87,97 @@ model Invite {
 }
 
 model Trip {
-  id            String        @id @default(cuid())
-  coupleSpaceId String
-  title         String
-  description   String?
-  startDate     DateTime?
-  endDate       DateTime?
+  id              String        @id @default(cuid())
+  coupleSpaceId   String
+  title           String
+  description     String?
+  startDate       DateTime?
+  endDate         DateTime?
   // Cover photo. Cleared automatically when that photo is deleted.
-  coverMediaId  String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  coupleSpace   CoupleSpace   @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
-  cover         MediaAsset?   @relation("TripCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
-  places        Place[]
-  memories      MemoryEntry[]
-  media         MediaAsset[]  @relation("TripMedia")
+  coverMediaId    String?
+  // What 100 yen cost, in satang, as the couple typed it in. Only to add the two currencies up: the app never
+  // asks an outside service for a rate. Null: not set.
+  satangPer100Yen Int?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  coupleSpace     CoupleSpace   @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  cover           MediaAsset?   @relation("TripCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+  places          Place[]
+  memories        MemoryEntry[]
+  media           MediaAsset[]  @relation("TripMedia")
+  plan            PlanItem[]
+  packing         PackingItem[]
+  budget          BudgetItem[]
 
   @@index([coupleSpaceId, startDate])
 }
 
 model Place {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   tripId    String
   name      String
   latitude  Float?
   longitude Float?
   address   String?
   note      String?
+  createdAt DateTime   @default(now())
+  trip      Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  plan      PlanItem[]
+
+  @@index([tripId])
+}
+
+// ---- Trip planner (M12) ----
+// Belongs to both people and goes with the trip, like places and memories. Deleting one line is not written to
+// the audit log: ticking off and tidying up a list is no event.
+
+// One thing to do on a trip.
+model PlanItem {
+  id        String    @id @default(cuid())
+  tripId    String
+  // The day, as midnight UTC like Trip.startDate. Null: an idea that has no day yet.
+  day       DateTime?
+  // Minutes after midnight (0 to 1439), as the clock shows there. Null: no fixed time.
+  startsAt  Int?
+  title     String
+  note      String?
+  // A place of the same trip. The plan stays when the place is deleted.
+  placeId   String?
+  createdAt DateTime  @default(now())
+  trip      Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  place     Place?    @relation(fields: [placeId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, day])
+  @@index([placeId])
+}
+
+// One line of the packing list that both share.
+model PackingItem {
+  id        String   @id @default(cuid())
+  tripId    String
+  name      String
+  // Who takes care of it: one of the two people of the book. Null: both, or the person has left.
+  carrierId String?
+  packed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  carrier   User?    @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+
+  @@index([tripId])
+  @@index([carrierId])
+}
+
+// One line of the budget. Money is a whole number of the smallest unit (yen, or satang for baht), never a float.
+model BudgetItem {
+  id        String   @id @default(cuid())
+  tripId    String
+  name      String
+  // "travel" | "stay" | "food" | "fun" | "shopping" | "other". Validated with zod.
+  category  String
+  // "JPY" | "THB". Validated with zod.
+  currency  String
+  planned   Int?
+  spent     Int?
   createdAt DateTime @default(now())
   trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
 

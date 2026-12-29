@@ -1,10 +1,13 @@
 // The demo's whole "database": plain data plus pure functions. No React, no browser APIs,
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
+import type { BudgetItemDTO } from "@/features/budget/types";
 import type { Dashboard } from "@/features/dashboard/types";
 import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
+import type { PackingItemDTO } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
+import type { PlanItemDTO } from "@/features/plan/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 
 export type TripRec = {
@@ -14,6 +17,8 @@ export type TripRec = {
   startDate: string | null; // "YYYY-MM-DD"
   endDate: string | null;
   coverMediaId: string | null;
+  /** What 100 yen cost, in satang. Null: not set. */
+  satangPer100Yen: number | null;
   createdAt: string;
 };
 export type PlaceRec = Omit<PlaceDTO, "tripId"> & { tripId: string; createdAt: string };
@@ -28,6 +33,9 @@ export type MemoryRec = {
   createdAt: string;
 };
 export type MediaRec = MediaDTO;
+export type PlanItemRec = Omit<PlanItemDTO, "place"> & { placeId: string | null; createdAt: string };
+export type PackingItemRec = PackingItemDTO & { createdAt: string };
+export type BudgetItemRec = BudgetItemDTO & { createdAt: string };
 
 export type DemoState = {
   version: typeof STATE_VERSION;
@@ -35,10 +43,15 @@ export type DemoState = {
   places: PlaceRec[];
   memories: MemoryRec[];
   media: MediaRec[];
+  plan: PlanItemRec[];
+  packing: PackingItemRec[];
+  budget: BudgetItemRec[];
 };
 
-export const STATE_VERSION = 2 as const; // 2: sample pictures are real photo files, not generated SVG
-export const emptyState = (): DemoState => ({ version: STATE_VERSION, trips: [], places: [], memories: [], media: [] });
+export const STATE_VERSION = 3 as const; // 3: the trip planner
+export const emptyState = (): DemoState => ({
+  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [],
+});
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -182,6 +195,7 @@ export function createTrip(s: DemoState, input: TripInput, { id, now }: Stamp): 
     startDate: dateOnly(input.startDate),
     endDate: dateOnly(input.endDate),
     coverMediaId: null,
+    satangPer100Yen: null,
     createdAt: now,
   };
   return { ...s, trips: [...s.trips, trip] };
@@ -199,7 +213,7 @@ export function updateTrip(s: DemoState, id: string, input: TripInput): DemoStat
   };
 }
 
-/** Removes the trip and everything inside it (places, memories, photos). */
+/** Removes the trip and everything inside it (places, memories, photos, the plan and its lists). */
 export function deleteTrip(s: DemoState, id: string): DemoState {
   return {
     ...s,
@@ -207,6 +221,9 @@ export function deleteTrip(s: DemoState, id: string): DemoState {
     places: s.places.filter((p) => p.tripId !== id),
     memories: s.memories.filter((m) => m.tripId !== id),
     media: s.media.filter((m) => m.tripId !== id),
+    plan: s.plan.filter((x) => x.tripId !== id),
+    packing: s.packing.filter((x) => x.tripId !== id),
+    budget: s.budget.filter((x) => x.tripId !== id),
   };
 }
 
@@ -223,7 +240,14 @@ export function updatePlace(s: DemoState, id: string, input: PlaceInput): { stat
 
 export function deletePlace(s: DemoState, id: string): { state: DemoState; tripId: string | null } {
   const place = s.places.find((p) => p.id === id);
-  return { state: { ...s, places: s.places.filter((p) => p.id !== id) }, tripId: place?.tripId ?? null };
+  return {
+    state: {
+      ...s,
+      places: s.places.filter((p) => p.id !== id),
+      plan: s.plan.map((x) => (x.placeId === id ? { ...x, placeId: null } : x)), // the plan stays
+    },
+    tripId: place?.tripId ?? null,
+  };
 }
 
 export function createMemory(s: DemoState, tripId: string, input: MemoryInput, { id, now }: Stamp): DemoState | null {
@@ -307,6 +331,10 @@ export function parseState(raw: unknown): DemoState | null {
   if (!raw || typeof raw !== "object") return null;
   const s = raw as Partial<DemoState>;
   if (s.version !== STATE_VERSION || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) {
+    return null;
+  }
+  const lists = [s.plan, s.packing, s.budget];
+  if (!lists.every((list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"))) {
     return null;
   }
   const okTrips = s.trips.every((t) => t && typeof t.id === "string" && typeof t.title === "string");

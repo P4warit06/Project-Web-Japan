@@ -360,7 +360,35 @@ export const th: Record<MessageKey, string> = {
   "data.zip.made": "ดาวน์โหลดให้ {name} เมื่อ {date}",
   "data.zip.part": "นี่คือส่วนที่ {part} จาก {parts} ทุกส่วนมีข้อความครบ และมีรูปบางส่วน แตกไฟล์ทุกส่วนไว้ในโฟลเดอร์เดียวกัน",
   "data.zip.contents":
-    "photos: รูปทั้งหมดตามขนาดที่แอปเก็บไว้ (ด้านยาวไม่เกิน {max} พิกเซล) แยกโฟลเดอร์ตามทริป เก็บรูปต้นฉบับไว้ด้วยนะ ชื่อไฟล์ขึ้นต้นด้วยวันและเวลา (UTC) ที่เพิ่มรูป\nmemories.txt: ทริป สถานที่ และความทรงจำ สำหรับอ่าน\ndata.json: ข้อมูลเดียวกันสำหรับโปรแกรมคอมพิวเตอร์ และมีแชทของคุณกับบอท รวมถึงสิ่งที่บอทใช้ได้",
+    "photos: รูปทั้งหมดตามขนาดที่แอปเก็บไว้ (ด้านยาวไม่เกิน {max} พิกเซล) แยกโฟลเดอร์ตามทริป เก็บรูปต้นฉบับไว้ด้วยนะ ชื่อไฟล์ขึ้นต้นด้วยวันและเวลา (UTC) ที่เพิ่มรูป\nmemories.txt: ทริป แผนเที่ยว สถานที่ และความทรงจำ สำหรับอ่าน\ndata.json: ข้อมูลเดียวกันสำหรับโปรแกรมคอมพิวเตอร์ และมีแชทของคุณกับบอท รวมถึงสิ่งที่บอทใช้ได้",
   "data.zip.private": "เก็บโฟลเดอร์นี้ไว้ในที่ปลอดภัย ถ้าจะส่งให้ใคร ให้ลบไฟล์ data.json ออกก่อน เพราะมีแชทของคุณอยู่ในนั้น",
   "data.zip.missing": "หารูปเหล่านี้ไม่เจอแล้ว จึงไม่มีในไฟล์นี้",
+
+  // ---- M10: search ----
+  "search.title": "ค้นหา",
+
+  // ---- M11: memory days ----
+  "days.onThisDay": "วันนี้ในปีก่อน",
+
+  // ---- M12: trip planner ----
+  "planner.open": "วางแผนทริป",
+  "planner.title": "วางแผนทริป",
+  "planner.days": "แผนแต่ละวัน",
+  "planner.packing": "จัดกระเป๋า",
+  "planner.budget": "งบเที่ยว",
+  "planner.noDay": "ยังไม่กำหนดวัน",
+  // The plan for each day
+  "plan.empty.title": "ยังไม่มีแผน",
+  // The packing list
+  "packing.packed": "ใส่กระเป๋าแล้ว",
+  // The budget
+  "budget.planned": "ตั้งไว้",
+  "budget.spent": "จ่ายจริง",
+  "budget.rate": "100 เยน = {baht}",
+  "budget.category.travel": "ค่าเดินทาง",
+  "budget.category.stay": "ที่พัก",
+  "budget.category.food": "ของกินและเครื่องดื่ม",
+  "budget.category.fun": "ค่าเข้าและกิจกรรม",
+  "budget.category.shopping": "ช้อปปิ้ง",
+  "budget.category.other": "อื่นๆ",
 };

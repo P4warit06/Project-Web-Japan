@@ -1,6 +1,7 @@
 // The three text files in the ZIP. Every field is named here one by one, so ids and storage keys
 // stay out.
-import { formatDate, formatDateTime, formatTripEnds } from "@/components/format";
+import { formatClock, formatDate, formatDateTime, formatMoney, formatTripEnds } from "@/components/format";
+import { BUDGET_CATEGORIES, type Currency } from "@/features/budget/types";
 import { FULL_MAX_SIDE } from "@/features/media/image";
 import { MOODS } from "@/features/memories/types";
 import type { TFunction } from "@/lib/i18n";
@@ -9,10 +10,14 @@ import type { ExportedBook } from "./export-data";
 import type { Part } from "./export-parts";
 
 type Language = { t: TFunction; locale: Locale };
+type ExportedTrip = ExportedBook["trips"][number];
 
 const UTF8_MARK = "\uFEFF"; // without it, some phones and Windows programs show Thai as garbage
 const day = (date: Date | null) => date?.toISOString().slice(0, 10) ?? null;
 const joined = (parts: (string | null | false | undefined)[], separator = "\n\n") => parts.filter(Boolean).join(separator);
+
+/** Yen, or baht with two decimals. The database counts in yen and satang. */
+const inUnits = (amount: number | null, currency: string) => (amount !== null && currency === "THB" ? amount / 100 : amount);
 
 /** For programs. The times of memories are local times as typed, so they carry no time zone. */
 export function dataJson(book: ExportedBook, exportedAt: Date): string {
@@ -21,12 +26,26 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
     exportedAt: exportedAt.toISOString(),
     book: book.name,
     people: book.people,
-    trips: book.trips.map(({ title, description, startDate, endDate, places, memories, photos }) => ({
+    trips: book.trips.map(({ title, description, startDate, endDate, places, plan, packing, budget, satangPer100Yen, memories, photos }) => ({
       title,
       description,
       startDate: day(startDate),
       endDate: day(endDate),
       places,
+      plan: plan.map((item) => ({
+        day: day(item.day),
+        time: item.startsAt === null ? null : formatClock(item.startsAt),
+        title: item.title,
+        note: item.note,
+        place: item.place?.name ?? null,
+      })),
+      packing: packing.map((item) => ({ name: item.name, carriedBy: item.carrier?.displayName ?? null, packed: item.packed })),
+      budget: {
+        bahtPer100Yen: inUnits(satangPer100Yen, "THB"),
+        items: budget.map(({ name, category, currency, planned, spent }) => ({
+          name, category, currency, planned: inUnits(planned, currency), spent: inUnits(spent, currency),
+        })),
+      },
       memories: memories.map((memory) => ({
         title: memory.title,
         content: memory.content,
@@ -45,13 +64,14 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
   return JSON.stringify(data, null, 2);
 }
 
-/** For people: trips, places and memories in the order they happened. */
+/** For people: trips with their plan, places and memories, in the order they happened. */
 export function memoriesText(book: ExportedBook, language: Language): string {
   const trips = book.trips.map((trip) => tripText(trip, language));
   return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips])}\n`;
 }
 
-function tripText(trip: ExportedBook["trips"][number], { t, locale }: Language): string {
+function tripText(trip: ExportedTrip, language: Language): string {
+  const { t, locale } = language;
   const { from, to } = formatTripEnds(day(trip.startDate), day(trip.endDate), locale);
   const places = trip.places.map((place) => `- ${joined([place.name, place.address, place.note], ", ")}`);
   const memories = trip.memories.map((memory) => {
@@ -68,8 +88,38 @@ function tripText(trip: ExportedBook["trips"][number], { t, locale }: Language):
     joined(["=".repeat(40), trip.title, joined([from, to], " – ")], "\n"),
     trip.description,
     places.length > 0 && `${t("trips.places")}\n${places.join("\n")}`,
+    ...plannerTexts(trip, language),
     ...memories,
   ]);
+}
+
+/** The plan, the packing list and the budget; only those that have something in them. */
+function plannerTexts(trip: ExportedTrip, { t, locale }: Language): string[] {
+  const plan = trip.plan.map((item) => {
+    const when = [item.day ? formatDate(day(item.day)!, locale) : t("planner.noDay"), item.startsAt !== null && formatClock(item.startsAt)];
+    return `- ${joined(when, " ")}: ${joined([item.title, item.place?.name, item.note], ", ")}`;
+  });
+  const packing = trip.packing.map((item) =>
+    `- ${joined([item.name, item.carrier?.displayName, item.packed && t("packing.packed")], ", ")}`,
+  );
+  const budget = trip.budget.map((item) => {
+    const money = (amount: number) => formatMoney(amount, item.currency as Currency, locale);
+    const category = BUDGET_CATEGORIES.find((known) => known === item.category);
+    return `- ${joined([
+      item.name,
+      category && t(`budget.category.${category}`),
+      item.planned !== null && `${t("budget.planned")} ${money(item.planned)}`,
+      item.spent !== null && `${t("budget.spent")} ${money(item.spent)}`,
+    ], ", ")}`;
+  });
+  if (budget.length > 0 && trip.satangPer100Yen !== null) {
+    budget.push(`- ${t("budget.rate", { baht: formatMoney(trip.satangPer100Yen, "THB", locale) })}`);
+  }
+  return [
+    [t("planner.days"), ...plan],
+    [t("planner.packing"), ...packing],
+    [t("planner.budget"), ...budget],
+  ].filter((lines) => lines.length > 1).map((lines) => lines.join("\n"));
 }
 
 /** Written last, when it is known which photos were missing. */

@@ -111,7 +111,7 @@ export function TripPage({ tripId }: { tripId: string }) {
           </div>
         )}
         <TripRouteBody trip={trip} t={t} locale={locale} headingLevel={1} showDescription />
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <LinkButton href={`/memories/new?trip=${encodeURIComponent(trip.id)}`}>
             <PlusIcon className="h-5 w-5" />
             {t("memories.new")}
@@ -119,6 +119,9 @@ export function TripPage({ tripId }: { tripId: string }) {
           <LinkButton href={`/trips/${trip.id}/places/new`} variant="secondary">
             <PlusIcon className="h-5 w-5" />
             {t("places.new")}
+          </LinkButton>
+          <LinkButton href={`/trips/${trip.id}/plan`} variant="secondary">
+            {t("planner.open")}
           </LinkButton>
         </div>
       </div>

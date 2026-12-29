@@ -1,9 +1,14 @@
 // Sample trips shown the first time the demo opens (and after "reset demo data").
+import { todayIn } from "@/lib/time-zone";
 import { STATE_VERSION, type DemoState, type MediaRec, type MemoryRec, type PlaceRec, type TripRec } from "./data";
 
 const at = (iso: string) => `${iso}:00.000Z`;
 
-export function createSeed(): DemoState {
+/** "YYYY-MM-DD", this many days after another day. */
+const daysAfter = (day: string, days: number) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** `today` as "YYYY-MM-DD": the trip that is still to come is always about three weeks away. */
+export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)): DemoState {
   // Real photos (CC0, credits in public/photos/CREDITS.md), served from the demo's own files.
   const photo = (
     id: string,
@@ -19,12 +24,23 @@ export function createSeed(): DemoState {
 
   const trips: TripRec[] = [
     {
+      id: "tokyo",
+      title: "โตเกียว ครั้งหน้า",
+      description: "ทริปต่อไปของเรา ยังอยู่ในแผน",
+      startDate: daysAfter(today, 23),
+      endDate: daysAfter(today, 27),
+      coverMediaId: null,
+      satangPer100Yen: null,
+      createdAt: at("2026-04-20T09:00"),
+    },
+    {
       id: "kyoto",
       title: "เกียวโต ฤดูใบไม้ผลิ",
       description: "ทริปแรกของเรา เดินช้าๆ ดูซากุระ กินมัทฉะ และหลงทางในซอยเล็กๆ",
       startDate: "2026-03-28",
       endDate: "2026-04-03",
       coverMediaId: "m-kyoto-1",
+      satangPer100Yen: null,
       createdAt: at("2026-03-01T09:00"),
     },
     {
@@ -34,6 +50,7 @@ export function createSeed(): DemoState {
       startDate: "2025-11-14",
       endDate: "2025-11-16",
       coverMediaId: null,
+      satangPer100Yen: null,
       createdAt: at("2025-10-20T09:00"),
     },
     {
@@ -43,11 +60,14 @@ export function createSeed(): DemoState {
       startDate: "2025-01-10",
       endDate: null,
       coverMediaId: null,
+      satangPer100Yen: null,
       createdAt: at("2024-12-20T09:00"),
     },
   ];
 
   const places: PlaceRec[] = [
+    { id: "p-asakusa", tripId: "tokyo", name: "วัดเซ็นโซจิ อาซากุสะ", address: "2-3-1 Asakusa, Taito City, Tokyo", note: null, latitude: 35.7148, longitude: 139.7967, createdAt: at("2026-04-20T10:00") },
+    { id: "p-shibuya", tripId: "tokyo", name: "ห้าแยกชิบุยะ", address: "Shibuya, Tokyo", note: "อยากดูจากข้างบนตอนกลางคืน", latitude: 35.6595, longitude: 139.7005, createdAt: at("2026-04-20T10:05") },
     { id: "p-fushimi", tripId: "kyoto", name: "ศาลเจ้าฟูชิมิ อินาริ", address: "68 Fukakusa Yabunouchicho, Fushimi Ward, Kyoto", note: "ไปตอนเช้ามืด คนยังน้อย เดินขึ้นไปครึ่งทางก็พอ", latitude: 34.9671, longitude: 135.7727, createdAt: at("2026-03-01T10:00") },
     { id: "p-arashi", tripId: "kyoto", name: "อาราชิยาม่า", address: "Sagaogurayama Tabuchiyamacho, Ukyo Ward, Kyoto", note: "ป่าไผ่สวยกว่าในรูปเยอะ", latitude: 35.0094, longitude: 135.6668, createdAt: at("2026-03-01T10:05") },
     { id: "p-nishiki", tripId: "kyoto", name: "ตลาดนิชิกิ", address: null, note: null, latitude: null, longitude: null, createdAt: at("2026-03-01T10:10") },
@@ -101,5 +121,5 @@ export function createSeed(): DemoState {
     photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
   ];
 
-  return { version: STATE_VERSION, trips, places, memories, media };
+  return { version: STATE_VERSION, trips, places, memories, media, plan: [], packing: [], budget: [] };
 }

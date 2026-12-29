@@ -9,7 +9,7 @@ import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
 import { thumbUrl } from "@/features/media/urls";
 import { memorySelect, pruneUnusedTags, toMemoryDTO } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
-import type { TripDetail, TripSummary } from "./types";
+import type { TripDetail, TripHead, TripSummary } from "./types";
 
 export type TripInput = {
   title: string;
@@ -106,6 +106,14 @@ export async function getTripFor(
     memories: t.memories.map(toMemoryDTO),
     media: t.media.map(toMediaDTO),
   };
+}
+
+export async function getTripHeadFor(db: Db, coupleSpaceId: string, tripId: string): Promise<TripHead | null> {
+  const t = await db.trip.findFirst({
+    where: { id: tripId, coupleSpaceId },
+    select: { id: true, title: true, startDate: true, endDate: true },
+  });
+  return t && { ...t, startDate: dateOnly(t.startDate), endDate: dateOnly(t.endDate) };
 }
 
 export async function createTripFor(
