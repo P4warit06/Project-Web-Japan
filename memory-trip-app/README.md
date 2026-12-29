@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos, plus a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a plan for each day, a packing list, a budget in yen and baht). There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
 | Guide | For |
 |---|---|
@@ -51,12 +51,12 @@ npm run dev                   # http://localhost:3000 (log in as a demo user)
 
 ```
 app/            pages and API routes (route group (liff) = signed-in area)
-components/     UI (ui, shell, trip, place, memory, media)
+components/     UI (ui, shell, trip, place, memory, media, search, planner, ...)
 features/       business logic per feature: core.ts (database), schema.ts (validation),
                 actions.ts (Server Actions), service.ts (reads for pages)
-lib/            db, i18n, storage (local / R2), ai (chat providers), line, security helpers
+lib/            db, i18n, "today" where the person is, storage (local / R2), ai (chat providers), line, security helpers
 prisma/         schema and migrations
-tests/          Vitest suites (isolation between couples, sign-in, chat, LINE bot, export, deletion, ...)
+tests/          Vitest suites (isolation between couples, sign-in, search, planner, chat, LINE bot, export, deletion, ...)
 ```
 
 ## Security rules of this codebase
