@@ -8,7 +8,7 @@ import { sendMessageSchema } from "@/features/chat/schema";
 import type { ChatMessageDTO } from "@/features/chat/types";
 import { MockProvider } from "@/lib/ai/mock";
 import { addMedia, type MediaRec } from "./data";
-import { newId } from "./actions";
+import { newId, storageFull } from "./actions";
 import { chatStore } from "./chat-store";
 import { demoStore, localeStore } from "./store";
 import { DEMO_USER_NAME } from "./view";
@@ -63,7 +63,7 @@ async function handleUpload(body: BodyInit | null | undefined): Promise<Response
     };
     const next = addMedia(demoStore.get(), media);
     if (!next) return fail("errors.notFound", 404);
-    if (!demoStore.commit(next)) return fail("errors.uploadFailed", 507); // browser storage is full
+    if (!demoStore.commit(next)) return fail(storageFull(), 507);
     return json({ ok: true, media }, 201);
   } catch {
     return fail("errors.uploadFailed", 500);

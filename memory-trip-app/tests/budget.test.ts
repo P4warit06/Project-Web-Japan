@@ -169,11 +169,11 @@ describe("in the database", () => {
   });
 
   it("keeps the rate the couple typed in, and forgets it again", async () => {
-    for (const [typed, satang] of [["22.90", 2290], ["0.01", 1], ["1,000", 100_000], ["", null], ["๒๓", 2300]] as const) {
+    for (const [typed, satang] of [["22.90", 2290], ["1", 100], ["1,000", 100_000], ["", null], ["๒๓", 2300]] as const) {
       expect(await send(sam, setRateAction, { tripId, rate: typed })).toEqual({ ok: true });
       expect(await rate()).toBe(satang);
     }
-    for (const [typed, error] of [["0", "errors.rateRange"], ["1,000.01", "errors.rateRange"], ["99999999", "errors.rateRange"], ["22.905", "errors.amountSatang"], ["-1", "errors.amount"], ["1e2", "errors.amount"]]) {
+    for (const [typed, error] of [["0", "errors.rateRange"], ["0.21", "errors.rateRange"], ["0.2145", "errors.rateRange"], ["฿0.2145", "errors.rateRange"], ["๐.๒๑๔๕", "errors.rateRange"], ["0.99", "errors.rateRange"], ["1,000.01", "errors.rateRange"], ["99999999", "errors.rateRange"], ["22.905", "errors.amountSatang"], ["-1", "errors.amount"], ["1e2", "errors.amount"]]) {
       expect((await send(alex, setRateAction, { tripId, rate: typed })).fieldErrors).toEqual({ rate: error });
     }
     await updateTripFor(db, book, tripId, { title: "New title", description: null, startDate: null, endDate: null });

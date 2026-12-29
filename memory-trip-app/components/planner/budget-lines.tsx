@@ -3,14 +3,15 @@
 import { useId, useRef, useState } from "react";
 import { sumsOf } from "@/features/budget/sums";
 import { BUDGET_CATEGORIES, CURRENCIES, type BudgetCategory, type BudgetItemDTO } from "@/features/budget/types";
-import { tryTranslate } from "@/lib/i18n";
 import { formatMoney } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { BudgetForm } from "./budget-form";
 import { amountClass } from "./budget-sums";
-import { useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
+import { DeleteLine } from "./delete-line";
+import { useOpenForm } from "@/components/ui/use-open-form";
+import { useRefocus, type SaveAction } from "@/components/ui/use-save";
 
 const NEW = "new"; // no line has this id
 export type BudgetLineActions = { add: SaveAction; update: SaveAction; remove: SaveAction };
@@ -18,8 +19,9 @@ export type BudgetLineActions = { add: SaveAction; update: SaveAction; remove: S
 /** The lines, sorted into their categories, and the form for one of them at a time. */
 export function BudgetLines({ tripId, items, actions }: { tripId: string; items: BudgetItemDTO[]; actions: BudgetLineActions }) {
   const t = useT();
-  const [open, setOpen] = useState<string | null>(null);
-  const [added, setAdded] = useState("");
+  const { list, open, unsaved, show, switchTo } = useOpenForm<string>();
+  /** What has just happened, for people who cannot see it. */
+  const [said, setSaid] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const formId = useId();
@@ -28,13 +30,14 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
   const isNew = isEmpty || open === NEW;
 
   const refocus = useRefocus(addButton, heading);
-  const onGone = () => {
-    setOpen(null);
+  const onGone = (what: string) => {
+    setSaid(what);
+    show(null);
     refocus();
   };
 
   return (
-    <section aria-labelledby="budget-lines">
+    <section ref={list} aria-labelledby="budget-lines">
       <h2 ref={heading} tabIndex={-1} id="budget-lines" className="mb-3 text-lg font-semibold">
         {t("budget.lines")}
       </h2>
@@ -46,7 +49,7 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
           type="button"
           aria-expanded={isNew}
           aria-controls={isNew ? formId : undefined}
-          onClick={() => setOpen(isNew ? null : NEW)}
+          onClick={() => switchTo(isNew ? null : NEW)}
           className={buttonClass("secondary")}
         >
           <PlusIcon className="h-5 w-5" />
@@ -54,23 +57,21 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
         </button>
       )}
       <p role="status" className="sr-only">
-        {added}
+        {said}
       </p>
       {isNew && (
         <div id={formId} className="max-w-[26rem] pt-5 pb-2">
           <BudgetForm
             action={actions.add}
             target={{ name: "tripId", value: tripId }}
-            onSaved={(name) => {
-              setAdded(t("budget.added", { name }));
-              onGone();
-            }}
+            unsaved={unsaved}
+            onSaved={(name) => onGone(t("budget.added", { name }))}
             onCancel={
               isEmpty
                 ? undefined
                 : () => {
                     addButton.current?.focus();
-                    setOpen(null);
+                    show(null);
                   }
             }
           />
@@ -81,7 +82,7 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
           <p id={hintId} className="mt-5 text-[0.9375rem] text-soft">
             {t("budget.lines.hint")}
           </p>
-          <table className="mt-1 w-full">
+          <table className="amounts mt-1 w-full">
             <thead>
               <tr className="border-b-2 border-ink text-[0.9375rem] text-soft">
                 <th scope="col" className="pb-1 text-left font-medium">{t("budget.field.name")}</th>
@@ -102,8 +103,11 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
                         actions={actions}
                         hintId={hintId}
                         isOpen={open === item.id}
-                        onOpen={(next) => setOpen(next ? item.id : null)}
-                        onDeleted={onGone}
+                        unsaved={unsaved}
+                        onOpen={(next) => switchTo(next ? item.id : null)}
+                        onClose={() => show(null)}
+                        onSaved={(name) => setSaid(t("budget.saved", { name }))}
+                        onDeleted={() => onGone(t("budget.deleted", { name: item.name }))}
                       />
                     ))}
                   </tbody>
@@ -124,19 +128,26 @@ function CategoryRow({ category, items }: { category: BudgetCategory; items: Bud
   const sums = CURRENCIES.filter((currency) => items.filter((item) => item.currency === currency).length > 1).map(
     (currency) => ({ currency, ...sumsOf(items, currency) }),
   );
-  const column = (field: "planned" | "spent") =>
-    sums.map((sum) => (
-      <span key={sum.currency} className="block min-h-[1lh]">
-        {sum[field] !== null && formatMoney(sum[field], sum.currency, locale)}
-      </span>
-    ));
+  const column = (field: "planned" | "spent") => (
+    <td className="pt-5 pb-1 pl-3 text-right align-top font-semibold whitespace-nowrap tabular-nums" data-label={t(`budget.column.${field}`)}>
+      {sums.length > 0 && (
+        <span>
+          {sums.map((sum) => (
+            <span key={sum.currency} className="block min-h-[1lh]">
+              {sum[field] !== null && formatMoney(sum[field], sum.currency, locale)}
+            </span>
+          ))}
+        </span>
+      )}
+    </td>
+  );
   return (
     <tr>
       <th scope="rowgroup" className="pt-5 pb-1 text-left align-top font-semibold">
         {t(`budget.category.${category}`)}
       </th>
-      <td className="pt-5 pb-1 pl-3 text-right align-top font-semibold whitespace-nowrap tabular-nums">{column("planned")}</td>
-      <td className="pt-5 pb-1 pl-3 text-right align-top font-semibold whitespace-nowrap tabular-nums">{column("spent")}</td>
+      {column("planned")}
+      {column("spent")}
     </tr>
   );
 }
@@ -146,7 +157,10 @@ function Line({
   actions,
   hintId,
   isOpen,
+  unsaved,
   onOpen,
+  onClose,
+  onSaved,
   onDeleted,
 }: {
   item: BudgetItemDTO;
@@ -154,18 +168,19 @@ function Line({
   /** The sentence that says what a tap on the name does. */
   hintId: string;
   isOpen: boolean;
+  unsaved: boolean;
   onOpen: (open: boolean) => void;
+  onClose: () => void;
+  onSaved: (name: string) => void;
   onDeleted: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
   const name = useRef<HTMLButtonElement>(null);
   const editorId = useId();
-  const removeForm = useId();
-  const remove = useSave(actions.remove, { onSaved: onDeleted });
   const close = () => {
     name.current?.focus();
-    onOpen(false);
+    onClose();
   };
   const money = (amount: number | null) => amount !== null && formatMoney(amount, item.currency, locale);
   return (
@@ -184,27 +199,25 @@ function Line({
             {item.name}
           </button>
         </th>
-        <td className={amountClass}>{money(item.planned)}</td>
-        <td className={amountClass}>{money(item.spent)}</td>
+        <td className={amountClass} data-label={t("budget.column.planned")}>{money(item.planned)}</td>
+        <td className={amountClass} data-label={t("budget.column.spent")}>{money(item.spent)}</td>
       </tr>
       {isOpen && (
         <tr>
           <td colSpan={3} id={editorId} onKeyDown={(e) => e.key === "Escape" && close()}>
             <div className="max-w-[26rem] pt-3 pb-6">
-              <BudgetForm action={actions.update} target={{ name: "id", value: item.id }} item={item} onSaved={close} onCancel={close}>
-                {/* On the other side, away from "Save". It takes two taps to get here, so it does not ask again. */}
-                <button type="submit" form={removeForm} className={buttonClass("quiet-danger", "ml-auto")} aria-disabled={remove.pending}>
-                  {remove.pending ? t("common.deleting") : t("budget.delete")}
-                </button>
-              </BudgetForm>
-              <form id={removeForm} {...remove.form}>
-                <input type="hidden" name="id" value={item.id} />
-                {remove.state.formError && (
-                  <p role="alert" className="mt-3 font-medium text-danger">
-                    {tryTranslate(t, remove.state.formError)}
-                  </p>
-                )}
-              </form>
+              <BudgetForm
+                action={actions.update}
+                target={{ name: "id", value: item.id }}
+                item={item}
+                unsaved={unsaved}
+                onSaved={(newName) => {
+                  onSaved(newName);
+                  close();
+                }}
+                onCancel={close}
+              />
+              <DeleteLine id={item.id} action={actions.remove} onDeleted={onDeleted} />
             </div>
           </td>
         </tr>

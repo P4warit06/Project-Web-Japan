@@ -12,33 +12,39 @@ export function BudgetForm({
   action,
   target,
   item,
+  unsaved,
   onSaved,
   onCancel,
-  children,
 }: {
   action: SaveAction;
   /** The trip a new line is for, or the line that changes. */
   target: { name: "tripId" | "id"; value: string };
   item?: BudgetItemDTO;
+  /** Somebody has tried to go on without saving. */
+  unsaved: boolean;
   onSaved: (name: string) => void;
   onCancel?: () => void;
-  /** One more button, on the other side of "Save". */
-  children?: React.ReactNode;
 }) {
   const t = useT();
   const { state, pending, form } = useSave(action, { onSaved: (sent) => onSaved(String(sent.get("name")).trim()) });
   const err = useFieldError(state);
-  const val = (field: string, saved: string) => state.values?.[field] ?? saved;
-  const currency = val("currency", item?.currency ?? "JPY");
-  const amount = (field: "planned" | "spent") => val(field, item ? amountToText(item[field], item.currency) : "");
+  const was: Record<string, string> | undefined = item && {
+    name: item.name,
+    category: item.category,
+    currency: item.currency,
+    planned: amountToText(item.planned, item.currency),
+    spent: amountToText(item.spent, item.currency),
+  };
+  const val = (field: string, init = "") => state.values?.[field] ?? was?.[field] ?? init;
+  const currency = val("currency", CURRENCIES[0]);
   return (
-    <FormFrame {...form} state={state}>
+    <FormFrame {...form} state={state} was={was} keep unsaved={unsaved}>
       <input type="hidden" name={target.name} value={target.value} />
       <TextField
         name="name"
         label={t("budget.field.name")}
         placeholder={t("budget.field.namePlaceholder")}
-        defaultValue={val("name", item?.name ?? "")}
+        defaultValue={val("name")}
         maxLength={MAX_BUDGET_NAME}
         autoComplete="off"
         error={err("name")}
@@ -46,7 +52,7 @@ export function BudgetForm({
       <SelectField
         name="category"
         label={t("budget.field.category")}
-        defaultValue={val("category", item?.category ?? BUDGET_CATEGORIES[0])}
+        defaultValue={val("category", BUDGET_CATEGORIES[0])}
         options={BUDGET_CATEGORIES.map((value) => ({ value, label: t(`budget.category.${value}`) }))}
         error={err("category")}
       />
@@ -70,7 +76,7 @@ export function BudgetForm({
               label={t(`budget.column.${field}`)}
               inputMode="decimal"
               autoComplete="off"
-              defaultValue={amount(field)}
+              defaultValue={val(field)}
               error={err(field)}
             />
           ))}
@@ -86,7 +92,6 @@ export function BudgetForm({
             {t("common.cancel")}
           </button>
         )}
-        {children}
       </div>
     </FormFrame>
   );

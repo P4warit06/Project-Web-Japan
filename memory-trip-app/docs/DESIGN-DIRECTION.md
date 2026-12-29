@@ -47,7 +47,15 @@ A written page, not a messenger. Your words are set in Taviraj, the serif used f
 
 The line of the trip is the one motif. In the plan each day is a station on it, each thing to do a stop, and "Add something" the next stop, still dashed. On Home the days until the next trip are dots before the first station, one for each day. The packing list is a list on paper with pencil boxes; the tick has the colour of the trip. The budget is set like a bill: thin rules, a double line under the total, figures of equal width. Search marks the found letters like a felt pen. No cards, no progress rings, no charts.
 
-A form that saves without leaving the page (`components/ui/use-save.ts`) says what it did in words, puts the focus where you go on, and keeps everything typed when there is no connection.
+Rules for every form (`components/ui/use-save.ts`, `use-open-form.ts`):
+
+- It says what it did in words, puts the focus where you go on, and keeps everything typed when there is no connection.
+- A tap somewhere else never closes a form that holds something unsaved. "Done" saves it first.
+- Two people may have the same thing open. Only the fields you changed are written, so what your partner saved meanwhile stays. If both change the same field, the last one counts.
+- Saved twice because the first answer got lost, it is there once.
+- Deleting something that belongs to both takes a second tap in another place.
+
+When both dates of a trip move, its plan moves by the same number of days.
 
 ## Sample pictures in the demo
 

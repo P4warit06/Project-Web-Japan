@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, requiredDate, requiredText } from "@/features/common/form";
+import { idField, newIdField, requiredDate, requiredText, wasField } from "@/features/common/form";
 import { normalizeTags } from "./core";
 import { MOODS, type Mood } from "./types";
 
@@ -33,6 +33,6 @@ const base = z.object({
     }),
 });
 
-export const createMemorySchema = base.extend({ tripId: idField });
-export const updateMemorySchema = base.extend({ id: idField });
+export const createMemorySchema = base.extend({ tripId: idField, newId: newIdField });
+export const updateMemorySchema = base.extend({ id: idField, was: wasField(base) });
 export const deleteSchema = z.object({ id: idField });

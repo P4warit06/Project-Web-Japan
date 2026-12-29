@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getTripHead } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
 import { PlannerFrame } from "@/components/planner/planner-frame";
+import { RefreshOnReturn } from "@/components/ui/refresh-on-return";
 
 type Props = { children: React.ReactNode; params: Promise<{ tripId: string }> };
 
@@ -14,6 +15,7 @@ export default async function PlannerLayout({ children, params }: Props) {
   return (
     <PlannerFrame trip={trip} t={t}>
       {children}
+      <RefreshOnReturn />
     </PlannerFrame>
   );
 }

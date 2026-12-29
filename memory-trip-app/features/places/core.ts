@@ -2,6 +2,7 @@
 // prove tenant isolation. Every query is scoped through the trip's coupleSpaceId.
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
+import { onlyChanges } from "@/features/common/form-values";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
@@ -66,32 +67,42 @@ export async function listPlacesFor(
   return toPage(rows, (p) => ({ ...toPlaceDTO(p), tripTitle: p.trip.title }));
 }
 
-/** Returns the new id, or null if the trip is not in this couple space. */
+/** Returns the new id, or null if the trip is not in this couple space. `newId` comes from the form: if its first
+ *  answer got lost and the same is sent again, it is there already and not written twice. */
 export async function createPlaceFor(
   db: Db,
   coupleSpaceId: string,
   tripId: string,
   input: PlaceInput,
+  newId?: string,
 ): Promise<string | null> {
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
-    return (await tx.place.create({ data: { ...input, tripId }, select: { id: true } })).id;
+    const place = await tx.place.upsert({
+      where: { id: newId ?? "", tripId },
+      create: { ...input, id: newId, tripId },
+      update: {},
+      select: { id: true },
+    });
+    return place.id;
   });
 }
 
-/** Returns the trip id (for redirects), or null if not found in this couple space. */
+/** Returns the trip id (for redirects), or null if not found in this couple space. `was` is what the form held when
+ *  it was opened: only what differs from it is written, so that the other person's changes stay. */
 export async function updatePlaceFor(
   db: Db,
   coupleSpaceId: string,
   id: string,
   input: PlaceInput,
+  was?: PlaceInput,
 ): Promise<string | null> {
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     const place = await tx.place.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
     if (!place) return null;
-    await tx.place.update({ where: { id }, data: input });
+    await tx.place.update({ where: { id }, data: onlyChanges(input, was, ["latitude", "longitude"]) });
     return place.tripId;
   });
 }

@@ -30,7 +30,7 @@ export function SearchPageBody({
       {query.cut && <p className="mt-4 text-soft">{t("search.cut")}</p>}
       {/* Always there, so that a screen reader notices when it changes. */}
       <p role="status" className="sr-only">
-        {results && summaryOf(results, t, locale)}
+        {results && summaryOf(query, results, t, locale)}
       </p>
       <div className="mt-8">
         {results ? <SearchResults query={query} results={results} t={t} locale={locale} /> : <TagIndex tags={tags} t={t} />}

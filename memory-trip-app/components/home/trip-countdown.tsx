@@ -41,7 +41,8 @@ export function TripCountdown({ trip, t }: { trip: TripDays; t: TFunction }) {
           {trip.title}
         </Link>
       </h2>
-      <Link href={`${href}/plan`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+      {/* While travelling, straight to today and not to day 1. */}
+      <Link href={`${href}/plan${trip.state === "now" ? "#today" : ""}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
         {t(trip.state === "ahead" ? "planner.open" : "days.openPlan")}
       </Link>
     </section>

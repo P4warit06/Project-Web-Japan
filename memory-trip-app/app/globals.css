@@ -94,6 +94,14 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* What gets the focus does not stop behind the bar at the edge of the screen. */
+  scroll-padding: 1rem 0 calc(var(--tab-h) + env(safe-area-inset-bottom) + 1rem);
+}
+
+@media (min-width: 64rem) {
+  html {
+    scroll-padding: calc(var(--nav-h) + 1rem) 0 1rem;
+  }
 }
 
 body {
@@ -548,5 +556,37 @@ h3 {
   }
   50% {
     opacity: 0.45;
+  }
+}
+
+/* A table with amounts, for a phone with very large letters: each amount in a line of its own, with the words of its
+   column in front of it. Otherwise the last column would lie outside the screen. (Not in a layer, so that it wins.) */
+.amounts-box {
+  container-type: inline-size;
+}
+
+@container (max-width: 17rem) {
+  .amounts thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .amounts,
+  .amounts :is(tbody, tr, th, td) {
+    display: block;
+    padding-left: 0;
+    text-align: left;
+  }
+  .amounts td[data-label] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.75rem;
+  }
+  .amounts td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 400;
+  }
+  .amounts td:empty {
+    display: none;
   }
 }

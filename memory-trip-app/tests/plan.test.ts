@@ -3,7 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { parseForm } from "@/features/common/form";
 import { deletePlaceFor } from "@/features/places/core";
 import { createPlanItemFor, deletePlanItemFor, getPlanFor, updatePlanItemFor } from "@/features/plan/core";
-import { arrangePlan, everyDay, isTripDay, MAX_SHOWN_DAYS } from "@/features/plan/days";
+import { addDays, arrangePlan, everyDay, isTripDay, MAX_SHOWN_DAYS, movedBy } from "@/features/plan/days";
 import { createPlanItemSchema, updatePlanItemSchema } from "@/features/plan/schema";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput } from "@/features/plan/types";
 import { deleteTripFor, updateTripFor } from "@/features/trips/core";
@@ -33,6 +33,25 @@ describe("the days of a trip", () => {
     expect(everyDay(trip("2027-01-01", "2027-01-31"))).toHaveLength(MAX_SHOWN_DAYS);
     expect(everyDay(trip("2027-01-01", "2027-02-01"))).toBeNull();
     expect(everyDay(trip("0100-01-01", "9999-12-31"))).toBeNull();
+  });
+});
+
+describe("by how many days a trip has moved", () => {
+  const moved = (from: [string | null, string?], to: [string | null, string?]) => movedBy(trip(...from), trip(...to));
+
+  it("counts when both ends move the same way, also over the end of a year", () => {
+    expect(moved(["2027-04-03", "2027-04-05"], ["2027-04-10", "2027-04-12"])).toBe(7);
+    expect(moved(["2027-01-02", "2027-01-05"], ["2026-12-31", "2027-01-03"])).toBe(-2);
+    expect(moved(["2027-04-03", "2027-04-05"], ["2027-04-10", "2027-04-15"])).toBe(7); // and became longer
+    expect(moved(["2027-04-03"], ["2027-04-04"])).toBe(1);
+    expect([addDays("2028-02-28", 2), addDays("2027-01-01", -1)]).toEqual(["2028-03-01", "2026-12-31"]);
+  });
+  it("is nothing when the trip only becomes longer or shorter, or has no dates before or after", () => {
+    expect(moved(["2027-04-03", "2027-04-05"], ["2027-04-01", "2027-04-05"])).toBe(0);
+    expect(moved(["2027-04-03", "2027-04-05"], ["2027-04-03", "2027-04-09"])).toBe(0);
+    expect(moved(["2027-04-03", "2027-04-05"], ["2027-04-02", "2027-04-06"])).toBe(0);
+    expect(moved([null], ["2027-04-03"])).toBe(0);
+    expect(moved(["2027-04-03"], [null])).toBe(0);
   });
 });
 
@@ -192,14 +211,29 @@ describe("the database", () => {
     expect(await createPlanItemFor(db, space, tripId, input({ day: "2027-04-03" }))).toBe("plan.noSuchDay");
   });
 
-  it("lets a line keep its day when the dates of the trip change, but not go back to it", async () => {
+  it("lets a line keep its day when the trip becomes shorter, but not go back to it", async () => {
     const id = await add({ day: "2027-04-03" });
-    await setDates("2027-04-10", "2027-04-12");
+    await setDates("2027-04-05", "2027-04-05");
     expect(await updatePlanItemFor(db, space, id, input({ day: "2027-04-03", title: "Still here" }))).toBeNull();
     expect(await updatePlanItemFor(db, space, id, input({ day: "2027-04-04" }))).toBe("plan.noSuchDay");
     expect(await items()).toMatchObject([{ title: "Still here", day: "2027-04-03" }]);
-    expect(await updatePlanItemFor(db, space, id, input({ day: "2027-04-10" }))).toBeNull();
+    expect(await updatePlanItemFor(db, space, id, input({ day: "2027-04-05" }))).toBeNull();
     expect(await updatePlanItemFor(db, space, id, input({ day: "2027-04-03" }))).toBe("plan.noSuchDay");
+  });
+
+  it("moves with the trip: day 2 is day 2 again, ideas stay ideas, and no other trip is touched", async () => {
+    await add({ title: "Day 2", day: "2027-04-04" });
+    await add({ title: "Idea" });
+    await db.planItem.create({ data: { tripId: s.b.trip.id, title: "Other", day: new Date("2027-04-04") } });
+    const days = async () => Object.fromEntries((await db.planItem.findMany()).map((x) => [x.title, x.day?.toISOString() ?? null]));
+
+    await setDates("2028-02-28", "2028-03-01"); // over 29 February
+    expect(await days()).toEqual({ "Day 2": "2028-02-29T00:00:00.000Z", Idea: null, Other: "2027-04-04T00:00:00.000Z" });
+    await setDates("2027-04-03", "2027-04-05");
+    expect(await days()).toMatchObject({ "Day 2": "2027-04-04T00:00:00.000Z" });
+    const dates = { title: "x", description: null, startDate: new Date("2029-01-01"), endDate: new Date("2029-01-03") };
+    expect(await updateTripFor(db, s.b.space.id, tripId, dates)).toBe(false); // not their trip
+    expect(await days()).toMatchObject({ "Day 2": "2027-04-04T00:00:00.000Z" });
   });
 
   it("keeps the line when its place is deleted, and removes the lines with the trip", async () => {

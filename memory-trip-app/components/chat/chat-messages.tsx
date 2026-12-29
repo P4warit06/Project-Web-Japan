@@ -16,7 +16,7 @@ function CallButton({ line, main, t }: { line: Helpline; main?: boolean; t: TFun
 function SafetyCard({ content, t }: { content: string; t: TFunction }) {
   const [first, ...rest] = helplinesIn(content);
   return (
-    <li className="scroll-mt-4 rounded-[var(--radius-sheet)] border-2 border-accent bg-surface p-5 lg:scroll-mt-[calc(var(--nav-h)+1.5rem)]">
+    <li className="rounded-[var(--radius-sheet)] border-2 border-accent bg-surface p-5">
       <p className="text-lg font-semibold">{t("chat.safety.title")}</p>
       {first && (
         <p className="mt-2 mb-4">

@@ -6,6 +6,7 @@ import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextField, useFieldError } from "@/components/ui/fields";
+import { DeleteLine } from "./delete-line";
 import { PackingTick } from "./packing-tick";
 import { PackingWho } from "./packing-who";
 import { firstError, useSave, type SaveAction } from "@/components/ui/use-save";
@@ -39,13 +40,18 @@ export function PackingLine({
   people,
   actions,
   isOpen,
+  unsaved,
   onOpen,
+  onClose,
   onTick,
   onDeleted,
 }: Props & {
   /** Its name and person are being changed. */
   isOpen: boolean;
+  /** Somebody has tried to go on without saving. */
+  unsaved: boolean;
   onOpen: (open: boolean) => void;
+  onClose: () => void;
   /** Shows the tick at once, until the server has answered. */
   onTick: (packed: boolean) => void;
   onDeleted: () => void;
@@ -58,7 +64,7 @@ export function PackingLine({
   const carrier = people.length > 1 ? people.find((person) => person.id === item.carrierId) : undefined;
   const close = () => {
     change.current?.focus();
-    onOpen(false);
+    onClose();
   };
 
   return (
@@ -70,13 +76,15 @@ export function PackingLine({
           <input type="hidden" name="packed" value={String(!item.packed)} />
           <button type="submit" role="checkbox" aria-checked={item.packed} className={`${rowClass} cursor-pointer`}>
             <PackingTick packed={item.packed} seed={index} />
-            <span className={`${nameClass} ${item.packed ? "text-soft" : ""}`}>{item.name}</span>
-            {carrier && (
-              <span className="ml-auto max-w-[40%] shrink-0 truncate text-[0.9375rem] text-soft">
-                <span className="sr-only">{t("packing.who")}: </span>
-                {carrier.name}
-              </span>
-            )}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className={`block ${nameClass} ${item.packed ? "text-soft" : ""}`}>{item.name}</span>
+              {carrier && (
+                <span className="block text-[0.9375rem] leading-snug text-soft">
+                  <span className="sr-only">{t("packing.who")}: </span>
+                  {carrier.name}
+                </span>
+              )}
+            </span>
           </button>
         </form>
         <button
@@ -98,7 +106,7 @@ export function PackingLine({
       )}
       {isOpen && (
         <div id={editorId} className="pt-2 pb-5" onKeyDown={(e) => e.key === "Escape" && close()}>
-          <LineEditor item={item} people={people} actions={actions} onClose={close} onDeleted={onDeleted} />
+          <LineEditor item={item} people={people} actions={actions} unsaved={unsaved} onClose={close} onDeleted={onDeleted} />
         </div>
       )}
     </li>
@@ -109,17 +117,18 @@ function LineEditor({
   item,
   people,
   actions,
+  unsaved,
   onClose,
   onDeleted,
-}: Omit<Props, "index"> & { onClose: () => void; onDeleted: () => void }) {
+}: Omit<Props, "index"> & { unsaved: boolean; onClose: () => void; onDeleted: () => void }) {
   const t = useT();
   const update = useSave(actions.update, { onSaved: onClose });
-  const remove = useSave(actions.remove, { onSaved: onDeleted });
   const err = useFieldError(update.state);
-  const removeForm = useId();
+  // Somebody who is alone in the book is not asked who takes it, and nothing about that changes.
+  const was: Record<string, string> = people.length > 1 ? { name: item.name, carrierId: item.carrierId ?? "" } : { name: item.name };
   return (
     <>
-      <FormFrame {...update.form} state={update.state}>
+      <FormFrame {...update.form} state={update.state} was={was} keep unsaved={unsaved}>
         <input type="hidden" name="id" value={item.id} />
         <TextField name="name" label={t("packing.field.name")} defaultValue={item.name} maxLength={MAX_PACKING_NAME} error={err("name")} />
         <PackingWho people={people} carrierId={item.carrierId} />
@@ -130,20 +139,9 @@ function LineEditor({
           <button type="button" className={buttonClass("secondary")} onClick={onClose}>
             {t("common.cancel")}
           </button>
-          {/* On the other side, away from "Save". It takes two taps to get here, so it does not ask again. */}
-          <button type="submit" form={removeForm} className={buttonClass("quiet-danger", "ml-auto")} aria-disabled={remove.pending}>
-            {remove.pending ? t("common.deleting") : t("packing.delete")}
-          </button>
         </div>
       </FormFrame>
-      <form id={removeForm} {...remove.form}>
-        <input type="hidden" name="id" value={item.id} />
-        {remove.state.formError && (
-          <p role="alert" className="mt-3 font-medium text-danger">
-            {tryTranslate(t, remove.state.formError)}
-          </p>
-        )}
-      </form>
+      <DeleteLine id={item.id} action={actions.remove} onDeleted={onDeleted} />
     </>
   );
 }

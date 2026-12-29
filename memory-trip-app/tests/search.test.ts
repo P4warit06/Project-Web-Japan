@@ -4,7 +4,10 @@ import { searchHref } from "@/features/search/address";
 import { MAX_SHOWN, listTagsFor, searchFor } from "@/features/search/core";
 import { asksForSomething, readSearch } from "@/features/search/schema";
 import { MAX_QUERY_LENGTH, MAX_WORDS, excerpt, hasWords, readWords, splitAtWords } from "@/features/search/text";
+import { parseForm } from "@/features/common/form";
 import { PAGE_SIZE } from "@/features/common/pagination";
+import { createMemoryFor, deleteMemoryFor } from "@/features/memories/core";
+import { createMemorySchema } from "@/features/memories/schema";
 import { resetDb, seedTwoCouples, testDb } from "./support/db";
 
 // The same words in other letters. Written as numbers, because they look the same in an editor.
@@ -167,6 +170,22 @@ describe("in the database", () => {
     for (const typed of [NAM, NAM_CIRCLE_FIRST, NAM_TONE_FIRST, NAM_TONE_LAST, MAE, MAE_TWO_LETTERS, THI, THI_TONE_FIRST]) {
       expect(await titles(`water ${typed}`)).toEqual(["Water", "Water, usual"]);
     }
+  });
+  it("finds words that were saved with signs that nobody sees", async () => {
+    const form = new FormData(); // with what somebody has copied from a website
+    const fields = { tripId: seed.a.trip.id, title: "Hid\u200bden", content: "คา\u200bเฟ่\u2060 นั่ง\u00adเล่น Cafe\u0301", happenedAt: "2026-01-01T10:00", tags: "ร้าน\u200bขนม" };
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    const parsed = parseForm(createMemorySchema, form);
+    if (!parsed.ok) throw new Error("should be fine");
+    const { tripId, newId, ...input } = parsed.data;
+    const id = await createMemoryFor(db, book, tripId, input, newId);
+    for (const typed of ["คาเฟ่", "คา\u200bเฟ่", "นั่งเล่น", "café", "cafe\u0301", "ร้านขนม"]) expect(await titles(typed)).toEqual(["Hidden"]);
+    await deleteMemoryFor(db, { coupleSpaceId: book, userId: seed.a.user.id }, id!); // with its tag
+  });
+  it("shows the description of a trip only where the title does not explain why it was found", async () => {
+    expect((await search("หิมะ")).trips.items).toMatchObject([{ description: "หิมะแรก" }]);
+    expect((await search("hokkaido")).trips.items).toMatchObject([{ description: null }]);
+    expect((await search("hokkaido หิมะ")).trips.items).toMatchObject([{ description: "หิมะแรก" }]);
   });
   it("finds trips by title and description, places by name, address and note", async () => {
     expect((await search("หิมะ")).trips).toMatchObject({ total: 1, items: [{ title: "Winter in Hokkaido", placeCount: 1, memoryCount: 6 }] });

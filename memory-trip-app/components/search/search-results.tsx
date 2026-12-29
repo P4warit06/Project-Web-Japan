@@ -13,10 +13,12 @@ import { Pager } from "@/components/ui/pager";
 const KINDS = ["trips", "places", "memories"] as const;
 type Kind = (typeof KINDS)[number];
 
-/** "Found: 1 trip, 12 memories", or that there is nothing. */
-export function summaryOf(results: Results, t: TFunction, locale: Locale): string {
+/** What was asked, and "Found: 1 trip, 12 memories" or that there is nothing. With the question, because a screen
+ *  reader says nothing when two searches in a row find the same number. */
+export function summaryOf({ text, tag, mood }: SearchQuery, results: Results, t: TFunction, locale: Locale): string {
+  const asked = [text, tag && `#${tag}`, mood && t(`mood.${mood}`)].filter(Boolean).join(", ");
   const list = KINDS.filter((kind) => results[kind].total > 0).map((kind) => countLabel(t, locale, kind, results[kind].total));
-  return list.length > 0 ? t("search.found", { list: list.join(", ") }) : t("search.none");
+  return `${asked}. ${list.length > 0 ? t("search.found", { list: list.join(", ") }) : t("search.none")}`;
 }
 
 type Texts = { t: TFunction; locale: Locale };
@@ -62,7 +64,7 @@ export function SearchResults({ query, results, t, locale }: Texts & { query: Se
       {memories.isFirstPage && (
         <>
           <Group kind="trips" found={trips} t={t} locale={locale}>
-            <TripRouteList trips={trips.items} t={t} locale={locale} />
+            <TripRouteList trips={trips.items} t={t} locale={locale} words={query.words} />
           </Group>
           <Group kind="places" found={places} t={t} locale={locale}>
             <PlaceList places={places.items} t={t} showTrip headingLevel={3} />

@@ -10,8 +10,9 @@ export type SearchQuery = Words & { tag: string | null; mood: Mood | null; curso
 export type Found<T> = { total: number; items: T[] };
 
 export type SearchResults = {
-  /** Always empty when a tag or a mood is chosen: only memories have those. */
-  trips: Found<TripSummary>;
+  /** Always empty when a tag or a mood is chosen: only memories have those. `description` only where the title does
+   *  not show why the trip was found. */
+  trips: Found<TripSummary & { description: string | null }>;
   places: Found<PlaceWithTrip>;
   /** Newest first. Long texts are cut to the part where the word is. */
   memories: Found<MemoryDTO> & { nextCursor: string | null; isFirstPage: boolean };

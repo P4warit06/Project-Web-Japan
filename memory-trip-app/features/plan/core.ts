@@ -2,6 +2,7 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
+import { onlyChanges } from "@/features/common/form-values";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import type { PlaceDTO } from "@/features/places/types";
 import { isTripDay } from "./days";
@@ -44,7 +45,7 @@ const datesSelect = { startDate: true, endDate: true } as const;
 async function findProblem(
   tx: Prisma.TransactionClient,
   trip: { id: string; startDate: Date | null; endDate: Date | null },
-  input: PlanItemInput,
+  input: Partial<PlanItemInput>,
   keptDay: string | null = null,
 ): Promise<PlanProblem | null> {
   const dates = { startDate: dayOf(trip.startDate), endDate: dayOf(trip.endDate) };
@@ -54,35 +55,43 @@ async function findProblem(
   return place ? null : "plan.noSuchPlace";
 }
 
-const toRow = ({ day, ...rest }: PlanItemInput) => ({ ...rest, day: day ? new Date(day) : null });
+const toDate = (day: string | null) => day && new Date(day);
 
-/** Returns null when it is saved. */
+/** Returns null when it is saved. `newId`: see `createPlaceFor`. */
 export async function createPlanItemFor(
   db: Db,
   coupleSpaceId: string,
   tripId: string,
   input: PlanItemInput,
+  newId?: string,
 ): Promise<PlanProblem | null> {
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     const trip = await tx.trip.findFirst({
       where: { id: tripId, coupleSpaceId },
-      select: { id: true, ...datesSelect, _count: { select: { plan: true } } },
+      select: { id: true, ...datesSelect, _count: { select: { plan: { where: { id: { not: newId } } } } } },
     });
     if (!trip) return "errors.notFound";
     if (trip._count.plan >= MAX_PLAN_ITEMS) return "plan.full";
     const problem = await findProblem(tx, trip, input);
-    if (!problem) await tx.planItem.create({ data: { ...toRow(input), tripId }, select: { id: true } });
-    return problem;
+    if (problem) return problem;
+    await tx.planItem.upsert({
+      where: { id: newId ?? "", tripId },
+      create: { ...input, day: toDate(input.day), id: newId, tripId },
+      update: {},
+      select: { id: true },
+    });
+    return null;
   });
 }
 
-/** Returns null when it is saved. A line may keep a day that the trip no longer has. */
+/** Returns null when it is saved. A line may keep a day that the trip no longer has. `was`: see `updatePlaceFor`. */
 export async function updatePlanItemFor(
   db: Db,
   coupleSpaceId: string,
   id: string,
   input: PlanItemInput,
+  was?: PlanItemInput,
 ): Promise<PlanProblem | null> {
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
@@ -91,9 +100,15 @@ export async function updatePlanItemFor(
       select: { day: true, trip: { select: { id: true, ...datesSelect } } },
     });
     if (!item) return "errors.notFound";
-    const problem = await findProblem(tx, item.trip, input, dayOf(item.day));
-    if (!problem) await tx.planItem.update({ where: { id }, data: toRow(input), select: { id: true } });
-    return problem;
+    const { day, ...changes } = onlyChanges(input, was);
+    const problem = await findProblem(tx, item.trip, { day, ...changes }, dayOf(item.day));
+    if (problem) return problem;
+    await tx.planItem.update({
+      where: { id },
+      data: { ...changes, day: day === undefined ? undefined : toDate(day) },
+      select: { id: true },
+    });
+    return null;
   });
 }
 

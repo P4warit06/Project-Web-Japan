@@ -8,7 +8,7 @@ import { PAGE_SIZE } from "@/features/common/pagination";
 import { memorySelect, toMemoryDTO } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import { summarySelect, toTripSummary, tripOrder } from "@/features/trips/core";
-import { excerpt, type Word } from "./text";
+import { excerpt, foundIn, type Word } from "./text";
 import type { SearchQuery, SearchResults } from "./types";
 
 /** Trips and places have no pages here: one more word is quicker than turning pages. */
@@ -44,10 +44,13 @@ async function findTrips(db: Db, coupleSpaceId: string, words: Word[]): Promise<
     ORDER BY t."startDate" DESC NULLS LAST, t."createdAt" DESC, t."id" DESC`);
   const rows = await db.trip.findMany({
     where: { id: { in: ids.slice(0, MAX_SHOWN) }, coupleSpaceId },
-    select: summarySelect,
+    select: { ...summarySelect, description: true },
     orderBy: [...tripOrder],
   });
-  return { total: ids.length, items: rows.map(toTripSummary) };
+  return {
+    total: ids.length,
+    items: rows.map((row) => ({ ...toTripSummary(row), description: foundIn(row.title, row.description, words) })),
+  };
 }
 
 async function findPlaces(db: Db, coupleSpaceId: string, words: Word[]): Promise<SearchResults["places"]> {

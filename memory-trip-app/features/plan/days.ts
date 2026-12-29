@@ -21,9 +21,19 @@ export function isTripDay(trip: Dates, day: string): boolean {
   return span !== null && day >= span.first && day <= span.last;
 }
 
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
+
 /** 1 for the first day of the trip. */
-function dayNumber(first: string, day: string): number {
-  return (Date.parse(day) - Date.parse(first)) / DAY_MS + 1;
+const dayNumber = (first: string, day: string) => daysBetween(first, day) + 1;
+
+export const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
+
+/** By how many days the whole trip has moved. 0 if it only became longer or shorter at one end. */
+export function movedBy(before: Dates, after: Dates): number {
+  const [was, is] = [tripSpan(before), tripSpan(after)];
+  if (!was || !is) return 0;
+  const first = daysBetween(was.first, is.first);
+  return first * daysBetween(was.last, is.last) > 0 ? first : 0;
 }
 
 /** Every day of the trip, or null if there are too many to show. */
@@ -32,8 +42,7 @@ export function everyDay(trip: Dates): string[] | null {
   if (!span) return [];
   const length = dayNumber(span.first, span.last);
   if (length > MAX_SHOWN_DAYS) return null;
-  const first = Date.parse(span.first);
-  return Array.from({ length }, (_, i) => new Date(first + i * DAY_MS).toISOString().slice(0, 10));
+  return Array.from({ length }, (_, i) => addDays(span.first, i));
 }
 
 export type PlanDay = { day: string; number: number; items: PlanItemDTO[] };

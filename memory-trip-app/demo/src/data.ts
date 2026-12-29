@@ -8,9 +8,9 @@ import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
-import { isTripDay } from "@/features/plan/days";
+import { addDays, isTripDay, movedBy } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "@/features/plan/types";
-import { excerpt, hasWords } from "@/features/search/text";
+import { excerpt, foundIn, hasWords } from "@/features/search/text";
 import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 
@@ -161,7 +161,7 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
     .filter((m) => hasWords([m.title, m.tripTitle, m.content, ...m.tags], words))
     .map((m) => ({ ...m, content: excerpt(m.content, words) }));
   return {
-    trips: all(trips.map((t) => summary(s, t))),
+    trips: all(trips.map((t) => ({ ...summary(s, t), description: foundIn(t.title, t.description, words) }))),
     places: all(places),
     memories: { ...all(memories), nextCursor: null, isFirstPage: true },
   };
@@ -251,15 +251,16 @@ export function createTrip(s: DemoState, input: TripInput, { id, now }: Stamp): 
   return { ...s, trips: [...s.trips, trip] };
 }
 
+/** When the whole trip moves, its plan moves with it. */
 export function updateTrip(s: DemoState, id: string, input: TripInput): DemoState | null {
-  if (!s.trips.some((t) => t.id === id)) return null;
+  const trip = s.trips.find((t) => t.id === id);
+  if (!trip) return null;
+  const dates = { startDate: dateOnly(input.startDate), endDate: dateOnly(input.endDate) };
+  const days = movedBy(trip, dates);
   return {
     ...s,
-    trips: s.trips.map((t) =>
-      t.id === id
-        ? { ...t, title: input.title, description: input.description, startDate: dateOnly(input.startDate), endDate: dateOnly(input.endDate) }
-        : t,
-    ),
+    trips: s.trips.map((t) => (t.id === id ? { ...t, title: input.title, description: input.description, ...dates } : t)),
+    plan: s.plan.map((x) => (x.tripId === id && x.day ? { ...x, day: addDays(x.day, days) } : x)),
   };
 }
 
@@ -474,11 +475,18 @@ const isImageUrl = (v: unknown) =>
   typeof v === "string" &&
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
-/** Accepts saved data only if it looks right. Anything else (old version, hand-edited,
+/** Version 2 had no planner yet. What somebody has written there stays. */
+function withPlanner(raw: object): Partial<DemoState> {
+  const s = raw as Partial<DemoState>;
+  if ((s.version as number) !== 2 || !isArr(s.trips)) return s;
+  return { ...s, version: STATE_VERSION, trips: s.trips.map((t) => ({ ...t, satangPer100Yen: null })), plan: [], packing: [], budget: [] };
+}
+
+/** Accepts saved data only if it looks right. Anything else (older version, hand-edited,
  *  corrupted) returns null and the caller starts again from the sample data. */
 export function parseState(raw: unknown): DemoState | null {
   if (!raw || typeof raw !== "object") return null;
-  const s = raw as Partial<DemoState>;
+  const s = withPlanner(raw);
   if (s.version !== STATE_VERSION || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) {
     return null;
   }

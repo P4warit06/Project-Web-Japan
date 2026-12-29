@@ -20,8 +20,8 @@ export async function addBudgetItemAction(_prev: FormState, formData: FormData):
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(addSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { tripId, ...input } = parsed.data;
-  const result = await addBudgetItemFor(db, coupleSpaceId, tripId, input);
+  const { tripId, newId, ...input } = parsed.data;
+  const result = await addBudgetItemFor(db, coupleSpaceId, tripId, input, newId);
   if (result === "full") return { ok: false, formError: "errors.budgetFull" };
   return result === "added" ? saved() : NOT_FOUND;
 }
@@ -31,8 +31,8 @@ export async function updateBudgetItemAction(_prev: FormState, formData: FormDat
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(updateSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { id, ...input } = parsed.data;
-  return (await updateBudgetItemFor(db, coupleSpaceId, id, input)) ? saved() : NOT_FOUND;
+  const { id, was, ...input } = parsed.data;
+  return (await updateBudgetItemFor(db, coupleSpaceId, id, input, was)) ? saved() : NOT_FOUND;
 }
 
 /** Field: id. */

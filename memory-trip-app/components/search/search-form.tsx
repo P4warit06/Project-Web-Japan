@@ -23,19 +23,16 @@ export function SearchForm({ query, tags }: { query: Pick<SearchQuery, "text" | 
         <label htmlFor="q" className="font-medium">
           {t("search.box")}
         </label>
-        <div className="flex gap-2">
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={query.text}
-            maxLength={MAX_QUERY_LENGTH}
-            autoComplete="off"
-            enterKeyHint="search"
-            className="control min-w-0"
-          />
-          <SubmitButton label={t("search.title")} pendingLabel={t("search.pending")} className="shrink-0" />
-        </div>
+        <input
+          id="q"
+          name="q"
+          type="search"
+          defaultValue={query.text}
+          maxLength={MAX_QUERY_LENGTH}
+          autoComplete="off"
+          enterKeyHint="search"
+          className="control"
+        />
       </div>
       <fieldset>
         <legend className="mb-2 text-soft">{t("search.only")}</legend>
@@ -56,6 +53,8 @@ export function SearchForm({ query, tags }: { query: Pick<SearchQuery, "text" | 
           />
         </div>
       </fieldset>
+      {/* Below everything that it sends: next to the box, the two lists looked as if they did nothing. */}
+      <SubmitButton label={t("search.title")} pendingLabel={t("search.pending")} className="sm:self-start" />
     </Form>
   );
 }

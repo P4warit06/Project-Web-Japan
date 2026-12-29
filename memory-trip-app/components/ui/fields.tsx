@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { tryTranslate } from "@/lib/i18n";
+import { WAS } from "@/features/common/form-values";
 import type { FormState } from "@/features/common/types";
 import { useT } from "@/components/i18n/locale-provider";
 
@@ -106,7 +107,7 @@ export function SelectField(
   return (
     <Shell name={name} label={label} hint={hint} optional={optional} error={error}>
       <select
-        // After an error React puts a select back to its first default, not to what was sent. A new one starts right.
+        // React does not follow a new default value of a select, so it gets a new one.
         key={defaultValue}
         id={name}
         name={name}
@@ -130,12 +131,19 @@ export function FormFrame({
   action,
   onSubmit,
   state,
+  was,
+  keep,
+  unsaved,
   children,
 }: {
   action: (formData: FormData) => void;
-  /** For forms that save without leaving the page (./use-save.ts). */
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
   state: FormState;
+  /** For changing something: what the fields hold at first. Only what differs from it is saved (`onlyChanges`). */
+  was?: Record<string, string>;
+  /** Do not close it while it holds something unsaved (`useOpenForm`), and say so if somebody has tried. */
+  keep?: boolean;
+  unsaved?: boolean;
   children: React.ReactNode;
 }) {
   const t = useT();
@@ -146,14 +154,16 @@ export function FormFrame({
     const bad = ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
     bad?.focus();
   }, [hasError, state]);
+  const message = state.formError ? tryTranslate(t, state.formError) : unsaved && t("form.unsaved");
   return (
-    <form ref={ref} action={action} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-      {state.formError && (
+    <form ref={ref} action={action} onSubmit={onSubmit} noValidate data-keep={keep} className="flex flex-col gap-5">
+      {was && <input type="hidden" name={WAS} value={JSON.stringify(was)} />}
+      {message && (
         <p
           role="alert"
           className="rounded-[var(--radius-control)] border border-danger px-4 py-3 font-medium text-danger"
         >
-          {tryTranslate(t, state.formError)}
+          {message}
         </p>
       )}
       {children}

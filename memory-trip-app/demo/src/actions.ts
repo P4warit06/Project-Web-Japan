@@ -1,7 +1,7 @@
 // Form handlers of the demo. Same contract as the real Server Actions (features/*/actions.ts)
 // and the SAME validation (the real zod schemas), but they write to the browser store.
 import * as budgetForms from "@/features/budget/schema";
-import { idField, parseForm, rawFormValues } from "@/features/common/form";
+import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
@@ -16,6 +16,7 @@ import { chatStore } from "./chat-store";
 import * as data from "./data";
 import { navigate } from "./router";
 import { demoStore, localeStore } from "./store";
+import { demoText } from "./strings";
 
 const stamp = () => ({ id: newId(), now: new Date().toISOString() });
 
@@ -23,13 +24,25 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 
-const STORAGE_FULL: FormState = { ok: false, formError: "errors.uploadFailed" };
+/** An error is the key of a text, and a text that is no key is shown as it is. */
+export const storageFull = () => demoText[localeStore.get()].storageFull;
+const full = (): FormState => ({ ok: false, formError: storageFull() });
 const NOT_FOUND: FormState = { ok: false, formError: "errors.notFound" };
+
+/** The forms also send what a server needs when an answer gets lost or two people write at once. Here is neither. */
+function parseForm<T extends object>(schema: z.ZodType<T>, formData: FormData) {
+  const parsed = parseServerForm(schema, formData);
+  if (!parsed.ok) return parsed;
+  const data: T & { newId?: unknown; was?: unknown } = parsed.data;
+  delete data.newId;
+  delete data.was;
+  return { ok: true as const, data: data as Omit<T, "newId" | "was"> };
+}
 
 /** Saves `next` and goes to `to`. Returns an error state if it could not be saved. */
 function finish(next: data.DemoState | null, to: string): FormState {
   if (!next) return NOT_FOUND;
-  if (!demoStore.commit(next)) return STORAGE_FULL;
+  if (!demoStore.commit(next)) return full();
   navigate(to);
   return { ok: true };
 }
@@ -103,7 +116,7 @@ export async function deleteMemoryAction(formData: FormData): Promise<void> {
 /** Saves the plan without leaving the page. `next` may also be the reason why a line can not be saved. */
 function savePlan(next: data.DemoState | string, formData: FormData): FormState {
   if (typeof next === "string") return { ok: false, formError: next, values: rawFormValues(formData) };
-  return demoStore.commit(next) ? { ok: true } : { ...STORAGE_FULL, values: rawFormValues(formData) };
+  return demoStore.commit(next) ? { ok: true } : { ...full(), values: rawFormValues(formData) };
 }
 
 export async function createPlanItemAction(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
@@ -157,7 +170,7 @@ const PROBLEMS = { ...PACKING_PROBLEMS, budgetFull: "errors.budgetFull" };
 
 function save(next: data.DemoState | keyof typeof PROBLEMS): FormState {
   if (typeof next === "string") return { ok: false, formError: PROBLEMS[next] };
-  return demoStore.commit(next) ? { ok: true } : STORAGE_FULL;
+  return demoStore.commit(next) ? { ok: true } : full();
 }
 
 export async function addPackingItemsAction(_prev: FormState, formData: FormData): Promise<FormState> {

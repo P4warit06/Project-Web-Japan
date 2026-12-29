@@ -2,6 +2,7 @@
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { onlyChanges } from "@/features/common/form-values";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import { deletePhotoRows } from "@/features/media/files";
@@ -9,6 +10,7 @@ import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
 import { thumbUrl } from "@/features/media/urls";
 import { memorySelect, pruneUnusedTags, toMemoryDTO } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
+import { movedBy } from "@/features/plan/days";
 import type { TripDetail, TripHead, TripSummary } from "./types";
 
 export type TripInput = {
@@ -19,6 +21,11 @@ export type TripInput = {
 };
 
 export const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+const toDates = ({ startDate, endDate }: Pick<TripInput, "startDate" | "endDate">) => ({
+  startDate: dateOnly(startDate),
+  endDate: dateOnly(endDate),
+});
 
 export const summarySelect = {
   id: true,
@@ -113,30 +120,46 @@ export async function getTripHeadFor(db: Db, coupleSpaceId: string, tripId: stri
     where: { id: tripId, coupleSpaceId },
     select: { id: true, title: true, startDate: true, endDate: true },
   });
-  return t && { ...t, startDate: dateOnly(t.startDate), endDate: dateOnly(t.endDate) };
+  return t && { ...t, ...toDates(t) };
 }
 
+/** Returns the new id. `newId`: see `createPlaceFor`. */
 export async function createTripFor(
   db: Db,
   coupleSpaceId: string,
   input: TripInput,
+  newId?: string,
 ): Promise<string> {
-  const trip = await db.trip.create({
-    data: { ...input, coupleSpaceId },
+  const trip = await db.trip.upsert({
+    where: { id: newId ?? "", coupleSpaceId },
+    create: { ...input, id: newId, coupleSpaceId },
+    update: {},
     select: { id: true },
   });
   return trip.id;
 }
 
-/** Returns false if the trip is not in this couple space. */
+/** Returns false if the trip is not in this couple space. When the whole trip moves, its plan moves with it: what
+ *  was on day 2 is on day 2 again. `was`: see `updatePlaceFor`. */
 export async function updateTripFor(
   db: Db,
   coupleSpaceId: string,
   id: string,
   input: TripInput,
+  was?: TripInput,
 ): Promise<boolean> {
-  const { count } = await db.trip.updateMany({ where: { id, coupleSpaceId }, data: input });
-  return count > 0;
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const trip = await tx.trip.findFirst({ where: { id, coupleSpaceId }, select: { startDate: true, endDate: true } });
+    if (!trip) return false;
+    const changes = onlyChanges(input, was, ["startDate", "endDate"]);
+    await tx.trip.update({ where: { id }, data: changes, select: { id: true } });
+    const days = movedBy(toDates(trip), toDates({ ...trip, ...changes }));
+    if (days !== 0) {
+      await tx.$executeRaw`UPDATE "PlanItem" SET "day" = "day" + make_interval(days => ${days}::int) WHERE "tripId" = ${id}`;
+    }
+    return true;
+  });
 }
 
 /** Deletes the trip with its places, memories and photos. False if not in this couple space. */

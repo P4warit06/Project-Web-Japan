@@ -13,7 +13,8 @@ export async function createTripAction(_prev: FormState, formData: FormData): Pr
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(createTripSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const id = await createTripFor(db, coupleSpaceId, parsed.data);
+  const { newId, ...input } = parsed.data;
+  const id = await createTripFor(db, coupleSpaceId, input, newId);
   redirect(`/trips/${id}`);
 }
 
@@ -22,8 +23,8 @@ export async function updateTripAction(_prev: FormState, formData: FormData): Pr
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(updateTripSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { id, ...input } = parsed.data;
-  const found = await updateTripFor(db, coupleSpaceId, id, input);
+  const { id, was, ...input } = parsed.data;
+  const found = await updateTripFor(db, coupleSpaceId, id, input, was);
   if (!found) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${id}`);
 }

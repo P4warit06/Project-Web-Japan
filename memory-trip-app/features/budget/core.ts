@@ -1,6 +1,7 @@
 // Budget data logic (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
+import { onlyChanges } from "@/features/common/form-values";
 import {
   BUDGET_CATEGORIES,
   CURRENCIES,
@@ -32,29 +33,50 @@ export async function getBudgetFor(db: Db, coupleSpaceId: string, tripId: string
   return trip && { items: trip.budget.map(toBudgetItemDTO), satangPer100Yen: trip.satangPer100Yen };
 }
 
+/** `newId`: see `createPlaceFor`. */
 export async function addBudgetItemFor(
   db: Db,
   coupleSpaceId: string,
   tripId: string,
   input: BudgetItemInput,
+  newId?: string,
 ): Promise<"added" | "notFound" | "full"> {
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId); // also: two people adding at once cannot both take the last place
     const trip = await tx.trip.findFirst({
       where: { id: tripId, coupleSpaceId },
-      select: { _count: { select: { budget: true } } },
+      select: { _count: { select: { budget: { where: { id: { not: newId } } } } } },
     });
     if (!trip) return "notFound";
     if (trip._count.budget >= MAX_BUDGET_ITEMS) return "full";
-    await tx.budgetItem.create({ data: { ...input, tripId } });
+    await tx.budgetItem.upsert({
+      where: { id: newId ?? "", tripId },
+      create: { ...input, id: newId, tripId },
+      update: {},
+      select: { id: true },
+    });
     return "added";
   });
 }
 
-/** False if the line is not in this couple space. */
-export async function updateBudgetItemFor(db: Db, coupleSpaceId: string, id: string, input: BudgetItemInput): Promise<boolean> {
-  const { count } = await db.budgetItem.updateMany({ where: { id, trip: { coupleSpaceId } }, data: input });
-  return count > 0;
+/** False if the line is not in this couple space. `was`: see `updatePlaceFor`. */
+export async function updateBudgetItemFor(
+  db: Db,
+  coupleSpaceId: string,
+  id: string,
+  input: BudgetItemInput,
+  was?: BudgetItemInput,
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const item = await tx.budgetItem.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { currency: true } });
+    if (!item) return false;
+    const { currency, planned, spent } = input;
+    // Amounts belong to their currency: a new one next to an old one in another currency would be nonsense.
+    const money = item.currency === currency ? {} : { currency, planned, spent };
+    await tx.budgetItem.update({ where: { id }, data: { ...onlyChanges(input, was), ...money }, select: { id: true } });
+    return true;
+  });
 }
 
 /** False if the line is not in this couple space. */

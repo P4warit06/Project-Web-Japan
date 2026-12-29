@@ -24,7 +24,7 @@ export function BudgetView({
 }) {
   const { items, satangPer100Yen } = budget;
   return (
-    <div className="flex flex-col gap-10">
+    <div className="amounts-box flex flex-col gap-10">
       {items.length > 0 && (
         <section aria-labelledby="budget-sums">
           <h2 id="budget-sums" className="mb-1 text-lg font-semibold">

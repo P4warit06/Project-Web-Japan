@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { initialPlanState, type PlanFormState, type PlanItemDTO } from "@/features/plan/types";
+import type { PlanItemDTO } from "@/features/plan/types";
 import { useT } from "@/components/i18n/locale-provider";
-import { buttonClass } from "@/components/ui/button";
-import { useFormAction } from "@/components/ui/use-save";
+import { useOpenForm } from "@/components/ui/use-open-form";
 import { AddForm, EditForm, type DayChoice, type PlanAction } from "./plan-form";
 import { AddLink, PlanLine, timetable } from "./plan-line";
 
@@ -22,11 +21,8 @@ export type PlanSection = {
 
 export type PlanActions = { create: PlanAction; update: PlanAction; remove: PlanAction };
 
-/** At most one form is open. For a line it remembers where that line was, and what the last answers of the
- *  server were then: those belong to an earlier line. */
-type Open =
-  | { form: "add"; section: string }
-  | { form: "edit"; section: string; id: string; index: number; before?: PlanFormState[] };
+/** At most one form is open. For a line it remembers where that line was. */
+type Open = { form: "add"; section: string } | { form: "edit"; section: string; id: string; index: number };
 
 /** Says what became of a line that is no longer in its place. */
 type Note = { section: string; index: number; text: string };
@@ -42,18 +38,6 @@ function openFromAddress(sections: PlanSection[], adding?: string, editing?: str
     if (index >= 0) return { form: "edit", section: key, id: items[index].id, index };
   }
   return null;
-}
-
-/** useFormAction for a form that is gone as soon as it is saved. `onSaved` runs while rendering, not in an
- *  effect, so that it also works for a page that was sent without JavaScript. */
-function useSaving(action: PlanAction, onSaved: (state: PlanFormState) => void) {
-  const [state, formAction] = useFormAction(action, initialPlanState);
-  const [seen, setSeen] = useState<PlanFormState>(initialPlanState);
-  if (state !== seen) {
-    setSeen(state);
-    if (state.ok) onSaved(state);
-  }
-  return [state, formAction] as const;
 }
 
 /** The sections of the plan with their forms. The links that open a form have an address of their own, so they
@@ -76,7 +60,7 @@ export function PlanBoard({
   editing?: string;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(() => openFromAddress(sections, adding, editing));
+  const { list, open, unsaved, show, switchTo } = useOpenForm(() => openFromAddress(sections, adding, editing));
   const [note, setNote] = useState<Note | null>(null);
   const [focus, setFocus] = useState<{ id: string } | null>(null);
 
@@ -86,68 +70,50 @@ export function PlanBoard({
   }, [focus]);
 
   const close = (focusId: string) => {
-    setOpen(null);
+    show(null);
     setFocus({ id: focusId });
   };
-  /** The line has left its place: a sentence there says why, and takes the focus. */
-  const leave = (text: string) => {
-    if (open?.form !== "edit") return;
-    setNote({ section: open.section, index: open.index, text });
-    close(NOTE_ID);
-  };
 
-  const [updated, update] = useSaving(actions.update, ({ saved }) => {
-    if (open?.form !== "edit" || !saved) return;
-    const target = sections.find((section) => section.day === saved.day);
-    if (!target || target.key === open.section) close(lineId(open.id));
-    else leave(t("plan.moved", { title: saved.title, section: target.label }));
-  });
-  const [removed, remove] = useSaving(actions.remove, () => leave(t("plan.deleted")));
-
-  const answer = (state: PlanFormState) =>
-    open?.form === "edit" && open.before?.includes(state) ? initialPlanState : state;
-
-  const show = (next: Open) => (event: React.MouseEvent) => {
+  const openLink = (next: Open) => (event: React.MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return; // a new tab is the browser's business
     event.preventDefault();
-    setOpen(next);
-    setNote(null);
+    if (switchTo(next)) setNote(null);
   };
-  const closeLink = (label: string, focusId: string) => (
-    <a
-      href="?"
-      className={buttonClass("secondary")}
-      onClick={(event) => {
-        event.preventDefault();
-        close(focusId);
-      }}
-    >
-      {label}
-    </a>
-  );
 
-  const renderItem = (section: PlanSection, item: PlanSection["items"][number], index: number) => (
-    <li key={item.id}>
-      {open?.form === "edit" && open.id === item.id ? (
+  const renderItem = (section: PlanSection, item: PlanSection["items"][number], index: number) => {
+    if (open?.form !== "edit" || open.id !== item.id) {
+      const onOpen = openLink({ form: "edit", section: section.key, id: item.id, index });
+      return (
+        <li key={item.id}>
+          <PlanLine item={item} t={t} onOpen={onOpen} />
+        </li>
+      );
+    }
+    /** The line has left its place: a sentence there says why, and takes the focus. */
+    const leave = (text: string) => {
+      setNote({ section: section.key, index, text });
+      close(NOTE_ID);
+    };
+    return (
+      <li key={item.id}>
         <EditForm
-          update={update}
-          remove={remove}
-          state={answer(updated)}
-          problem={answer(removed).formError}
+          update={actions.update}
+          remove={actions.remove}
           item={item}
           dayChoice={dayChoice}
           places={places}
-          closeLink={closeLink(t("common.cancel"), lineId(item.id))}
+          unsaved={unsaved}
+          onSaved={({ title, day }) => {
+            const target = sections.find((other) => other.day === day);
+            if (!target || target.key === section.key) close(lineId(item.id));
+            else leave(t("plan.moved", { title, section: target.label }));
+          }}
+          onDeleted={() => leave(t("planner.deleted"))}
+          onClose={() => close(lineId(item.id))}
         />
-      ) : (
-        <PlanLine
-          item={item}
-          t={t}
-          onOpen={show({ form: "edit", section: section.key, id: item.id, index, before: [updated, removed] })}
-        />
-      )}
-    </li>
-  );
+      </li>
+    );
+  };
 
   const noteText = note && (
     <div className={timetable}>
@@ -160,14 +126,14 @@ export function PlanBoard({
   const noteIsHomeless = note && !sections.some((section) => section.key === note.section);
 
   return (
-    <>
+    <div ref={list}>
       {noteIsHomeless && <div className="mb-4">{noteText}</div>}
       {sections.map((section, i) => {
         const rows = section.items.map((item, index) => renderItem(section, item, index));
         if (note?.section === section.key) rows.splice(note.index, 0, <li key={NOTE_ID}>{noteText}</li>);
         const List = section.day ? "ol" : "ul"; // ideas have no order yet
         return (
-          <section key={section.key} aria-labelledby={`plan-${section.key}`} className="relative pb-8">
+          <section key={section.key} id={section.isToday ? "today" : undefined} aria-labelledby={`plan-${section.key}`} className="relative pb-8">
             {section.day && <Track last={!sections[i + 1]?.day} />}
             <div className={timetable}>
               <Station day={section.day} isToday={section.isToday} />
@@ -192,7 +158,8 @@ export function PlanBoard({
                   label={`${t("plan.add")}: ${section.label}`}
                   dayChoice={section.day === null && !Array.isArray(dayChoice) ? dayChoice : undefined}
                   places={places}
-                  closeLink={closeLink(t("plan.done"), addId(section.key))}
+                  unsaved={unsaved}
+                  onClose={() => close(addId(section.key))}
                 />
               ) : (
                 <AddLink
@@ -200,13 +167,13 @@ export function PlanBoard({
                   section={section.key}
                   sectionLabel={section.label}
                   t={t}
-                  onOpen={show({ form: "add", section: section.key })}
+                  onOpen={openLink({ form: "add", section: section.key })}
                 />
               ))}
           </section>
         );
       })}
-    </>
+    </div>
   );
 }
 

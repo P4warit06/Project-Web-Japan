@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, optionalDate, optionalText, requiredText } from "@/features/common/form";
+import { idField, newIdField, optionalDate, optionalText, requiredText, wasField } from "@/features/common/form";
 
 const base = z.object({
   title: requiredText(120),
@@ -14,6 +14,6 @@ const endAfterStart = (v: { startDate: Date | null; endDate: Date | null }, ctx:
   }
 };
 
-export const createTripSchema = base.superRefine(endAfterStart);
-export const updateTripSchema = base.extend({ id: idField }).superRefine(endAfterStart);
+export const createTripSchema = base.extend({ newId: newIdField }).superRefine(endAfterStart);
+export const updateTripSchema = base.extend({ id: idField, was: wasField(base) }).superRefine(endAfterStart);
 export const deleteSchema = z.object({ id: idField });

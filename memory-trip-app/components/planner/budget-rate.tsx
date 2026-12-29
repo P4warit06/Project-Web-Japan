@@ -32,7 +32,8 @@ export function BudgetRate({
         {t(isSet ? "budget.rate.change" : "budget.rate.open")}
       </summary>
       <div className="max-w-[26rem] pt-2 pb-4">
-        <FormFrame {...form} state={state}>
+        {/* A new field when the other person has set another rate: this one would write the old rate back. */}
+        <FormFrame key={satangPer100Yen} {...form} state={state}>
           <input type="hidden" name="tripId" value={tripId} />
           <TextField
             name="rate"

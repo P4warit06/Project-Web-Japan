@@ -61,8 +61,8 @@ export async function updatePackingItemAction(_prev: FormState, formData: FormDa
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(updateSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { id, ...input } = parsed.data;
-  const result = await updatePackingItemFor(db, coupleSpaceId, id, input);
+  const { id, was, ...input } = parsed.data;
+  const result = await updatePackingItemFor(db, coupleSpaceId, id, input, was);
   return result === "saved" ? saved() : problem(result);
 }
 

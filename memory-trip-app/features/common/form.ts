@@ -1,7 +1,8 @@
 // Helpers shared by Server Actions: FormData -> validated data, zod errors -> i18n keys.
 // Pure (no server-only) so it can be unit-tested.
 import { z } from "zod";
-import { rawFormValues } from "./form-values";
+import { cleanText } from "@/lib/clean-text";
+import { rawFormValues, textValues } from "./form-values";
 import type { FormState } from "./types";
 
 export { rawFormValues };
@@ -23,8 +24,7 @@ export function parseForm<T>(
   schema: z.ZodType<T>,
   formData: FormData,
 ): { ok: true; data: T } | { ok: false; state: FormState } {
-  const values = rawFormValues(formData);
-  const result = schema.safeParse(values);
+  const result = schema.safeParse(textValues(formData));
   if (result.success) return { ok: true, data: result.data };
 
   const fieldErrors: Record<string, string> = {};
@@ -36,7 +36,7 @@ export function parseForm<T>(
     ok: false,
     state: {
       ok: false,
-      values,
+      values: rawFormValues(formData),
       fieldErrors,
       formError: Object.keys(fieldErrors).length ? undefined : "errors.invalid",
     },
@@ -45,12 +45,13 @@ export function parseForm<T>(
 
 // ---- reusable field schemas -------------------------------------------------
 
-export const requiredText = (max: number) => z.string().trim().min(1).max(max);
+export const requiredText = (max: number) => z.string().overwrite(cleanText).trim().min(1).max(max);
 
 /** Optional text; empty string becomes null. */
 export const optionalText = (max: number) =>
   z
     .string()
+    .overwrite(cleanText)
     .trim()
     .max(max)
     .optional()
@@ -61,6 +62,22 @@ export const idField = z
   .min(1)
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
+
+/** The id somebody's browser has made for a new thing. Without a usable one, the database makes it. */
+export const newIdField = z.uuid().optional().catch(undefined);
+
+/** Reads the hidden field `was` with the rules of the form itself. Unreadable: as if it were not there. */
+export const wasField = <T>(form: z.ZodType<T>) =>
+  z
+    .string()
+    .optional()
+    .transform((json): T | undefined => {
+      try {
+        return form.safeParse(JSON.parse(json ?? "")).data;
+      } catch {
+        return undefined;
+      }
+    });
 
 /** An id in an address (`?cursor=…`). Anything that cannot be one counts as absent: PostgreSQL refuses some
  *  signs, and that would be an error page. */

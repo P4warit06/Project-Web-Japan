@@ -1,36 +1,22 @@
 "use client";
 
-import { unstable_rethrow } from "next/navigation";
-import { useActionState, useEffect, useReducer, useState, useTransition } from "react";
-import { rawFormValues } from "@/features/common/form-values";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
+import { useActionState, useEffect, useReducer, useRef, useState, useTransition } from "react";
+import { NEW_ID, rawFormValues, textValues } from "@/features/common/form-values";
 import { initialFormState, type FormState } from "@/features/common/types";
 
-export type SaveAction = (prev: FormState, formData: FormData) => Promise<FormState>;
+export type SaveAction<S extends FormState = FormState> = (prev: S, formData: FormData) => Promise<S>;
 
-/** Without a connection an action throws, and the error page would take the place of the form and what was typed. */
-async function save<S extends FormState>(
-  action: (prev: S, form: FormData) => Promise<S | FormState>,
-  prev: S,
-  form: FormData,
-): Promise<S | FormState> {
-  try {
-    return await action(prev, form);
-  } catch (err) {
-    unstable_rethrow(err); // on to another page: the saved trip, or the login page
-    return { ok: false, formError: "errors.notSaved", values: rawFormValues(form) };
-  }
+/** Why no answer came, as the message for the person. */
+function reason(err: unknown): string {
+  unstable_rethrow(err); // not an error: on to another page, for example the saved trip or the login page
+  return unstable_isUnrecognizedActionError(err) ? "errors.newVersion" : "errors.noAnswer";
 }
 
-/** useActionState for a form with typed text: when there is no connection, it says so and keeps the text. */
-export function useFormAction<S extends FormState>(action: (prev: S, form: FormData) => Promise<S>, initial: Awaited<S>) {
-  return useActionState((prev: S, form: FormData) => save(action, prev, form) as Promise<S>, initial);
-}
-
-/** A form that saves while the page stays as it is: what is typed is not lost when saving fails, and the next
- *  thing can be typed meanwhile. Until JavaScript has loaded, the browser sends the form in its own way.
- *  Use it as `<form {...form}>`. */
-export function useSave(
-  action: SaveAction,
+/** Saves a form. When that fails, also without a connection, the form stays as it is, with everything typed in it.
+ *  Until JavaScript has loaded, the browser sends the form in its own way. Use it as `<form {...form}>`. */
+export function useSave<S extends FormState = FormState>(
+  action: SaveAction<S>,
   {
     queue = false,
     whileSaving,
@@ -41,25 +27,37 @@ export function useSave(
     queue?: boolean;
     /** For useOptimistic: what this changes is shown until the saving has ended. */
     whileSaving?: (form: FormData) => void;
-    onSaved?: (form: FormData) => void;
+    onSaved?: (form: FormData, state: S) => void;
     onFailed?: (form: FormData) => void;
   } = {},
 ) {
-  const [sentByBrowser, formAction] = useActionState(action, initialFormState);
-  const [result, setResult] = useState<FormState>();
+  const [sentByBrowser, formAction] = useActionState(action, initialFormState as Awaited<S>);
+  const [result, setResult] = useState<S>();
   const [pending, startTransition] = useTransition();
+  const unanswered = useRef<{ content: string; newId?: string }>(undefined);
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); // also keeps React from emptying the form afterwards
     if (pending && !queue) return;
     const form = new FormData(e.currentTarget);
+    // On a train the answer can get lost although the thing itself is saved. The same text sent again gets the same
+    // id, so it is not written twice. (Without https a browser has no randomUUID; then the server makes the id.)
+    const content = JSON.stringify(textValues(form));
+    const newId = unanswered.current?.content === content ? unanswered.current.newId : crypto.randomUUID?.();
+    if (newId) form.set(NEW_ID, newId);
     startTransition(async () => {
       whileSaving?.(form);
-      const next = await save(action, initialFormState, form);
+      const next = await action(initialFormState as S, form).catch((err: unknown) => {
+        const formError = reason(err);
+        unanswered.current = { content, newId };
+        return { ok: false, formError } as S;
+      });
       // Together with the new list, so that nothing flickers in between.
       startTransition(() => {
-        setResult(next);
-        (next.ok ? onSaved : onFailed)?.(form);
+        // With what was sent, or a list would jump back to what was chosen in it before.
+        setResult(next.ok ? next : { ...next, values: next.values ?? rawFormValues(form) });
+        if (next.ok) onSaved?.(form, next);
+        else onFailed?.(form);
       });
     });
   };

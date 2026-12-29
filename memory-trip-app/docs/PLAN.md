@@ -293,21 +293,21 @@ Chosen by you on 29 December 2026: search, memory days, trip planner. A map of y
 What the three share (built first): the tables `PlanItem`, `PackingItem` and `BudgetItem`, "today" for the person who looks (`lib/today.ts`: the browser leaves its time zone in a cookie), the frame of the planner pages, and the new data in the download and in [`PRIVACY.md`](PRIVACY.md).
 
 ### M10 — Search and filter
-- [ ] **10.1** `/search`: one box for trips, places and memories, in Thai and English. Thai has no spaces between words, so it looks for the letters anywhere in a text, not for whole words.
-- [ ] **10.2** Filters for memories: tag and mood, alone or together with words. A tag on a memory leads to all memories with that tag.
-- [ ] **10.3** The way there from Home, Trips and Memories. On phones the bottom bar is full (five is the most that fits).
+- [x] **10.1** `/search`: one box for trips, places and memories, in Thai and English. Thai has no spaces between words, so it looks for the letters anywhere in a text, not for whole words.
+- [x] **10.2** Filters for memories: tag and mood, alone or together with words. A tag on a memory leads to all memories with that tag.
+- [x] **10.3** The way there from Home, Trips and Memories. On phones the bottom bar is full (five is the most that fits).
 - **Verify:** a word in the middle of a Thai sentence is found; `%` and `_` are ordinary letters; nothing of another book; quick with 5,000 memories.
 
 ### M11 — Memory days
-- [ ] **11.1** Home shows memories of this day in earlier years. Nothing for today, then those of the same week. Nothing at all, then no empty box.
-- [ ] **11.2** Home counts the days to the next trip, and says "day 2 of 5" while you travel.
-- [ ] **11.3** "Add a memory" on Home goes to the trip you are on or came back from, not to one that is still to come.
+- [x] **11.1** Home shows memories of this day in earlier years. Nothing for today, then those of the same week. Nothing at all, then no empty box.
+- [x] **11.2** Home counts the days to the next trip, and says "day 2 of 5" while you travel.
+- [x] **11.3** "Add a memory" on Home goes to the trip you are on or came back from, not to one that is still to come.
 - **Verify:** 29 February, New Year, a trip without an end date, Bangkok and Tokyo at 23:30; Home is as fast as before.
 
 ### M12 — Trip planner
-- [ ] **12.1** `/trips/[tripId]/plan`: what to do on each day, with a time and a place of the trip if you like, and ideas without a day.
-- [ ] **12.2** `/trips/[tripId]/packing`: one list for both, who takes what, ticking off.
-- [ ] **12.3** `/trips/[tripId]/budget`: planned and spent, in yen and baht, with sums for each. To add them up you type in what 100 yen cost you; the app asks no outside service.
+- [x] **12.1** `/trips/[tripId]/plan`: what to do on each day, with a time and a place of the trip if you like, and ideas without a day.
+- [x] **12.2** `/trips/[tripId]/packing`: one list for both, who takes what, ticking off.
+- [x] **12.3** `/trips/[tripId]/budget`: planned and spent, in yen and baht, with sums for each. To add them up you type in what 100 yen cost you; the app asks no outside service.
 - **Verify:** both people see the same; ticking off at the same moment loses nothing; no other book can read or change a line; amounts are whole yen and satang, so sums are exact; everything goes when the trip goes.
 
 ---

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, requiredText } from "@/features/common/form";
+import { idField, newIdField, requiredText, wasField } from "@/features/common/form";
 import { parseAmount } from "./money";
 import { BUDGET_CATEGORIES, CURRENCIES, MAX_BUDGET_NAME, type Currency } from "./types";
 
@@ -33,12 +33,17 @@ function readAmounts<T extends Typed>(typed: T, ctx: z.RefinementCtx) {
   };
 }
 
-export const addSchema = z.object({ tripId: idField, ...fields }).transform(readAmounts);
-export const updateSchema = z.object({ id: idField, ...fields }).transform(readAmounts);
+export const addSchema = z.object({ tripId: idField, newId: newIdField, ...fields }).transform(readAmounts);
+export const updateSchema = z
+  .object({ id: idField, was: wasField(z.object(fields).transform(readAmounts)), ...fields })
+  .transform(readAmounts);
 export const deleteSchema = z.object({ id: idField });
 
-const MIN_RATE = 1; // 0.01 baht
+const MIN_RATE = 100; // 1 baht
 const MAX_RATE = 100_000; // 1,000 baht
+
+/** Nothing but zeros before the point: that is what one yen costs, or a mistake. */
+const isBelowOne = (text: string) => /^[^1-9๑-๙]*\./.test(text.normalize("NFKC"));
 
 /** What 100 yen cost, typed in baht. Empty: no rate any more. */
 export const rateSchema = z.object({
@@ -47,7 +52,7 @@ export const rateSchema = z.object({
     if (!text) return null;
     const parsed = parseAmount(text, "THB");
     if ("amount" in parsed && parsed.amount >= MIN_RATE && parsed.amount <= MAX_RATE) return parsed.amount;
-    const tooFarOff = "amount" in parsed || parsed.error === "errors.amountTooLarge";
+    const tooFarOff = "amount" in parsed || parsed.error === "errors.amountTooLarge" || isBelowOne(text);
     ctx.addIssue({ code: "custom", message: tooFarOff ? "errors.rateRange" : parsed.error });
     return null;
   }),

@@ -9,13 +9,17 @@ export function SubmitButton({
   pendingLabel,
   variant = "primary",
   className = "",
+  pending: isSaving,
 }: {
   label: string;
   pendingLabel: string;
   variant?: "primary" | "danger" | "secondary";
   className?: string;
+  /** From useSave. Without it the button asks the form around it. */
+  pending?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const pending = isSaving ?? status.pending;
   return (
     <button
       type="submit"

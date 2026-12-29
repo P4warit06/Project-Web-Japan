@@ -19,5 +19,8 @@ export function useRouter() {
   };
 }
 
+/** The demo has no server that could be newer than the page. */
+export const unstable_isUnrecognizedActionError = () => false;
+
 /** Next.js throws to redirect; the demo's actions change the address instead, so there is nothing to pass on. */
 export function unstable_rethrow() {}

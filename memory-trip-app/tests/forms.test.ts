@@ -83,6 +83,17 @@ describe("memory form", () => {
     if (r.ok) throw new Error("should fail");
     expect(Object.keys(r.state.fieldErrors ?? {}).sort()).toEqual(["content", "happenedAt"]);
   });
+  it("says that a text is too long instead of cutting it, and gives back only the beginning", () => {
+    const r = parseForm(createMemorySchema, fd({ tripId: "t1", title: "x", content: "x".repeat(10_001), happenedAt: "2026-04-02T21:05" }));
+    if (r.ok) throw new Error("should fail");
+    expect(r.state.fieldErrors).toEqual({ content: "errors.tooLong" });
+    expect(r.state.values?.content).toHaveLength(10_000);
+  });
+  it("counts a line break as one sign, as the text field does", () => {
+    const content = "x\n".repeat(4_999) + "xx";
+    const r = parseForm(createMemorySchema, fd({ tripId: "t1", title: "x", content: content.replaceAll("\n", "\r\n"), happenedAt: "2026-04-02T21:05" }));
+    expect(r).toMatchObject({ ok: true, data: { content } });
+  });
   it("limits tag count and length", () => {
     expect(normalizeTags(Array.from({ length: 11 }, (_, i) => `t${i}`).join(","))).toBeNull();
     expect(normalizeTags("x".repeat(31))).toBeNull();

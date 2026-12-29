@@ -1,4 +1,5 @@
 // Words people type, and how to find them in a text. Pure functions, so that the app and the demo agree.
+import { cleanText } from "@/lib/clean-text";
 
 export const MAX_QUERY_LENGTH = 100;
 export const MAX_WORDS = 6;
@@ -21,14 +22,10 @@ const VOWEL_THEN_TONE = new RegExp(`(${VOWEL})(${TONE})`, "g");
 const TONE_THEN_VOWEL = new RegExp(`(${TONE})(${VOWEL})`, "g");
 const SARA_AM = "\u0e33";
 const TWO_FOR_SARA_AM = ["\u0e4d", "\u0e32"]; // a small circle and "aa": together they look like sara am
-/** Signs without a shape, common in text copied from websites. */
-const INVISIBLE = /[\u00ad\u200b\u2060\ufeff]/g;
 
 /** The one spelling a Thai keyboard makes, whatever was typed or pasted. */
 function usualSpelling(word: string): string {
-  return word
-    .normalize("NFC")
-    .replace(INVISIBLE, "")
+  return cleanText(word)
     .replace(/เเ/g, "แ")
     .replace(TONE_THEN_VOWEL, "$2$1")
     .replace(new RegExp(TWO_FOR_SARA_AM.join(`(${TONE}?)`), "g"), `$1${SARA_AM}`)
@@ -99,3 +96,7 @@ export function excerpt(text: string, words: Word[]): string {
   const shown = fromStart ? text.slice(0, end) : `…${lead}${text.slice(at, end)}`;
   return end < text.length ? `${shown.replace(/\p{Cs}$/u, "")}…` : shown;
 }
+
+/** The part of the description with the word, if the title alone does not show why a trip was found. */
+export const foundIn = (title: string, description: string | null, words: Word[]): string | null =>
+  description && !hasWords([title], words) ? excerpt(description, words) : null;

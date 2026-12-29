@@ -2,14 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { initialFormState, type FormState } from "@/features/common/types";
 import { MOODS, type MemoryDTO } from "@/features/memories/types";
 import { useT } from "@/components/i18n/locale-provider";
 import { toDateTimeInput } from "@/components/format";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { useFormAction } from "@/components/ui/use-save";
+import { useSave, type SaveAction } from "@/components/ui/use-save";
 
 function localNowForInput(): string {
   const d = new Date();
@@ -24,7 +23,7 @@ export function MemoryForm({
   tripOptions,
   cancelHref,
 }: {
-  action: (prev: FormState, formData: FormData) => Promise<FormState>;
+  action: SaveAction;
   /** Editing: existing memory. */
   memory?: MemoryDTO;
   /** Fixed trip (edit) or the preselected one (new). */
@@ -34,11 +33,17 @@ export function MemoryForm({
   cancelHref: string;
 }) {
   const t = useT();
-  const [state, formAction] = useFormAction(action, initialFormState);
+  const { state, pending, form } = useSave(action);
   const err = useFieldError(state);
-  const v = state.values ?? {};
-  const val = (k: string, init: string) => v[k] ?? init;
-  const when = val("happenedAt", toDateTimeInput(memory?.happenedAt));
+  const was: Record<string, string> | undefined = memory && {
+    title: memory.title,
+    content: memory.content,
+    happenedAt: toDateTimeInput(memory.happenedAt),
+    mood: memory.mood ?? "",
+    tags: memory.tags.join(", "),
+  };
+  const val = (field: string) => state.values?.[field] ?? was?.[field] ?? "";
+  const when = val("happenedAt");
   const whenRef = useRef<HTMLInputElement>(null);
 
   // New memories start at the phone's own clock. The server cannot know the viewer's
@@ -48,16 +53,15 @@ export function MemoryForm({
     if (el && !el.value && !when) el.value = localNowForInput();
   }, [when]);
 
-  const mood = val("mood", memory?.mood ?? "");
-  const tags = val("tags", memory?.tags.join(", ") ?? "");
+  const mood = val("mood");
   return (
-    <FormFrame action={formAction} state={state}>
+    <FormFrame {...form} state={state} was={was}>
       {memory && <input type="hidden" name="id" value={memory.id} />}
       {tripOptions ? (
         <SelectField
           name="tripId"
           label={t("memories.field.trip")}
-          defaultValue={val("tripId", tripId)}
+          defaultValue={state.values?.tripId ?? tripId}
           options={tripOptions}
           error={err("tripId")}
         />
@@ -67,7 +71,7 @@ export function MemoryForm({
       <TextField
         name="title"
         label={t("memories.field.title")}
-        defaultValue={val("title", memory?.title ?? "")}
+        defaultValue={val("title")}
         error={err("title")}
         maxLength={120}
         placeholder={t("memories.field.titlePlaceholder")}
@@ -76,7 +80,7 @@ export function MemoryForm({
         name="content"
         label={t("memories.field.content")}
         rows={7}
-        defaultValue={val("content", memory?.content ?? "")}
+        defaultValue={val("content")}
         error={err("content")}
         placeholder={t("memories.field.contentPlaceholder")}
       />
@@ -126,14 +130,14 @@ export function MemoryForm({
         label={t("memories.field.tags")}
         hint={t("memories.field.tagsHint")}
         optional
-        defaultValue={tags}
+        defaultValue={val("tags")}
         error={err("tags")}
       />
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <Link href={cancelHref} className={buttonClass("secondary")}>
           {t("common.cancel")}
         </Link>
-        <SubmitButton label={t("memories.save")} pendingLabel={t("common.saving")} />
+        <SubmitButton label={t("memories.save")} pendingLabel={t("common.saving")} pending={pending} />
       </div>
     </FormFrame>
   );

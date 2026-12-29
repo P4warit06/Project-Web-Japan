@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, optionalNumber, optionalText, requiredText } from "@/features/common/form";
+import { idField, newIdField, optionalNumber, optionalText, requiredText, wasField } from "@/features/common/form";
 
 const base = z.object({
   name: requiredText(120),
@@ -20,6 +20,6 @@ const bothOrNeither = (v: { latitude: number | null; longitude: number | null },
   }
 };
 
-export const createPlaceSchema = base.extend({ tripId: idField }).superRefine(bothOrNeither);
-export const updatePlaceSchema = base.extend({ id: idField }).superRefine(bothOrNeither);
+export const createPlaceSchema = base.extend({ tripId: idField, newId: newIdField }).superRefine(bothOrNeither);
+export const updatePlaceSchema = base.extend({ id: idField, was: wasField(base) }).superRefine(bothOrNeither);
 export const deleteSchema = z.object({ id: idField });

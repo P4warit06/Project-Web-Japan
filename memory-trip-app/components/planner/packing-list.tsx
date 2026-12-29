@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useRef, useState } from "react";
+import { useOptimistic, useRef } from "react";
 import { STARTER_KEYS, type PackingItemDTO, type PackingListDTO } from "@/features/packing/types";
 import { tryTranslate } from "@/lib/i18n";
 import { lineStyle } from "@/components/format";
@@ -8,6 +8,7 @@ import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PackingAdd } from "./packing-add";
 import { PackingLine, UnsavedLine, type PackingLineActions } from "./packing-line";
+import { useOpenForm } from "@/components/ui/use-open-form";
 import { firstError, useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
 
 export type PackingActions = PackingLineActions & { add: SaveAction; addStarter: SaveAction };
@@ -43,7 +44,7 @@ export function PackingList({
 }) {
   const t = useT();
   const [shown, showChange] = useOptimistic<ShownItem[], Change>(items, withChange);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const { list, open, unsaved, show, switchTo } = useOpenForm<string>();
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
@@ -52,7 +53,7 @@ export function PackingList({
   const total = shown.length;
   const packed = shown.filter((item) => item.packed).length;
   return (
-    <div style={lineStyle(tripId)}>
+    <div ref={list} style={lineStyle(tripId)}>
       {total > 0 && (
         <>
           <div className="flex min-h-11 items-center justify-between gap-3 border-b-2 border-ink pb-1">
@@ -76,8 +77,10 @@ export function PackingList({
                   index={index}
                   people={people}
                   actions={actions}
-                  isOpen={openId === item.id}
-                  onOpen={(open) => setOpenId(open ? item.id : null)}
+                  isOpen={open === item.id}
+                  unsaved={unsaved}
+                  onOpen={(next) => switchTo(next ? item.id : null)}
+                  onClose={() => show(null)}
                   onTick={(next) => showChange({ type: "tick", id: item.id, packed: next })}
                   onDeleted={toHeading}
                 />

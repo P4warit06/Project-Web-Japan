@@ -53,7 +53,9 @@ export function PlanDays({
     items: plan.outside.map((item) => ({ ...item, date: formatDay(item.day!, locale, true) })),
   };
   const dayChoice: DayChoice =
-    isLong && span ? { min: span.first, max: span.last } : days.map(({ key, label }) => ({ value: key, label }));
+    isLong && span
+      ? { min: span.first, max: span.last, words: `${formatDay(span.first, locale, true)} – ${formatDay(span.last, locale, true)}` }
+      : days.map(({ key, label }) => ({ value: key, label }));
 
   return (
     <div style={lineStyle(trip.id)}>

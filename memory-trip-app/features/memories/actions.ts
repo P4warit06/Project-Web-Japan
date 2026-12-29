@@ -13,8 +13,8 @@ export async function createMemoryAction(_prev: FormState, formData: FormData): 
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(createMemorySchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { tripId, ...input } = parsed.data;
-  const id = await createMemoryFor(db, coupleSpaceId, tripId, input);
+  const { tripId, newId, ...input } = parsed.data;
+  const id = await createMemoryFor(db, coupleSpaceId, tripId, input, newId);
   if (!id) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
 }
@@ -24,8 +24,8 @@ export async function updateMemoryAction(_prev: FormState, formData: FormData): 
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(updateMemorySchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { id, ...input } = parsed.data;
-  const tripId = await updateMemoryFor(db, coupleSpaceId, id, input);
+  const { id, was, ...input } = parsed.data;
+  const tripId = await updateMemoryFor(db, coupleSpaceId, id, input, was);
   if (!tripId) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
 }

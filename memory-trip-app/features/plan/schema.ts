@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, optionalText, parseFloatingDate, requiredText } from "@/features/common/form";
+import { idField, newIdField, optionalText, parseFloatingDate, requiredText, wasField } from "@/features/common/form";
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -36,6 +36,6 @@ const base = z.object({
     .transform((v) => v || null),
 });
 
-export const createPlanItemSchema = base.extend({ tripId: idField });
-export const updatePlanItemSchema = base.extend({ id: idField });
+export const createPlanItemSchema = base.extend({ tripId: idField, newId: newIdField });
+export const updatePlanItemSchema = base.extend({ id: idField, was: wasField(base) });
 export const deleteSchema = z.object({ id: idField });

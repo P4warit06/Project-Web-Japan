@@ -14,8 +14,8 @@ export async function createPlanItemAction(_prev: PlanFormState, formData: FormD
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(createPlanItemSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { tripId, ...input } = parsed.data;
-  const problem = await createPlanItemFor(db, coupleSpaceId, tripId, input);
+  const { tripId, newId, ...input } = parsed.data;
+  const problem = await createPlanItemFor(db, coupleSpaceId, tripId, input, newId);
   if (problem) return { ok: false, formError: problem, values: rawFormValues(formData) };
   refresh();
   // The day goes back into the form, which is ready for the next line of the same day.
@@ -27,8 +27,8 @@ export async function updatePlanItemAction(_prev: PlanFormState, formData: FormD
   const { coupleSpaceId } = await requireMember();
   const parsed = parseForm(updatePlanItemSchema, formData);
   if (!parsed.ok) return parsed.state;
-  const { id, ...input } = parsed.data;
-  const problem = await updatePlanItemFor(db, coupleSpaceId, id, input);
+  const { id, was, ...input } = parsed.data;
+  const problem = await updatePlanItemFor(db, coupleSpaceId, id, input, was);
   if (problem) return { ok: false, formError: problem, values: rawFormValues(formData) };
   refresh();
   return { ok: true, saved: { title: input.title, day: input.day } };

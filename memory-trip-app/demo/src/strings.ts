@@ -10,6 +10,7 @@ type DemoText = {
   demoAccount: string;
   demoAccountBody: string;
   storageNote: string;
+  storageFull: string;
 };
 
 export const demoText: Record<Locale, DemoText> = {
@@ -23,6 +24,7 @@ export const demoText: Record<Locale, DemoText> = {
     demoAccountBody:
       "หน้านี้เป็นตัวอย่างหน้าตาและการใช้งาน ไม่มีการล็อกอินหรือเซิร์ฟเวอร์ รูปที่เพิ่มจะถูกย่อและเก็บในเบราว์เซอร์นี้ (เก็บได้ราว 20 รูป)",
     storageNote: "ข้อมูลอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น เปิดจากเครื่องอื่นจะไม่เห็น",
+    storageFull: "เบราว์เซอร์นี้ไม่มีที่เก็บแล้ว ลบรูปบางรูปก่อน",
   },
   en: {
     banner: "Demo mode: everything stays in your browser and is sent nowhere.",
@@ -34,5 +36,6 @@ export const demoText: Record<Locale, DemoText> = {
     demoAccountBody:
       "This page shows how the app looks and works. There is no login and no server. Photos you add are shrunk and kept in this browser (about 20 fit).",
     storageNote: "Data lives in this browser only. Other devices will not see it.",
+    storageFull: "This browser has no room left. Delete some photos first.",
   },
 };

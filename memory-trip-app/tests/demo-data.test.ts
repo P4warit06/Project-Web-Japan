@@ -6,7 +6,7 @@ import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
 import { parseForm } from "@/features/common/form";
-import { arrangePlan } from "@/features/plan/days";
+import { addDays, arrangePlan } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemInput } from "@/features/plan/types";
 import { readSearch } from "@/features/search/schema";
 import { createTripSchema } from "@/features/trips/schema";
@@ -233,9 +233,15 @@ describe("the plan for each day", () => {
 
   it("keeps lines when the dates change or a place goes, and drops them with the trip", () => {
     const s = createSeed(today);
-    const later = { ...trip(), startDate: new Date("2028-04-01"), endDate: new Date("2028-04-03") };
-    const changed = d.updateTrip(s, "tokyo", later)!;
-    expect(arranged(changed).outside).toHaveLength(10);
+    const { startDate, endDate } = d.getTrip(s, "tokyo")!;
+    const aMonthLater = { ...trip(), startDate: new Date(addDays(startDate!, 30)), endDate: new Date(addDays(endDate!, 30)) };
+    const moved = d.updateTrip(s, "tokyo", aMonthLater)!; // the whole trip: its plan moves with it
+    expect(arranged(moved).outside).toEqual([]);
+    expect(arranged(moved).days[0].items.map((x) => x.id)).toEqual(arranged(s).days[0].items.map((x) => x.id));
+    const planned = arranged(moved).days.flatMap((x) => x.items).length;
+
+    const changed = d.updateTrip(moved, "tokyo", { ...trip(), startDate: null, endDate: null })!;
+    expect(arranged(changed).outside).toHaveLength(planned);
     const { id, day } = arranged(changed).outside[0];
     expect(d.updatePlanItem(changed, id, input({ day }))).toBeTypeOf("object"); // it may keep its old day
     expect(d.listPlan(d.deletePlace(s, "p-asakusa").state, "tokyo").find((x) => x.id === "plan-4")).toMatchObject({ place: null });
@@ -299,6 +305,16 @@ describe("loading saved data", () => {
     expect(d.parseState({ ...createSeed(), version: d.STATE_VERSION + 1 })).toBeNull();
     expect(d.parseState({ ...createSeed(), version: 1 })).toBeNull(); // old generated-art data starts again
     expect(d.parseState({ ...createSeed(), trips: "nope" })).toBeNull();
+  });
+
+  it("keeps what was written before there was a planner, with an empty one", () => {
+    const { plan, packing, budget, ...rest } = createSeed();
+    expect([plan.length, packing.length, budget.length].every((n) => n > 0)).toBe(true);
+    const trips = rest.trips.map(({ satangPer100Yen, ...trip }) => (satangPer100Yen === undefined ? trip : { ...trip, title: "Mine" }));
+    const old = d.parseState(JSON.parse(JSON.stringify({ ...rest, trips, version: 2 })));
+    expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], memories: rest.memories });
+    expect(old!.trips[0]).toMatchObject({ title: "Mine", satangPer100Yen: null });
+    expect(d.parseState({ version: 2 })).toBeNull();
   });
 
   it("rejects picture addresses that are not uploads or the bundled photos", () => {

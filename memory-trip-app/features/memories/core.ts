@@ -1,9 +1,11 @@
 // Memory data logic (see places/core.ts for the design notes).
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
+import { cleanText } from "@/lib/clean-text";
 import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
+import { onlyChanges } from "@/features/common/form-values";
 import type { Page } from "@/features/common/types";
 import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
 import { MOODS, type MemoryDTO, type Mood } from "./types";
@@ -22,7 +24,7 @@ export const MAX_TAG_LENGTH = 30;
 /** Splits "Kyoto, #food ,kyoto" into ["kyoto","food"]. Returns null if too many / too long. */
 export function normalizeTags(raw: string): string[] | null {
   const seen = new Set<string>();
-  for (const part of raw.split(",")) {
+  for (const part of cleanText(raw).split(",")) {
     const name = part.replace(/^[\s#]+/, "").trim().replace(/\s+/g, " ").toLowerCase();
     if (!name) continue;
     if (name.length > MAX_TAG_LENGTH) return null;
@@ -116,43 +118,46 @@ export async function pruneUnusedTags(db: Pick<Db, "tag">, coupleSpaceId: string
   await db.tag.deleteMany({ where: { coupleSpaceId, memories: { none: {} } } });
 }
 
-/** Returns the new id, or null if the trip is not in this couple space. */
+/** Returns the new id, or null if the trip is not in this couple space. `newId`: see `createPlaceFor`. */
 export async function createMemoryFor(
   db: Db,
   coupleSpaceId: string,
   tripId: string,
   input: MemoryInput,
+  newId?: string,
 ): Promise<string | null> {
-  const { tags, ...data } = input;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
-    const memory = await tx.memoryEntry.create({
-      data: { ...data, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
+    const { tags, ...data } = input;
+    const memory = await tx.memoryEntry.upsert({
+      where: { id: newId ?? "", tripId },
+      create: { ...data, id: newId, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
+      update: {},
       select: { id: true },
     });
     return memory.id;
   });
 }
 
-/** Returns the trip id (for redirects), or null if not found in this couple space. */
+/** Returns the trip id (for redirects), or null if not found in this couple space. `was`: see `updatePlaceFor`. */
 export async function updateMemoryFor(
   db: Db,
   coupleSpaceId: string,
   id: string,
   input: MemoryInput,
+  was?: MemoryInput,
 ): Promise<string | null> {
-  const { tags, ...data } = input;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     const existing = await tx.memoryEntry.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
     if (!existing) return null;
-    await tx.memoryEntry.update({ where: { id }, data: { ...data, tags: { set: [] } } });
-    await tx.memoryEntry.update({
-      where: { id },
-      data: { tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
-    });
-    await pruneUnusedTags(tx, coupleSpaceId);
+    const { tags, ...changes } = onlyChanges(input, was);
+    await tx.memoryEntry.update({ where: { id }, data: { ...changes, tags: tags && { set: [] } } });
+    if (tags) {
+      await tx.memoryEntry.update({ where: { id }, data: { tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } } });
+      await pruneUnusedTags(tx, coupleSpaceId);
+    }
     return existing.tripId;
   });
 }
