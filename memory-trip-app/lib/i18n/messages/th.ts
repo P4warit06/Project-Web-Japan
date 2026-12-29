@@ -366,6 +366,20 @@ export const th: Record<MessageKey, string> = {
 
   // ---- M10: search ----
   "search.title": "ค้นหา",
+  "search.pending": "กำลังค้นหา…",
+  "search.box": "หาคำในทริป สถานที่ และความทรงจำ",
+  "search.only": "เฉพาะความทรงจำที่มี",
+  "search.tag": "แท็ก",
+  "search.anyTag": "แท็กไหนก็ได้",
+  "search.anyMood": "อารมณ์ไหนก็ได้",
+  "search.clear": "ล้างตัวกรอง",
+  "search.tags": "แท็กในสมุดเล่มนี้",
+  "search.found": "เจอ {list}",
+  "search.some": "นี่คือ {shown} จาก {total} รายการ พิมพ์เพิ่มอีกคำจะหาง่ายขึ้น",
+  "search.cut": "ข้อความยาวไปหน่อย เลยค้นจากคำแรกๆ เท่านั้น",
+  "search.none": "ยังหาไม่เจอ",
+  "search.none.words": "ลองใช้คำที่สั้นลง หรือสะกดอีกแบบ",
+  "search.none.filters": "ลองล้างตัวกรอง หรือเลือกแท็กกับอารมณ์อื่น",
 
   // ---- M11: memory days ----
   "days.onThisDay": "วันนี้ในปีก่อน",

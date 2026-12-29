@@ -6,6 +6,7 @@ import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
 import { parseForm } from "@/features/common/form";
+import { readSearch } from "@/features/search/schema";
 import { createTripSchema } from "@/features/trips/schema";
 
 const stamp = (id: string) => ({ id, now: "2030-01-01T00:00:00.000Z" });
@@ -83,6 +84,28 @@ describe("reading", () => {
     expect(dash.counts).toEqual({ trips: 4, places: 8, memories: 6 });
     expect(dash.latestTrips).toHaveLength(3);
     expect(dash.recentMemories).toHaveLength(5);
+  });
+});
+
+describe("search", () => {
+  const s = createSeed();
+  const search = (params: Record<string, string>) => {
+    const { trips, places, memories } = d.search(s, readSearch(params));
+    return [trips, places, memories].map((group) => group.items.map((x) => x.id));
+  };
+
+  it("finds words in the middle of Thai sentences, in trips, places and memories", () => {
+    expect(search({ q: "ราเมง" })).toEqual([[], [], ["mem-kyoto-3"]]);
+    expect(search({ q: "ซากุระ" })).toEqual([["kyoto"], [], ["mem-kyoto-2"]]);
+    expect(search({ q: "OSAKA ตลาด" })).toEqual([[], [], []]);
+    expect(search({ q: "osaka" })).toEqual([[], ["p-dotonbori"], ["mem-osaka-1"]]);
+  });
+
+  it("filters memories by tag and mood", () => {
+    expect(d.listTags(s)).toEqual(["food", "kyoto", "osaka", "sakura", "shrine", "snow"]);
+    expect(search({ tag: "food" })).toEqual([[], [], ["mem-kyoto-3", "mem-osaka-1"]]);
+    expect(search({ tag: "food", mood: "tired" })).toEqual([[], [], ["mem-kyoto-3"]]);
+    expect(search({ tag: "food", mood: "tired", q: "โอซาก้า" })).toEqual([[], [], []]);
   });
 });
 

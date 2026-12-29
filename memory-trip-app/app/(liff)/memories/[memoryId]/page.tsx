@@ -9,6 +9,7 @@ import { MemoryPermission } from "@/components/ai-memory/memory-permission";
 import { formatDateTime, lineStyle } from "@/components/format";
 import { PhotoGrid } from "@/components/media/photo";
 import { PhotoUploader } from "@/components/media/photo-uploader";
+import { TagLink } from "@/components/search/tag-link";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -48,9 +49,7 @@ export default async function MemoryPage({ params }: Props) {
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.9375rem]">
           {memory.mood && <span className="rounded-[var(--radius-control)] border border-rule px-2.5 py-0.5">{t(`mood.${memory.mood}`)}</span>}
           {memory.tags.map((tag) => (
-            <span key={tag} className="text-soft [overflow-wrap:anywhere]">
-              #{tag}
-            </span>
+            <TagLink key={tag} tag={tag} />
           ))}
         </div>
       )}

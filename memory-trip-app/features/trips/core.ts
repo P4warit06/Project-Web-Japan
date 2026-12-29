@@ -20,7 +20,7 @@ export type TripInput = {
 
 const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-const summarySelect = {
+export const summarySelect = {
   id: true,
   title: true,
   startDate: true,
@@ -51,7 +51,7 @@ export function toTripSummary(t: SummaryRow): TripSummary {
 }
 
 // Trips without a start date go last on SQLite AND PostgreSQL (their NULL order differs).
-const tripOrder = [
+export const tripOrder = [
   { startDate: { sort: "desc", nulls: "last" } },
   { createdAt: "desc" },
   { id: "desc" },

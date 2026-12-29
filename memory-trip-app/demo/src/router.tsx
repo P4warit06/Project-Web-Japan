@@ -62,12 +62,13 @@ export function matchRoute(pattern: string, path: string): Params | null {
 }
 
 export function Routes({ routes, fallback }: { routes: Route[]; fallback: ReactNode }) {
-  const { path } = useLocation();
+  const { path, query } = useLocation();
+  const search = query.toString(); // another search is a new page too
   // A new page starts at the top, and focus moves to the content (keyboard / screen reader users).
   useEffect(() => {
     window.scrollTo(0, 0);
     document.getElementById("main")?.focus({ preventScroll: true });
-  }, [path]);
+  }, [path, search]);
   for (const route of routes) {
     const params = matchRoute(route.path, path);
     if (params) {

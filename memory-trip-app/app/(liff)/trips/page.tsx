@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
 import { PlusIcon } from "@/components/ui/icons";
+import { SearchLink } from "@/components/search/search-link";
 import { TripRouteList } from "@/components/trip/trip-route";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -33,9 +34,12 @@ export default async function TripsPage({
           </LinkButton>
         }
       >
-        <Link href="/places" className="btn btn-ghost -ml-2 mt-1">
-          {t("places.all")}
-        </Link>
+        <div className="-ml-2 mt-1 flex flex-wrap gap-x-2">
+          <Link href="/places" className="btn btn-ghost">
+            {t("places.all")}
+          </Link>
+          <SearchLink t={t} />
+        </div>
       </PageHeader>
       {page.items.length === 0 ? (
         <EmptyState

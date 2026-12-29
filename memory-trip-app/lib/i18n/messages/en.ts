@@ -371,6 +371,20 @@ export const en = {
 
   // ---- M10: search ----
   "search.title": "Search",
+  "search.pending": "Searching…",
+  "search.box": "Look for words in trips, places and memories",
+  "search.only": "Only memories with",
+  "search.tag": "Tag",
+  "search.anyTag": "Any tag",
+  "search.anyMood": "Any mood",
+  "search.clear": "Clear the filters",
+  "search.tags": "Tags in this book",
+  "search.found": "Found: {list}",
+  "search.some": "The first {shown} of {total}. One more word narrows it down.",
+  "search.cut": "That was long, so only the first words were used.",
+  "search.none": "Nothing found",
+  "search.none.words": "Try a shorter word, or another spelling.",
+  "search.none.filters": "Try it without the filters, or choose another tag or mood.",
 
   // ---- M11: memory days ----
   "days.onThisDay": "On this day",

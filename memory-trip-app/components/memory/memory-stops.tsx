@@ -2,7 +2,10 @@ import Link from "next/link";
 import type { MemoryDTO } from "@/features/memories/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
+import type { Word } from "@/features/search/text";
 import { Photo } from "@/components/media/photo";
+import { Marked } from "@/components/search/marked";
+import { TagLink } from "@/components/search/tag-link";
 import { formatDateTime, formatMonth, lineStyle, monthKey } from "@/components/format";
 
 type StopStyle = React.CSSProperties & { "--i"?: number };
@@ -15,6 +18,7 @@ function Stop({
   showTrip,
   clamp,
   tone,
+  words,
 }: {
   memory: MemoryDTO;
   index: number;
@@ -23,6 +27,7 @@ function Stop({
   showTrip: boolean;
   clamp: boolean;
   tone: "trip" | "neutral";
+  words: Word[];
 }) {
   const style: StopStyle = { ...lineStyle(memory.tripId), "--i": Math.min(index, 12) };
   return (
@@ -35,14 +40,14 @@ function Stop({
           href={`/memories/${memory.id}`}
           className="after:absolute after:inset-0 after:content-['']"
         >
-          {memory.title}
+          <Marked text={memory.title} words={words} />
         </Link>
       </h3>
       <p
         className={`voice user-text mt-1 ${clamp ? "line-clamp-4" : ""}`}
         style={{ lineHeight: 1.85 }}
       >
-        {memory.content}
+        <Marked text={memory.content} words={words} />
       </p>
       {memory.media.length > 0 && (
         <ul className="relative z-10 mt-2 flex gap-1.5">
@@ -73,8 +78,8 @@ function Stop({
             <span className="rounded-[var(--radius-control)] border border-rule px-2.5 py-0.5">{t(`mood.${memory.mood}`)}</span>
           )}
           {memory.tags.map((tag) => (
-            <span key={tag} className="text-soft [overflow-wrap:anywhere]">
-              #{tag}
+            <span key={tag} className="relative z-10">
+              <TagLink tag={tag} />
             </span>
           ))}
           {showTrip && (
@@ -102,6 +107,7 @@ export function MemoryStops({
   groupByMonth = false,
   tone = "trip",
   draw = false,
+  words = [],
 }: {
   memories: MemoryDTO[];
   t: TFunction;
@@ -111,6 +117,8 @@ export function MemoryStops({
   groupByMonth?: boolean;
   tone?: "trip" | "neutral";
   draw?: boolean;
+  /** The words of a search, to mark them in the texts. */
+  words?: Word[];
 }) {
   const items: React.ReactNode[] = [];
   let prevMonth = "";
@@ -136,6 +144,7 @@ export function MemoryStops({
         showTrip={showTrip}
         clamp={clamp}
         tone={tone}
+        words={words}
       />,
     );
   });

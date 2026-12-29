@@ -17,6 +17,7 @@ export default defineConfig({
     alias: [
       // The real components import Next.js modules; the demo swaps in tiny stand-ins.
       { find: /^next\/link$/, replacement: here("./src/shims/next-link.tsx") },
+      { find: /^next\/form$/, replacement: here("./src/shims/next-form.tsx") },
       { find: /^next\/navigation$/, replacement: here("./src/shims/next-navigation.ts") },
       { find: /^@\//, replacement: `${here("..")}/` },
     ],

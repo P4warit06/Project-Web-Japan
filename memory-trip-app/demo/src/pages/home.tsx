@@ -4,6 +4,7 @@ import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { MemoryStops } from "@/components/memory/memory-stops";
+import { SearchLink } from "@/components/search/search-link";
 import { Hero } from "@/components/shell/hero";
 import { Statement } from "@/components/shell/statement";
 import { TripRouteList } from "@/components/trip/trip-route";
@@ -56,6 +57,7 @@ export function HomePage() {
           <LinkButton href="/chat" variant="secondary">
             {t("chat.open")}
           </LinkButton>
+          {!isEmpty && <SearchLink t={t} />}
         </div>
       </header>
 

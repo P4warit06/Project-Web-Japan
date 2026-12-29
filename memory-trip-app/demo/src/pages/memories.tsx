@@ -10,6 +10,8 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { MemoryForm } from "@/components/memory/memory-form";
 import { MemoryStops } from "@/components/memory/memory-stops";
+import { SearchLink } from "@/components/search/search-link";
+import { TagLink } from "@/components/search/tag-link";
 import { createMemoryAction, deleteMemoryAction, updateMemoryAction } from "../actions";
 import { getMemory, listMemories, listTrips } from "../data";
 import { useLocation } from "../router";
@@ -29,7 +31,9 @@ export function MemoriesPage() {
             {t("memories.new")}
           </LinkButton>
         }
-      />
+      >
+        <SearchLink t={t} className="-ml-2 mt-1" />
+      </PageHeader>
       {memories.length === 0 ? (
         <EmptyState
           title={t("memories.empty.title")}
@@ -106,9 +110,7 @@ export function MemoryPage({ memoryId }: { memoryId: string }) {
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.9375rem]">
           {memory.mood && <span className="rounded-[var(--radius-control)] border border-rule px-2.5 py-0.5">{t(`mood.${memory.mood}`)}</span>}
           {memory.tags.map((tag) => (
-            <span key={tag} className="text-soft [overflow-wrap:anywhere]">
-              #{tag}
-            </span>
+            <TagLink key={tag} tag={tag} />
           ))}
         </div>
       )}
