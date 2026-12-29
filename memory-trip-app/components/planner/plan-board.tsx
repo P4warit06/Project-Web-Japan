@@ -156,7 +156,7 @@ export function PlanBoard({
 
   return (
     <>
-      {noteIsHomeless && noteText}
+      {noteIsHomeless && <div className="mb-4">{noteText}</div>}
       {sections.map((section, i) => {
         const rows = section.items.map((item, index) => renderItem(section, item, index));
         if (note?.section === section.key) rows.splice(note.index, 0, <li key={NOTE_ID}>{noteText}</li>);
