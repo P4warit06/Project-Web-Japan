@@ -14,3 +14,13 @@ export type BudgetItemDTO = {
   planned: number | null;
   spent: number | null;
 };
+
+export type BudgetDTO = {
+  /** In the order they were written down. */
+  items: BudgetItemDTO[];
+  /** What 100 yen cost the couple, in satang. Null: not set. */
+  satangPer100Yen: number | null;
+};
+
+export const MAX_BUDGET_ITEMS = 200;
+export const MAX_BUDGET_NAME = 80;
