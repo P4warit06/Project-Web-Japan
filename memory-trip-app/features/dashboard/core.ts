@@ -56,8 +56,9 @@ type PastMemoryRow = Omit<PastMemory, "happenedAt" | "photo"> & {
 
 /** The best few memories of every trip in every window.
  *
- *  In SQL, because "one of these sixty windows" as a Prisma filter reads every memory of every book. This way
- *  it looks up the first and the last memory of each trip in the index, and then only the windows between them. */
+ *  In SQL, because with "one of these sixty windows" as a Prisma filter PostgreSQL read every memory of every
+ *  book. This way it looks up the first and the last memory of each trip in the index, and then only the windows
+ *  between them. */
 async function findPastMemories(db: Db, coupleSpaceId: string, windows: YearWindow[]): Promise<PastMemory[]> {
   const rows = await db.$queryRaw<PastMemoryRow[]>`
     SELECT m.*, t."id" AS "tripId", t."title" AS "tripTitle", w."yearsAgo", photo."photoId", photo."width", photo."height"

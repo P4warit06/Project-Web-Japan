@@ -9,13 +9,14 @@ const MOST_CELLS = 40; // more do not fit on a phone
  *  of the trip that are here or behind you, and a station at the end. So the station comes a little closer
  *  every day. It says nothing that the words do not say. */
 function DayLine({ trip }: { trip: TripDays }) {
+  const now = trip.state === "now";
   const cells = Math.min(trip.days, MOST_CELLS);
-  const solid = trip.state === "now" ? Math.floor((trip.day * cells) / trip.days) : 0;
+  const solid = now ? Math.floor((trip.day * cells) / trip.days) : 0;
   return (
     <div aria-hidden="true" className="mb-4 flex items-center">
       {Array.from({ length: cells }, (_, i) => (
-        <span key={i} className={`flex-1 ${trip.state === "now" ? "max-w-12" : "max-w-3"}`}>
-          <span className={`block bg-[var(--line)] ${i < solid ? "h-1.5" : "mx-auto h-1 w-1 rounded-full"}`} />
+        <span key={i} className={`flex-1 ${now ? "max-w-12" : "max-w-3"}`}>
+          <span className={`block bg-[var(--line)] ${i < solid ? "h-1.5" : `h-1 w-1 rounded-full ${now ? "mx-auto" : ""}`}`} />
         </span>
       ))}
       <span className="h-6 w-6 shrink-0 rounded-full border-[5px] border-[var(--line)]" />
