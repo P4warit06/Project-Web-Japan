@@ -8,6 +8,8 @@ import { getT } from "@/lib/i18n/server";
 import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
+import { MemoryDaySection } from "@/components/home/memory-day";
+import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { MemoryStops } from "@/components/memory/memory-stops";
@@ -30,8 +32,7 @@ export default async function DashboardPage() {
     getBookPeople(),
     getBookState(),
   ]);
-  const latest = data.latestTrips[0];
-  const addMemoryHref = latest ? `/memories/new?trip=${encodeURIComponent(latest.id)}` : "/trips/new";
+  const addMemoryHref = data.memoryTripId ? `/memories/new?trip=${encodeURIComponent(data.memoryTripId)}` : "/trips/new";
   const isEmpty = data.counts.trips === 0;
 
   return (
@@ -85,6 +86,8 @@ export default async function DashboardPage() {
         />
       ) : (
         <>
+          {data.tripDays && <TripCountdown trip={data.tripDays} t={t} />}
+          {data.memoryDay && <MemoryDaySection day={data.memoryDay} t={t} locale={locale} />}
           <section aria-labelledby="latest-trips">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="latest-trips" className="text-lg font-semibold">

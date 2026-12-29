@@ -2,7 +2,8 @@
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
 import type { BudgetItemDTO } from "@/features/budget/types";
-import type { Dashboard } from "@/features/dashboard/types";
+import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
+import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import type { PackingItemDTO } from "@/features/packing/types";
@@ -153,11 +154,25 @@ export function getMedia(s: DemoState, id: string): MediaWithTrip | null {
   return m ? { ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" } : null;
 }
 
-export function dashboard(s: DemoState): Dashboard {
+/** The memories near today in earlier years: what the real app asks its database for. */
+function pastMemories(s: DemoState, today: string): PastMemory[] {
+  const windows = yearWindows(today);
+  return listMemories(s).flatMap(({ media: [photo = null], ...m }) =>
+    windows
+      .filter((w) => m.happenedAt >= w.from && m.happenedAt < w.to)
+      .map((w) => ({ ...m, photo, yearsAgo: w.yearsAgo, onTheDay: m.happenedAt >= w.dayFrom && m.happenedAt < w.dayTo })),
+  );
+}
+
+export function dashboard(s: DemoState, today: string): Dashboard {
+  const trips = listTrips(s);
   return {
-    latestTrips: listTrips(s).slice(0, 3),
+    latestTrips: trips.slice(0, 3),
     recentMemories: listMemories(s).slice(0, 5),
     counts: { trips: s.trips.length, places: s.places.length, memories: s.memories.length },
+    tripDays: tripDays(trips, today),
+    memoryTripId: tripForMemory(trips, today)?.id ?? null,
+    memoryDay: chooseMemories(pastMemories(s, today)),
   };
 }
 

@@ -8,12 +8,13 @@ import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
+import { tripForMemory } from "@/features/dashboard/days";
 import { MemoryForm } from "@/components/memory/memory-form";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { createMemoryAction, deleteMemoryAction, updateMemoryAction } from "../actions";
 import { getMemory, listMemories, listTrips } from "../data";
 import { useLocation } from "../router";
-import { NotFound, useTitle, useView } from "../view";
+import { NotFound, today, useTitle, useView } from "../view";
 
 export function MemoriesPage() {
   const { t, locale, s } = useView();
@@ -48,9 +49,11 @@ export function NewMemoryPage() {
   const { query } = useLocation();
   useTitle(t("memories.new"));
   const preselected = query.get("trip") ?? undefined;
-  const options = listTrips(s).map((trip) => ({ value: trip.id, label: trip.title }));
+  const trips = listTrips(s);
+  const options = trips.map((trip) => ({ value: trip.id, label: trip.title }));
+  const tripId = options.some((o) => o.value === preselected) ? preselected : tripForMemory(trips, today())?.id;
 
-  if (options.length === 0) {
+  if (!tripId) {
     return (
       <>
         <PageHeader title={t("memories.new")} back={{ href: "/memories", label: t("nav.memories") }} />
@@ -62,7 +65,6 @@ export function NewMemoryPage() {
       </>
     );
   }
-  const tripId = options.some((o) => o.value === preselected) ? preselected! : options[0].value;
   return (
     <>
       <PageHeader title={t("memories.new")} back={{ href: "/memories", label: t("nav.memories") }} />

@@ -369,6 +369,15 @@ export const th: Record<MessageKey, string> = {
 
   // ---- M11: memory days ----
   "days.onThisDay": "วันนี้ในปีก่อน",
+  "days.aroundThisDay": "ช่วงนี้ในปีก่อนๆ",
+  "count.yearsAgo.one": "{count} ปีก่อน",
+  "count.yearsAgo.other": "{count} ปีก่อน",
+  // Before and on a trip. The name of the trip follows on the next line.
+  "days.until": "อีก {count} วันจะถึงทริป",
+  "days.tomorrow": "พรุ่งนี้ออกเดินทาง",
+  "days.today": "วันนี้ออกเดินทาง",
+  "days.dayOf": "วันที่ {day} จาก {days} วัน",
+  "days.openPlan": "ดูแผนเที่ยว",
 
   // ---- M12: trip planner ----
   "planner.open": "วางแผนทริป",
