@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { idInAddress } from "@/features/common/form";
 import { listTrips } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
 import { LinkButton } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export default async function TripsPage({
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   const { cursor: raw } = await searchParams;
-  const cursor = typeof raw === "string" && raw ? raw : undefined;
+  const cursor = idInAddress(raw);
   const [{ t, locale }, page] = await Promise.all([getT(), listTrips(cursor)]);
   return (
     <>

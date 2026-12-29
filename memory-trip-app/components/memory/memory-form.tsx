@@ -68,7 +68,7 @@ export function MemoryForm({
         label={t("memories.field.title")}
         defaultValue={val("title", memory?.title ?? "")}
         error={err("title")}
-        maxLength={200}
+        maxLength={120}
         placeholder={t("memories.field.titlePlaceholder")}
       />
       <TextAreaField

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { idInAddress } from "@/features/common/form";
 import { requireMember } from "@/features/auth/dal";
 import { clearChatAction } from "@/features/chat/actions";
 import { listChatMessages } from "@/features/chat/service";
@@ -21,7 +22,7 @@ export default async function ChatPage({
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   const { cursor: raw } = await searchParams;
-  const cursor = typeof raw === "string" && raw ? raw : undefined;
+  const cursor = idInAddress(raw);
   const [{ t }, page, user] = await Promise.all([getT(), listChatMessages({ cursor }), requireMember()]);
   const olderHref = page.nextCursor ? `/chat?cursor=${encodeURIComponent(page.nextCursor)}` : undefined;
 

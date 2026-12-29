@@ -39,7 +39,7 @@ export function TripForm({
         label={t("trips.field.title")}
         defaultValue={val("title", trip?.title ?? "")}
         error={err("title")}
-        maxLength={200}
+        maxLength={120}
         placeholder={t("trips.field.titlePlaceholder")}
       />
       <TextAreaField

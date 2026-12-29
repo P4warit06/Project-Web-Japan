@@ -37,7 +37,7 @@ export function PlaceForm({
         label={t("places.field.name")}
         defaultValue={val("name", place?.name ?? "")}
         error={err("name")}
-        maxLength={200}
+        maxLength={120}
         placeholder={t("places.field.namePlaceholder")}
       />
       <TextField

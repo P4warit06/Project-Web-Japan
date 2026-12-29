@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { idInAddress } from "@/features/common/form";
 import { listPlaces } from "@/features/places/service";
 import { getT } from "@/lib/i18n/server";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,7 +18,7 @@ export default async function PlacesPage({
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   const { cursor: raw } = await searchParams;
-  const cursor = typeof raw === "string" && raw ? raw : undefined;
+  const cursor = idInAddress(raw);
   const [{ t }, page] = await Promise.all([getT(), listPlaces(cursor)]);
   return (
     <>

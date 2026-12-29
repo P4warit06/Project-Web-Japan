@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseFloatingDate, parseForm } from "@/features/common/form";
+import { idInAddress } from "@/features/common/form";
 import { normalizeTags } from "@/features/memories/core";
 import { createMemorySchema } from "@/features/memories/schema";
 import { createPlaceSchema } from "@/features/places/schema";
@@ -85,6 +86,14 @@ describe("memory form", () => {
   it("limits tag count and length", () => {
     expect(normalizeTags(Array.from({ length: 11 }, (_, i) => `t${i}`).join(","))).toBeNull();
     expect(normalizeTags("x".repeat(31))).toBeNull();
+    expect(normalizeTags("# food, food, ##  Night  market")).toEqual(["food", "night market"]);
     expect(normalizeTags("ราเมน, เกียวโต")).toEqual(["ราเมน", "เกียวโต"]);
+  });
+});
+
+describe("ids in an address", () => {
+  it("counts anything that cannot be an id as absent", () => {
+    expect(idInAddress("cmabc123")).toBe("cmabc123");
+    for (const odd of [undefined, "", "\0", "a b", "%00", "x".repeat(65), ["a", "b"]]) expect(idInAddress(odd)).toBeUndefined();
   });
 });

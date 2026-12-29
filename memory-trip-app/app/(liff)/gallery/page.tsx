@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { idInAddress } from "@/features/common/form";
 import { listMedia } from "@/features/media/service";
 import { getTrip } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
@@ -20,8 +21,8 @@ export default async function GalleryPage({
   searchParams: Promise<{ cursor?: string | string[]; trip?: string | string[] }>;
 }) {
   const { cursor: rawCursor, trip: rawTrip } = await searchParams;
-  const cursor = typeof rawCursor === "string" && rawCursor ? rawCursor : undefined;
-  const tripId = typeof rawTrip === "string" && rawTrip ? rawTrip : undefined;
+  const cursor = idInAddress(rawCursor);
+  const tripId = idInAddress(rawTrip);
   const [{ t }, page, trip] = await Promise.all([
     getT(),
     listMedia({ tripId, cursor }),

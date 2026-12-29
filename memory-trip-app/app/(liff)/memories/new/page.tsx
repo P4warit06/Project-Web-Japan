@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { idInAddress } from "@/features/common/form";
 import { createMemoryAction } from "@/features/memories/actions";
 import { tripForMemory } from "@/features/dashboard/days";
 import { getTrip, listTrips } from "@/features/trips/service";
@@ -19,7 +20,7 @@ export default async function NewMemoryPage({
   searchParams: Promise<{ trip?: string | string[] }>;
 }) {
   const { trip: rawTrip } = await searchParams;
-  const preselected = typeof rawTrip === "string" ? rawTrip : undefined;
+  const preselected = idInAddress(rawTrip);
   const [{ t }, page, today] = await Promise.all([getT(), listTrips(), getToday()]);
 
   const options = page.items.map((trip) => ({ value: trip.id, label: trip.title }));

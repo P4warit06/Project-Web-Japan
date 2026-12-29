@@ -23,7 +23,7 @@ export const MAX_TAG_LENGTH = 30;
 export function normalizeTags(raw: string): string[] | null {
   const seen = new Set<string>();
   for (const part of raw.split(",")) {
-    const name = part.trim().replace(/^#+/, "").replace(/\s+/g, " ").toLocaleLowerCase();
+    const name = part.replace(/^[\s#]+/, "").trim().replace(/\s+/g, " ").toLowerCase();
     if (!name) continue;
     if (name.length > MAX_TAG_LENGTH) return null;
     seen.add(name);

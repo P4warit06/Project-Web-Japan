@@ -72,6 +72,12 @@ export const idField = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+/** An id in an address (`?cursor=…`). Anything that cannot be one counts as absent: PostgreSQL refuses some
+ *  signs, and that would be an error page. */
+export function idInAddress(value: string | string[] | undefined): string | undefined {
+  return idField.safeParse(value).data;
+}
+
 const DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2})?)?$/;
 
 /** Parses "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" as a floating time stored as UTC. */

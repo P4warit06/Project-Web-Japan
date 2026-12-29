@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { idInAddress } from "@/features/common/form";
 import { listMemories } from "@/features/memories/service";
 import { getT } from "@/lib/i18n/server";
 import { LinkButton } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export default async function MemoriesPage({
   searchParams: Promise<{ cursor?: string | string[] }>;
 }) {
   const { cursor: raw } = await searchParams;
-  const cursor = typeof raw === "string" && raw ? raw : undefined;
+  const cursor = idInAddress(raw);
   const [{ t, locale }, page] = await Promise.all([getT(), listMemories({ cursor })]);
   return (
     <>
