@@ -1,12 +1,12 @@
 // The demo's whole "database": plain data plus pure functions. No React, no browser APIs,
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
-import type { BudgetItemDTO } from "@/features/budget/types";
+import { MAX_BUDGET_ITEMS, type BudgetDTO, type BudgetItemDTO } from "@/features/budget/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
-import type { PackingItemDTO } from "@/features/packing/types";
+import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
 import { isTripDay } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "@/features/plan/types";
@@ -56,6 +56,9 @@ export const STATE_VERSION = 3 as const; // 3: the trip planner
 export const emptyState = (): DemoState => ({
   version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [],
 });
+
+/** The two people of the demo's book. The first one is the person who looks at it. */
+export const DEMO_PEOPLE: Carrier[] = [{ id: "alex", name: "Alex" }, { id: "sam", name: "Sam" }];
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -174,6 +177,16 @@ export function listMedia(s: DemoState, tripId?: string): MediaWithTrip[] {
 export function getMedia(s: DemoState, id: string): MediaWithTrip | null {
   const m = s.media.find((x) => x.id === id);
   return m ? { ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" } : null;
+}
+
+export function getPackingList(s: DemoState, tripId: string): PackingListDTO | null {
+  if (!s.trips.some((t) => t.id === tripId)) return null;
+  return { items: s.packing.filter((x) => x.tripId === tripId), people: DEMO_PEOPLE };
+}
+
+export function getBudget(s: DemoState, tripId: string): BudgetDTO | null {
+  const trip = s.trips.find((t) => t.id === tripId);
+  return trip ? { items: s.budget.filter((x) => x.tripId === tripId), satangPer100Yen: trip.satangPer100Yen } : null;
 }
 
 /** The memories near today in earlier years: what the real app asks its database for. */
@@ -388,6 +401,69 @@ export function updatePlanItem(s: DemoState, id: string, input: PlanItemInput): 
 }
 
 export const deletePlanItem = (s: DemoState, id: string): DemoState => ({ ...s, plan: s.plan.filter((x) => x.id !== id) });
+
+// ---- the packing list and the budget (the same rules as features/packing/core.ts and features/budget/core.ts) ----
+
+const isInBook = (carrierId: string | null) => carrierId === null || DEMO_PEOPLE.some((person) => person.id === carrierId);
+
+export function addPackingItems(
+  s: DemoState,
+  { tripId, names, carrierId }: { tripId: string; names: string[]; carrierId: string | null },
+  { id, now }: Stamp,
+): DemoState | PackingProblem {
+  const list = getPackingList(s, tripId);
+  if (!list) return "notFound";
+  if (!isInBook(carrierId)) return "noPerson";
+  if (list.items.length + names.length > MAX_PACKING_ITEMS) return "full";
+  const added = names.map((name, i) => ({ id: `${id}-${i}`, tripId, name, carrierId, packed: false, createdAt: now }));
+  return { ...s, packing: [...s.packing, ...added] };
+}
+
+/** Only fills an empty list; any other one stays as it is. */
+export function addStarterList(s: DemoState, tripId: string, names: string[], stamp: Stamp): DemoState | PackingProblem {
+  if (getPackingList(s, tripId)?.items.length) return s;
+  return addPackingItems(s, { tripId, names, carrierId: null }, stamp);
+}
+
+/** Changes what `change` names in one line, and nothing else. */
+export function updatePackingItem(
+  s: DemoState,
+  id: string,
+  change: Partial<Pick<PackingItemDTO, "name" | "carrierId" | "packed">>,
+): DemoState | PackingProblem {
+  if (!isInBook(change.carrierId ?? null)) return "noPerson";
+  if (!s.packing.some((x) => x.id === id)) return "notFound";
+  return { ...s, packing: s.packing.map((x) => (x.id === id ? { ...x, ...change } : x)) };
+}
+
+export const deletePackingItem = (s: DemoState, id: string): DemoState => ({ ...s, packing: s.packing.filter((x) => x.id !== id) });
+
+export type BudgetItemInput = Omit<BudgetItemDTO, "id" | "tripId">;
+
+export function addBudgetItem(
+  s: DemoState,
+  tripId: string,
+  input: BudgetItemInput,
+  { id, now }: Stamp,
+): DemoState | "notFound" | "full" {
+  const budget = getBudget(s, tripId);
+  if (!budget) return "notFound";
+  if (budget.items.length >= MAX_BUDGET_ITEMS) return "full";
+  return { ...s, budget: [...s.budget, { id, tripId, createdAt: now, ...input }] };
+}
+
+export function updateBudgetItem(s: DemoState, id: string, input: BudgetItemInput): DemoState | "notFound" {
+  if (!s.budget.some((x) => x.id === id)) return "notFound";
+  return { ...s, budget: s.budget.map((x) => (x.id === id ? { ...x, ...input } : x)) };
+}
+
+export const deleteBudgetItem = (s: DemoState, id: string): DemoState => ({ ...s, budget: s.budget.filter((x) => x.id !== id) });
+
+/** `satangPer100Yen` null: no rate any more. */
+export function setRate(s: DemoState, tripId: string, satangPer100Yen: number | null): DemoState | "notFound" {
+  if (!s.trips.some((t) => t.id === tripId)) return "notFound";
+  return { ...s, trips: s.trips.map((t) => (t.id === tripId ? { ...t, satangPer100Yen } : t)) };
+}
 
 // ---- loading from storage ----------------------------------------------------
 

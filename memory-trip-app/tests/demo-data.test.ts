@@ -30,6 +30,9 @@ describe("sample data", () => {
       expect(tripIds.has(m.tripId)).toBe(true);
       if (m.memoryId) expect(memoryIds.has(m.memoryId)).toBe(true);
     }
+    for (const line of [...s.packing, ...s.budget]) expect(tripIds.has(line.tripId)).toBe(true);
+    const people = new Set([null, ...d.DEMO_PEOPLE.map((person) => person.id)]);
+    expect(s.packing.every((item) => people.has(item.carrierId))).toBe(true);
     for (const t of s.trips) {
       if (t.coverMediaId) expect(s.media.some((m) => m.id === t.coverMediaId && m.tripId === t.id)).toBe(true);
     }
@@ -51,7 +54,7 @@ describe("sample data", () => {
   });
 
   it("has unique ids", () => {
-    const all = [...s.trips, ...s.places, ...s.memories, ...s.media].map((x) => x.id);
+    const all = [...s.trips, ...s.places, ...s.memories, ...s.media, ...s.packing, ...s.budget].map((x) => x.id);
     expect(new Set(all).size).toBe(all.length);
   });
 
@@ -237,6 +240,54 @@ describe("the plan for each day", () => {
     expect(d.updatePlanItem(changed, id, input({ day }))).toBeTypeOf("object"); // it may keep its old day
     expect(d.listPlan(d.deletePlace(s, "p-asakusa").state, "tokyo").find((x) => x.id === "plan-4")).toMatchObject({ place: null });
     expect(d.deleteTrip(s, "tokyo").plan).toEqual([]);
+  });
+});
+
+describe("the packing list and the budget", () => {
+  const s = createSeed();
+  const pack = (state: d.DemoState, names: string[], carrierId: string | null = null, tripId = "kyoto") =>
+    d.addPackingItems(state, { tripId, names, carrierId }, stamp("new"));
+  const money = { name: "Hotel", category: "stay", currency: "JPY", planned: 100, spent: null } as const;
+
+  it("adds, changes and deletes one line and leaves the others alone", () => {
+    const added = pack(s, ["a", "b"], "sam") as d.DemoState;
+    expect(d.getPackingList(added, "kyoto")!.items.map((item) => [item.id, item.name, item.carrierId])).toEqual([["new-0", "a", "sam"], ["new-1", "b", "sam"]]);
+    const ticked = d.updatePackingItem(added, "new-0", { packed: true }) as d.DemoState;
+    expect(ticked.packing.filter((item) => item.tripId === "kyoto")).toMatchObject([{ name: "a", carrierId: "sam", packed: true }, { packed: false }]);
+    expect(d.deletePackingItem(ticked, "new-0").packing).toHaveLength(s.packing.length + 1);
+
+    const planned = d.addBudgetItem(s, "kyoto", money, stamp("m")) as d.DemoState;
+    const spent = d.updateBudgetItem(planned, "m", { ...money, spent: 90 }) as d.DemoState;
+    expect(d.getBudget(spent, "kyoto")!.items).toMatchObject([{ id: "m", planned: 100, spent: 90 }]);
+    expect(d.deleteBudgetItem(spent, "m").budget).toEqual(s.budget);
+  });
+
+  it("has the real app's rules: 200 lines, people of the book, a first list only for an empty one", () => {
+    const names = Array.from({ length: 200 }, (_, i) => `n${i}`);
+    const full = pack(s, names) as d.DemoState;
+    expect(pack(full, ["one more"])).toBe("full");
+    expect(pack(s, [...names, "one more"])).toBe("full");
+    expect([pack(s, ["a"], "stranger"), d.updatePackingItem(s, "pack-1", { carrierId: "stranger" })]).toEqual(["noPerson", "noPerson"]);
+    expect(d.addStarterList(s, "tokyo", ["a"], stamp("new"))).toBe(s);
+    expect((d.addStarterList(s, "kyoto", ["a"], stamp("new")) as d.DemoState).packing).toHaveLength(s.packing.length + 1);
+
+    const line = d.addBudgetItem(s, "kyoto", money, stamp("m")) as d.DemoState;
+    const many = { ...s, budget: Array.from({ length: 200 }, (_, i) => ({ ...line.budget.at(-1)!, id: `m${i}` })) };
+    expect(d.addBudgetItem(many, "kyoto", money, stamp("m"))).toBe("full");
+  });
+
+  it("says when the trip or the line is not there", () => {
+    expect([d.getPackingList(s, "nope"), d.getBudget(s, "nope")]).toEqual([null, null]);
+    expect([pack(s, ["a"], null, "nope"), d.addStarterList(s, "nope", ["a"], stamp("x")), d.updatePackingItem(s, "nope", { packed: true })]).toEqual(Array(3).fill("notFound"));
+    expect([d.addBudgetItem(s, "nope", money, stamp("x")), d.updateBudgetItem(s, "nope", money), d.setRate(s, "nope", 1)]).toEqual(Array(3).fill("notFound"));
+  });
+
+  it("keeps the rate with the trip, and deletes both lists with it", () => {
+    const next = d.setRate(s, "tokyo", 2300) as d.DemoState;
+    expect(d.getBudget(next, "tokyo")!.satangPer100Yen).toBe(2300);
+    expect(d.getBudget(d.setRate(next, "tokyo", null) as d.DemoState, "tokyo")!.satangPer100Yen).toBeNull();
+    const without = d.deleteTrip(s, "tokyo") as d.DemoState;
+    expect([without.packing, without.budget]).toEqual([[], []]);
   });
 });
 

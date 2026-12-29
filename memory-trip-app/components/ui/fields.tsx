@@ -128,10 +128,13 @@ export function SelectField(
 /** <form> wrapper: shows the whole-form error and moves focus to the first invalid field. */
 export function FormFrame({
   action,
+  onSubmit,
   state,
   children,
 }: {
   action: (formData: FormData) => void;
+  /** For forms that save without leaving the page (components/planner/use-save.ts). */
+  onSubmit?: React.FormEventHandler<HTMLFormElement>;
   state: FormState;
   children: React.ReactNode;
 }) {
@@ -144,7 +147,7 @@ export function FormFrame({
     bad?.focus();
   }, [hasError, state]);
   return (
-    <form ref={ref} action={action} noValidate className="flex flex-col gap-5">
+    <form ref={ref} action={action} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
       {state.formError && (
         <p
           role="alert"
