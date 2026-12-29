@@ -2,18 +2,28 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useReducer, useState, useTransition } from "react";
+import { rawFormValues } from "@/features/common/form-values";
 import { initialFormState, type FormState } from "@/features/common/types";
 
 export type SaveAction = (prev: FormState, formData: FormData) => Promise<FormState>;
 
-/** Without a connection an action throws, and the error page would take the place of the list. */
-async function save(action: SaveAction, form: FormData): Promise<FormState> {
+/** Without a connection an action throws, and the error page would take the place of the form and what was typed. */
+async function save<S extends FormState>(
+  action: (prev: S, form: FormData) => Promise<S | FormState>,
+  prev: S,
+  form: FormData,
+): Promise<S | FormState> {
   try {
-    return await action(initialFormState, form);
+    return await action(prev, form);
   } catch (err) {
-    unstable_rethrow(err); // signed out: on to the login page
-    return { ok: false, formError: "errors.notSaved" };
+    unstable_rethrow(err); // on to another page: the saved trip, or the login page
+    return { ok: false, formError: "errors.notSaved", values: rawFormValues(form) };
   }
+}
+
+/** useActionState for a form with typed text: when there is no connection, it says so and keeps the text. */
+export function useFormAction<S extends FormState>(action: (prev: S, form: FormData) => Promise<S>, initial: Awaited<S>) {
+  return useActionState((prev: S, form: FormData) => save(action, prev, form) as Promise<S>, initial);
 }
 
 /** A form that saves while the page stays as it is: what is typed is not lost when saving fails, and the next
@@ -45,7 +55,7 @@ export function useSave(
     const form = new FormData(e.currentTarget);
     startTransition(async () => {
       whileSaving?.(form);
-      const next = await save(action, form);
+      const next = await save(action, initialFormState, form);
       // Together with the new list, so that nothing flickers in between.
       startTransition(() => {
         setResult(next);

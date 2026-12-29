@@ -4,7 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { BudgetLines, type BudgetLineActions } from "./budget-lines";
 import { BudgetRate } from "./budget-rate";
 import { BudgetSums } from "./budget-sums";
-import type { SaveAction } from "./use-save";
+import type { SaveAction } from "@/components/ui/use-save";
 
 export type BudgetActions = BudgetLineActions & { setRate: SaveAction };
 

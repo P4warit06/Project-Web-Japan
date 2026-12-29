@@ -10,7 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { BudgetForm } from "./budget-form";
 import { amountClass } from "./budget-sums";
-import { useRefocus, useSave, type SaveAction } from "./use-save";
+import { useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
 
 const NEW = "new"; // no line has this id
 export type BudgetLineActions = { add: SaveAction; update: SaveAction; remove: SaveAction };

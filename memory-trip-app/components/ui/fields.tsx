@@ -133,7 +133,7 @@ export function FormFrame({
   children,
 }: {
   action: (formData: FormData) => void;
-  /** For forms that save without leaving the page (components/planner/use-save.ts). */
+  /** For forms that save without leaving the page (./use-save.ts). */
   onSubmit?: React.FormEventHandler<HTMLFormElement>;
   state: FormState;
   children: React.ReactNode;

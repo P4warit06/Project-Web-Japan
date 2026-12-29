@@ -50,7 +50,7 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     {
       id: "kyoto",
       title: "เกียวโต ฤดูใบไม้ผลิ",
-      description: "ทริปแรกของเรา เดินช้าๆ ดูซากุระ กินมัทฉะ และหลงทางในซอยเล็กๆ",
+      description: "ดูซากุระด้วยกันครั้งแรก เดินช้าๆ กินมัทฉะ และหลงทางในซอยเล็กๆ",
       startDate: "2026-03-28",
       endDate: "2026-04-03",
       coverMediaId: "m-kyoto-1",

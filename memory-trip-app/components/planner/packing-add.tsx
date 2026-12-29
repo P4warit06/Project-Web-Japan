@@ -7,7 +7,7 @@ import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PackingWho } from "./packing-who";
-import { firstError, useSave, type SaveAction } from "./use-save";
+import { firstError, useSave, type SaveAction } from "@/components/ui/use-save";
 
 const typedIn = (form: FormData) => String(form.get("names") ?? "");
 

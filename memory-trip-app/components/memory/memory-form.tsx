@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { initialFormState, type FormState } from "@/features/common/types";
 import { MOODS, type MemoryDTO } from "@/features/memories/types";
@@ -9,6 +9,7 @@ import { toDateTimeInput } from "@/components/format";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useFormAction } from "@/components/ui/use-save";
 
 function localNowForInput(): string {
   const d = new Date();
@@ -33,7 +34,7 @@ export function MemoryForm({
   cancelHref: string;
 }) {
   const t = useT();
-  const [state, formAction] = useActionState(action, initialFormState);
+  const [state, formAction] = useFormAction(action, initialFormState);
   const err = useFieldError(state);
   const v = state.values ?? {};
   const val = (k: string, init: string) => v[k] ?? init;

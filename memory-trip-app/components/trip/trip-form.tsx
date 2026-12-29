@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import Link from "next/link";
 import { initialFormState, type FormState } from "@/features/common/types";
 import { useT } from "@/components/i18n/locale-provider";
@@ -8,6 +7,7 @@ import { toDateInput } from "@/components/format";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useFormAction } from "@/components/ui/use-save";
 
 type Initial = {
   id: string;
@@ -27,7 +27,7 @@ export function TripForm({
   cancelHref: string;
 }) {
   const t = useT();
-  const [state, formAction] = useActionState(action, initialFormState);
+  const [state, formAction] = useFormAction(action, initialFormState);
   const err = useFieldError(state);
   const v = state.values ?? {};
   const val = (k: string, init: string) => v[k] ?? init;

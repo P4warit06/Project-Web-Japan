@@ -5,7 +5,7 @@ import { amountToText } from "@/features/budget/money";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextField, useFieldError } from "@/components/ui/fields";
-import { useSave, type SaveAction } from "./use-save";
+import { useSave, type SaveAction } from "@/components/ui/use-save";
 
 /** What 100 yen cost the couple. Folded away: it is typed in once, and changed now and then. */
 export function BudgetRate({

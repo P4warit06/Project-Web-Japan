@@ -8,7 +8,7 @@ import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextField, useFieldError } from "@/components/ui/fields";
 import { PackingTick } from "./packing-tick";
 import { PackingWho } from "./packing-who";
-import { firstError, useSave, type SaveAction } from "./use-save";
+import { firstError, useSave, type SaveAction } from "@/components/ui/use-save";
 
 export type PackingLineActions = { setPacked: SaveAction; update: SaveAction; remove: SaveAction };
 

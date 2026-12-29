@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { initialPlanState, type PlanFormState, type PlanItemDTO } from "@/features/plan/types";
+import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { formatClock } from "@/components/format";
 import { FormFrame, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useFormAction } from "@/components/ui/use-save";
 
 type Option = { value: string; label: string };
 export type PlanAction = (prev: PlanFormState, formData: FormData) => Promise<PlanFormState>;
@@ -120,7 +122,7 @@ export function AddForm({
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
-  const [state, formAction] = useActionState(action, initialPlanState);
+  const [state, formAction] = useFormAction(action, initialPlanState);
 
   useEffect(() => {
     if (state === initialPlanState || state.fieldErrors) return; // FormFrame goes to the field with the error
@@ -166,6 +168,7 @@ export function EditForm({
   update,
   remove,
   state,
+  problem,
   item,
   dayChoice,
   places,
@@ -174,6 +177,8 @@ export function EditForm({
   update: (formData: FormData) => void;
   remove: (formData: FormData) => void;
   state: PlanFormState;
+  /** Why the line could not be deleted. */
+  problem?: string;
   item: PlanItemDTO & { date?: string };
   dayChoice: DayChoice;
   places: Option[];
@@ -204,6 +209,11 @@ export function EditForm({
         <form action={remove} className="pt-1 pb-2">
           <input type="hidden" name="id" value={item.id} />
           <SubmitButton label={t("plan.delete.confirm")} pendingLabel={t("common.deleting")} variant="danger" />
+          {problem && (
+            <p role="alert" className="mt-3 font-medium text-danger">
+              {tryTranslate(t, problem)}
+            </p>
+          )}
         </form>
       </details>
     </div>

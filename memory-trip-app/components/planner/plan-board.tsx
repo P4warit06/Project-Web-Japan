@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { initialPlanState, type PlanFormState, type PlanItemDTO } from "@/features/plan/types";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
+import { useFormAction } from "@/components/ui/use-save";
 import { AddForm, EditForm, type DayChoice, type PlanAction } from "./plan-form";
 import { AddLink, PlanLine, timetable } from "./plan-line";
 
@@ -21,11 +22,11 @@ export type PlanSection = {
 
 export type PlanActions = { create: PlanAction; update: PlanAction; remove: PlanAction };
 
-/** At most one form is open. For a line it remembers where that line was, and what the last answer of the
- *  server was then: that one belongs to an earlier line. */
+/** At most one form is open. For a line it remembers where that line was, and what the last answers of the
+ *  server were then: those belong to an earlier line. */
 type Open =
   | { form: "add"; section: string }
-  | { form: "edit"; section: string; id: string; index: number; before?: PlanFormState };
+  | { form: "edit"; section: string; id: string; index: number; before?: PlanFormState[] };
 
 /** Says what became of a line that is no longer in its place. */
 type Note = { section: string; index: number; text: string };
@@ -43,10 +44,10 @@ function openFromAddress(sections: PlanSection[], adding?: string, editing?: str
   return null;
 }
 
-/** useActionState for a form that is gone as soon as it is saved. `onSaved` runs while rendering, not in an
+/** useFormAction for a form that is gone as soon as it is saved. `onSaved` runs while rendering, not in an
  *  effect, so that it also works for a page that was sent without JavaScript. */
 function useSaving(action: PlanAction, onSaved: (state: PlanFormState) => void) {
-  const [state, formAction] = useActionState(action, initialPlanState);
+  const [state, formAction] = useFormAction(action, initialPlanState);
   const [seen, setSeen] = useState<PlanFormState>(initialPlanState);
   if (state !== seen) {
     setSeen(state);
@@ -101,7 +102,10 @@ export function PlanBoard({
     if (!target || target.key === open.section) close(lineId(open.id));
     else leave(t("plan.moved", { title: saved.title, section: target.label }));
   });
-  const [, remove] = useSaving(actions.remove, () => leave(t("plan.deleted")));
+  const [removed, remove] = useSaving(actions.remove, () => leave(t("plan.deleted")));
+
+  const answer = (state: PlanFormState) =>
+    open?.form === "edit" && open.before?.includes(state) ? initialPlanState : state;
 
   const show = (next: Open) => (event: React.MouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey) return; // a new tab is the browser's business
@@ -128,7 +132,8 @@ export function PlanBoard({
         <EditForm
           update={update}
           remove={remove}
-          state={updated === open.before ? initialPlanState : updated}
+          state={answer(updated)}
+          problem={answer(removed).formError}
           item={item}
           dayChoice={dayChoice}
           places={places}
@@ -138,7 +143,7 @@ export function PlanBoard({
         <PlanLine
           item={item}
           t={t}
-          onOpen={show({ form: "edit", section: section.key, id: item.id, index, before: updated })}
+          onOpen={show({ form: "edit", section: section.key, id: item.id, index, before: [updated, removed] })}
         />
       )}
     </li>

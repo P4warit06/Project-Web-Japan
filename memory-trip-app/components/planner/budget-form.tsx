@@ -5,7 +5,7 @@ import { BUDGET_CATEGORIES, CURRENCIES, MAX_BUDGET_NAME, type BudgetItemDTO } fr
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, SelectField, TextField, useFieldError } from "@/components/ui/fields";
-import { useSave, type SaveAction } from "./use-save";
+import { useSave, type SaveAction } from "@/components/ui/use-save";
 
 /** One line of the budget, new or already there. The amounts are sent as typed; the server reads them. */
 export function BudgetForm({

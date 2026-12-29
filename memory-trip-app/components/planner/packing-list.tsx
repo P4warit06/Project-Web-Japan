@@ -8,7 +8,7 @@ import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PackingAdd } from "./packing-add";
 import { PackingLine, UnsavedLine, type PackingLineActions } from "./packing-line";
-import { firstError, useRefocus, useSave, type SaveAction } from "./use-save";
+import { firstError, useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
 
 export type PackingActions = PackingLineActions & { add: SaveAction; addStarter: SaveAction };
 
