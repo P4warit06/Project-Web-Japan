@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState } from "react";
+import { useOptimistic, useRef, useState } from "react";
 import { STARTER_KEYS, type PackingItemDTO, type PackingListDTO } from "@/features/packing/types";
 import { tryTranslate } from "@/lib/i18n";
 import { lineStyle } from "@/components/format";
@@ -8,7 +8,7 @@ import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PackingAdd } from "./packing-add";
 import { PackingLine, UnsavedLine, type PackingLineActions } from "./packing-line";
-import { firstError, useSave, type SaveAction } from "./use-save";
+import { firstError, useRefocus, useSave, type SaveAction } from "./use-save";
 
 export type PackingActions = PackingLineActions & { add: SaveAction; addStarter: SaveAction };
 
@@ -16,13 +16,14 @@ type ShownItem = PackingItemDTO & { unsaved?: boolean };
 /** What somebody has just done and the server has not confirmed yet. */
 type Change =
   | { type: "tick"; id: string; packed: boolean }
-  | { type: "add"; names: string[]; tripId: string; carrierId: string | null };
+  | { type: "add"; names: string[]; tripId: string; carrierId: string | null; after?: string };
 
 function withChange(items: ShownItem[], change: Change): ShownItem[] {
   if (change.type === "tick") {
     return items.map((item) => (item.id === change.id ? { ...item, packed: change.packed } : item));
   }
-  const { names, tripId, carrierId } = change;
+  const { names, tripId, carrierId, after } = change;
+  if (items.at(-1)?.id !== after) return items; // the saved lines are here already (the demo is that quick)
   const added = names.map((name, i) => ({ id: `unsaved-${items.length + i}`, tripId, name, carrierId, packed: false, unsaved: true }));
   return [...items, ...added];
 }
@@ -46,17 +47,7 @@ export function PackingList({
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  // Deleting a line takes the focus with it, and so does the button that fills the list. The heading then says
-  // how things are now.
-  const lostFocus = useRef(false);
-  const toHeading = () => {
-    lostFocus.current = true;
-  };
-  useEffect(() => {
-    if (!lostFocus.current) return;
-    lostFocus.current = false;
-    heading.current?.focus();
-  }, [items]);
+  const toHeading = useRefocus(heading); // it says how things are now
 
   const total = shown.length;
   const packed = shown.filter((item) => item.packed).length;
@@ -99,7 +90,7 @@ export function PackingList({
         tripId={tripId}
         people={people}
         action={actions.add}
-        onAdd={(names, carrierId) => showChange({ type: "add", names, tripId, carrierId })}
+        onAdd={(names, carrierId) => showChange({ type: "add", names, tripId, carrierId, after: shown.at(-1)?.id })}
         input={input}
       />
       {total === 0 && <StarterList tripId={tripId} action={actions.addStarter} heading={heading} onSaved={toHeading} />}

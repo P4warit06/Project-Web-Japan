@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { sumsOf } from "@/features/budget/sums";
 import { BUDGET_CATEGORIES, CURRENCIES, type BudgetCategory, type BudgetItemDTO } from "@/features/budget/types";
 import { tryTranslate } from "@/lib/i18n";
@@ -10,7 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { BudgetForm } from "./budget-form";
 import { amountClass } from "./budget-sums";
-import { useSave, type SaveAction } from "./use-save";
+import { useRefocus, useSave, type SaveAction } from "./use-save";
 
 const NEW = "new"; // no line has this id
 export type BudgetLineActions = { add: SaveAction; update: SaveAction; remove: SaveAction };
@@ -27,16 +27,10 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
   const isEmpty = items.length === 0;
   const isNew = isEmpty || open === NEW;
 
-  // The form of a new or a deleted line goes, and the focus with it.
-  const lostFocus = useRef(false);
-  useEffect(() => {
-    if (!lostFocus.current) return;
-    lostFocus.current = false;
-    (addButton.current ?? heading.current)?.focus();
-  }, [items]);
+  const refocus = useRefocus(addButton, heading);
   const onGone = () => {
-    lostFocus.current = true;
     setOpen(null);
+    refocus();
   };
 
   return (

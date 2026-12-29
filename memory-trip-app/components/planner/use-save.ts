@@ -1,7 +1,7 @@
 "use client";
 
 import { unstable_rethrow } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useReducer, useState, useTransition } from "react";
 import { initialFormState, type FormState } from "@/features/common/types";
 
 export type SaveAction = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -60,3 +60,13 @@ export function useSave(
 /** The first thing that is wrong, for a form with room for one message. */
 export const firstError = (state: FormState): string | undefined =>
   state.formError ?? Object.values(state.fieldErrors ?? {})[0];
+
+/** A line that is deleted takes the focus with it, and so does a form that has done its work. Call what this returns
+ *  in `onSaved`: once the page shows the change, the focus goes to the first of the two that is still there. */
+export function useRefocus(first: React.RefObject<HTMLElement | null>, second?: React.RefObject<HTMLElement | null>) {
+  const [times, refocus] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    if (times > 0) (first.current ?? second?.current)?.focus();
+  }, [times, first, second]);
+  return refocus;
+}
