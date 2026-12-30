@@ -517,6 +517,25 @@ export const en = {
   "budget.field.amounts": "Fill in at least one of the two.",
   "budget.save": "Save",
   "budget.empty": "Write down what you want to spend. During the trip, add what it really cost.",
+
+  // ---- M13: trip book ----
+  "book.open": "Make a trip book",
+  "book.title": "Trip book",
+  "book.intro": "Everything below goes into the book. Untick what should stay out. The print window then shows the real pages: choose a printer there, or save the book as a PDF.",
+  "book.private": "Your browser makes the book and sends it nowhere. Whoever has the paper or the file can read it.",
+  "book.print": "Print or save as PDF",
+  "book.preparing": "Getting the photos ready: {done} of {total}",
+  "book.failed": "Photos that did not load: {count}. Check your connection and try again, or print the book without them.",
+  "book.retry": "Try again",
+  "book.printAnyway": "Print without them",
+  "book.noWindow": "No print window? The browser inside LINE may not be able to print. Copy this address, open it in Safari or Chrome, sign in and print the book there.",
+  "book.keep": "In the book",
+  "book.day": "Day {n}",
+  "book.morePhotos": "More photos",
+  "book.cover": "Cover photo",
+  "book.missing": "This trip is too large for one book. Left out: {list}.",
+  "book.empty.title": "Nothing to print yet",
+  "book.empty.body": "Write down a memory or add photos to the trip. They become a book here.",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

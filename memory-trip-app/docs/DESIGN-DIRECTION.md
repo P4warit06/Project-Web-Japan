@@ -57,10 +57,18 @@ Rules for every form (`components/ui/use-save.ts`, `use-open-form.ts`):
 
 When both dates of a trip move, its plan moves by the same number of days.
 
+## Trip book
+
+The line of the trip is its binding. It starts on the cover at the first day, runs down the left of every page with a station for each day, and ends on the last page at the last day. Everything else is quiet: your words in Taviraj, photos as large as the page allows, black on white. No frames, no film dates, no logo.
+
+- Photos stand side by side at the same height and are never cut to fit. One upright photo alone keeps room beside it.
+- The end of a page never tears a photo, a title from its text, or a single line from its paragraph. So some pages end early.
+- Paper is always light, also in dark mode. The preview on screen is a sheet of that paper.
+
 ## Sample pictures in the demo
 
 Nine real photos of Japan attractions (Fushimi Inari, Kamo river sakura, Gion, Dotonbori, Osaka Castle, Otaru canal and more), all CC0 from Wikimedia Commons, cropped to 4:3 or 3:4 and shrunk (960 px and 400 px wide). They replaced the generated soft-focus scenes. Credits: `demo/public/photos/CREDITS.md`. Photos with clear faces of strangers or a camera date stamp were cropped or swapped out. Upload your own photos to judge the real look.
 
 ## Not done yet
 
-Station-stamp motif for places, "print the trip as a book" export, the reference's dropdown navigation (we have seven flat links), and any sections of the reference below the hero (not seen).
+Station-stamp motif for places, the reference's dropdown navigation (we have seven flat links), and any sections of the reference below the hero (not seen).

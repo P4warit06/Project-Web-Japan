@@ -95,6 +95,15 @@ describe("reading", () => {
     expect(d.listMedia(s)).toHaveLength(s.media.length);
   });
 
+  it("makes a book of a trip, oldest day first", () => {
+    const book = d.getTripBook(s, "kyoto")!;
+    expect(book.people).toEqual(["Alex", "Sam"]);
+    expect(book.cover!.photos[0].id).toBe("m-kyoto-1");
+    expect(book.days.flatMap((day) => day.memories.map((m) => m.id))).toEqual(["mem-kyoto-1", "mem-kyoto-2", "mem-kyoto-3"]);
+    expect(book.missing).toEqual({ memories: 0, photos: 0 });
+    expect(d.getTripBook(s, "nope")).toBeNull();
+  });
+
   it("builds the dashboard", () => {
     const dash = d.dashboard(s, TODAY);
     expect(dash.counts).toEqual({ trips: 5, places: 9, memories: 7 });

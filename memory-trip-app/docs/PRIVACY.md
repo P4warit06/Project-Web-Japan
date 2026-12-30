@@ -107,4 +107,4 @@ This needs both of you.
 - **The database** at Neon can be set back to an earlier moment for up to [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan (longer on a paid plan). After that, deleted entries are gone there too.
 - **Your browser** can keep photos you have looked at for up to a day. Clearing the browser data removes them at once.
 - **Copies made by hand:** whoever runs the app may keep [backups](DEPLOY.md#7-backups) of the database and the photos. The app does not know about them and cannot delete them. Ask that person, and agree on how long they are kept.
-- **ZIP files** that one of you has downloaded stay wherever they were saved.
+- **ZIP files** that one of you has downloaded stay wherever they were saved. So do **trip books**, as a PDF file or on paper. Your browser makes them; the app does not know about them.

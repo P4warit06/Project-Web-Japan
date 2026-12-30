@@ -2,6 +2,8 @@
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
 import { MAX_BUDGET_ITEMS, type BudgetDTO, type BudgetItemDTO } from "@/features/budget/types";
+import { toBook } from "@/features/book/layout";
+import type { TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
@@ -132,6 +134,18 @@ export function getTrip(s: DemoState, id: string): TripDetail | null {
       .map((m) => memoryDto(s, m)),
     media: s.media.filter((m) => m.tripId === id).sort(byDesc((m) => m.createdAt)),
   };
+}
+
+export function getTripBook(s: DemoState, id: string): TripBook | null {
+  const trip = getTrip(s, id);
+  if (!trip) return null;
+  return toBook({
+    ...trip,
+    people: DEMO_PEOPLE.map((p) => p.name),
+    cover: trip.media.find((m) => m.thumbUrl === trip.coverThumbUrl) ?? null,
+    memories: trip.memories.toReversed(),
+    media: trip.media.toReversed(),
+  });
 }
 
 export const listMemories = (s: DemoState): MemoryDTO[] =>

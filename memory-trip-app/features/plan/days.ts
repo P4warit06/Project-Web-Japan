@@ -24,7 +24,7 @@ export function isTripDay(trip: Dates, day: string): boolean {
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
 
 /** 1 for the first day of the trip. */
-const dayNumber = (first: string, day: string) => daysBetween(first, day) + 1;
+export const dayNumber = (first: string, day: string) => daysBetween(first, day) + 1;
 
 export const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 

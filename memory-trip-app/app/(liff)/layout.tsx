@@ -32,7 +32,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       />
       <main
         id="main"
-        className="mx-auto w-full max-w-[42rem] pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-10 md:pb-20 lg:pt-[calc(var(--nav-h)+3px+3rem)]"
+        className="mx-auto w-full max-w-[42rem] pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-10 md:pb-20 lg:pt-[calc(var(--nav-h)+3px+3rem)] print:max-w-none print:p-0"
       >
         {children}
       </main>

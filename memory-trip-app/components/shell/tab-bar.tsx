@@ -48,7 +48,7 @@ export function TabBar({
   return (
     <nav
       aria-label={navLabel}
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] lg:top-0 lg:bottom-auto lg:h-[var(--nav-h)] lg:border-t-[3px] lg:border-t-ink lg:border-b lg:border-b-rule lg:bg-paper lg:pb-0"
+      className="fixed inset-x-0 bottom-0 z-20 print:hidden border-t border-rule bg-surface pb-[env(safe-area-inset-bottom)] lg:top-0 lg:bottom-auto lg:h-[var(--nav-h)] lg:border-t-[3px] lg:border-t-ink lg:border-b lg:border-b-rule lg:bg-paper lg:pb-0"
     >
       <div className="mx-auto lg:flex lg:h-full lg:max-w-[84rem] lg:items-center lg:justify-between lg:gap-6 lg:px-8">
         <Link href="/" className="hidden min-h-11 shrink-0 items-center gap-2.5 text-ink lg:flex" aria-label={brand}>

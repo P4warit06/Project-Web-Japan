@@ -1,5 +1,6 @@
 // SECURITY: one couple must never read, change or delete another couple's data (IDOR).
 import { beforeEach, describe, expect, it } from "vitest";
+import { getTripBookFor } from "@/features/book/core";
 import { getDashboardFor } from "@/features/dashboard/core";
 import { createMemoryFor, deleteMemoryFor, getMemoryFor, listMemoriesFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, listPlacesFor, updatePlaceFor } from "@/features/places/core";
@@ -30,6 +31,10 @@ describe("trips", () => {
     expect(await getTripFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
     expect(await getTripHeadFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
     expect(await getTripHeadFor(db, s.a.space.id, s.a.trip.id)).toMatchObject({ title: "Trip A" });
+  });
+  it("cannot print another couple's trip", async () => {
+    expect(await getTripBookFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
+    expect(await getTripBookFor(db, s.a.space.id, s.a.trip.id)).toMatchObject({ title: "Trip A", people: ["User A"] });
   });
   it("cannot update another couple's trip", async () => {
     expect(await updateTripFor(db, s.a.space.id, s.b.trip.id, tripInput)).toBe(false);

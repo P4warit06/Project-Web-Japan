@@ -70,6 +70,11 @@ export default async function TripPage({ params }: Props) {
           <LinkButton href={`/trips/${trip.id}/plan`} variant="secondary">
             {t("planner.open")}
           </LinkButton>
+          {trip.memories.length + trip.media.length > 0 && (
+            <LinkButton href={`/trips/${trip.id}/book`} variant="secondary">
+              {t("book.open")}
+            </LinkButton>
+          )}
         </div>
       </div>
 

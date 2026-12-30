@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   Memory Trip tokens. Light is default; dark follows the system.
+   Memory Trip tokens. Light is default; dark follows the system. Paper is always light: what gets
+   printed, and the preview of the trip book.
    "Line" colours are for graphics only (rails, rings), one per trip.
 ------------------------------------------------------------------- */
 /* Palette, after the look of ellipsus.com (see docs/DESIGN-DIRECTION.md): warm off-white paper,
    a light grey band, near-black ink, and a charcoal "night" hero. One purple, bright only for
    big display text and the two cursors, deep for links and focus so it stays readable.
    Photos are printed on white with the orange date imprint of a film camera. */
-:root {
+:root,
+.book {
   --paper: #f4f4f1;
   --surface: #fbfbf9;
   --surface-2: #e6e6e2; /* the light grey band */
@@ -41,7 +43,7 @@
   --nav-h: 4.5rem; /* desktop top bar */
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --paper: #1c1d20;
     --surface: #26272b;

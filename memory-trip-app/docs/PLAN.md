@@ -310,6 +310,19 @@ What the three share (built first): the tables `PlanItem`, `PackingItem` and `Bu
 - [x] **12.3** `/trips/[tripId]/budget`: planned and spent, in yen and baht, with sums for each. To add them up you type in what 100 yen cost you; the app asks no outside service.
 - **Verify:** both people see the same; ticking off at the same moment loses nothing; no other book can read or change a line; amounts are whole yen and satang, so sums are exact; everything goes when the trip goes.
 
+## 3c. Phase 5: the printed trip book
+
+Chosen by you on 30 December 2026. Nothing here needs a new company, a key or money, and the database did not change.
+
+### M13 — Trip book
+- [x] **13.1** `/trips/[tripId]/book`: the whole trip as one book. Cover, one part for each day with its memories and photos, then places and the photos that belong to no memory. Up to 200 memories and 300 photos; the page says what did not fit.
+- [x] **13.2** Everything has a tick box, the cover photo too. What you untick is not in the book.
+- [x] **13.3** "Print or save as PDF" opens the [print window](https://developer.mozilla.org/en-US/docs/Web/API/Window/print) of your browser. The browser makes the pages (A4, [`@page`](https://developer.mozilla.org/en-US/docs/Web/CSS/@page)); no server and no other company gets anything.
+- [x] **13.4** Before that, the browser turns each photo into a JPEG of the size its place on the paper needs. The preview only loads small photos. Chrome puts our WebP files into a PDF without compressing them: 5.6 MB for each photo. As JPEG, a book with 23 photos is 2.7 MB, and the largest one (300 photos, 154 pages) 48 MB.
+- [x] **13.5** If photos do not load, it says how many, and you choose: try again, or print without them. If no print window opens (the browser inside LINE may not have one), it offers the address for Safari or Chrome.
+- [ ] **13.6** Still to do by you: print from a real iPhone, from an Android phone and from inside LINE. Only Chrome was tested here. Safari and Firefox may print the address of the page at the edge; "Headers and footers" in their print window switches that off.
+- **Verify:** nothing of another book; what is unticked is not in the text of the PDF; no photo is cut or torn by the end of a page; dark mode prints on white; Thai words stay whole.
+
 ---
 
 ## 4. Definition of Done (MVP = M1–M5)

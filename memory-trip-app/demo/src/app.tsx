@@ -5,6 +5,7 @@ import { Routes, type Route } from "./router";
 import { demoText } from "./strings";
 import { NotFound, useView } from "./view";
 import { BudgetPage } from "./pages/budget";
+import { BookPage } from "./pages/book";
 import { ChatPage } from "./pages/chat";
 import { GalleryPage, PhotoPage } from "./pages/gallery";
 import { HomePage } from "./pages/home";
@@ -25,6 +26,7 @@ const routes: Route[] = [
   { path: "/trips/:tripId/plan", render: (p) => <PlanPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/packing", render: (p) => <PackingPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/budget", render: (p) => <BudgetPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/book", render: (p) => <BookPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/places/new", render: (p) => <NewPlacePage tripId={p.tripId} /> },
   { path: "/trips/:tripId/places/:placeId/edit", render: (p) => <EditPlacePage tripId={p.tripId} placeId={p.placeId} /> },
   { path: "/places", render: () => <PlacesPage /> },
@@ -74,10 +76,10 @@ function Shell() {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[42rem] pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-10 md:pb-20 lg:pt-[calc(var(--nav-h)+3px+3rem)]"
+        className="mx-auto w-full max-w-[42rem] pt-[calc(1.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-10 md:pb-20 lg:pt-[calc(var(--nav-h)+3px+3rem)] print:max-w-none print:p-0"
       >
         <Routes routes={routes} fallback={<NotFound />} />
-        <p role="note" className="note mt-12">
+        <p role="note" className="note mt-12 print:hidden">
           {demoText[locale].banner}
         </p>
       </main>

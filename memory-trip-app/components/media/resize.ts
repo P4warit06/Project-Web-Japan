@@ -10,7 +10,8 @@ export type ShrinkResult =
   | { ok: true; blob: Blob }
   | { ok: false; error: "errors.unsupportedImage" | "errors.fileTooLarge" };
 
-type Drawable = { source: CanvasImageSource; width: number; height: number; close: () => void };
+type Picture = { source: CanvasImageSource; width: number; height: number };
+type Drawable = Picture & { close: () => void };
 
 async function decode(file: File): Promise<Drawable | null> {
   // Preferred path: applies the EXIF orientation, so tall phone photos stay upright.
@@ -38,8 +39,24 @@ async function decode(file: File): Promise<Drawable | null> {
   }
 }
 
-function toBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
+export function toJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+}
+
+/** The picture with at most `maxSide` pixels on its longer side. Null if the browser has no room for it. */
+export function canvasOf({ source, width, height }: Picture, maxSide: number): HTMLCanvasElement | null {
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  // JPEG has no alpha: paint white first so transparent PNGs do not turn black.
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 export async function shrinkPhoto(file: File): Promise<ShrinkResult> {
@@ -49,20 +66,10 @@ export async function shrinkPhoto(file: File): Promise<ShrinkResult> {
     return { ok: false, error: "errors.unsupportedImage" };
   }
   try {
-    const scale = Math.min(1, MAX_SIDE / Math.max(drawable.width, drawable.height));
-    const w = Math.max(1, Math.round(drawable.width * scale));
-    const h = Math.max(1, Math.round(drawable.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return { ok: false, error: "errors.unsupportedImage" };
-    // JPEG has no alpha: paint white first so transparent PNGs do not turn black.
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(drawable.source, 0, 0, w, h);
+    const canvas = canvasOf(drawable, MAX_SIDE);
+    if (!canvas) return { ok: false, error: "errors.unsupportedImage" };
     for (const q of QUALITIES) {
-      const blob = await toBlob(canvas, q);
+      const blob = await toJpeg(canvas, q);
       if (!blob) return { ok: false, error: "errors.unsupportedImage" };
       if (blob.size <= TARGET_BYTES) return { ok: true, blob };
     }
