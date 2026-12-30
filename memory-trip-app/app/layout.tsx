@@ -7,6 +7,9 @@ import { getT } from "@/lib/i18n/server";
 import "@fontsource/dseg7-classic/latin-400.css"; // the orange date imprint on photo prints
 import "./globals.css";
 
+// `preload: false` on all four: the browser loads only the files that the text on a page needs. Loading all 11 ahead
+// of time (155 KB) made the first photo a second later on a slow phone.
+
 // Both families carry real Thai AND Latin glyphs (Geist has no Thai).
 // Noto Sans Thai Looped = interface: the looped (traditional) Thai style reads easily at small sizes.
 // Taviraj (serif) = the couple's own words, like the printed captions of a photo album.
@@ -15,6 +18,7 @@ const uiThai = Noto_Sans_Thai_Looped({
   subsets: ["thai"],
   weight: ["400", "500", "600"],
   display: "swap",
+  preload: false,
 });
 
 // The next two are Japanese fonts, used for their Latin letters only. Not from next/font/google: it
@@ -30,6 +34,7 @@ const uiLatin = localFont({
     { path: "../node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-700-normal.woff2", weight: "700" },
   ],
   display: "swap",
+  preload: false,
 });
 
 // Big headlines (Latin): Shippori Mincho, a mincho (the serif of Japanese print), like a book title.
@@ -40,6 +45,7 @@ const display = localFont({
   weight: "600",
   adjustFontFallback: "Times New Roman",
   display: "swap",
+  preload: false,
 });
 
 const voice = Taviraj({
@@ -47,6 +53,7 @@ const voice = Taviraj({
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600"],
   display: "swap",
+  preload: false,
 });
 
 export async function generateMetadata(): Promise<Metadata> {

@@ -238,7 +238,7 @@ Each task is small enough to finish and verify on its own. **Verify** lines are 
 - [x] **4.1** Replace starter `app/page.tsx` with dashboard (latest trips, recent memories, quick-add). Route group `app/(liff)/…` per handoff layout.
 - [x] **4.2** Mobile-first layout: bottom tab bar, safe-area insets, 44px touch targets. Dark mode via existing CSS variables.
 - [x] **4.3** `loading.tsx`, `error.tsx`, `not-found.tsx` per segment + empty states ([Next error handling](https://nextjs.org/docs/app/getting-started/error-handling)).
-- [ ] **4.4** Accessibility pass (labels, focus, contrast) and a Lighthouse run on mobile profile; target Performance ≥ 90, Accessibility ≥ 95.
+- [x] **4.4** Accessibility pass (labels, focus, contrast) and a Lighthouse run on mobile profile; target Performance ≥ 90, Accessibility ≥ 95. Done on 30 December 2026 on a slowed-down line. Performance: 92 to 98 on ten pages, with 600 photos in the book 96 (Home), 97 (trip) and 92 (gallery). Accessibility: 100 on every page measured. 13 pages work with the Tab key alone. A real phone is still to be tried (9.7).
 - [x] **4.5** Manually test at 360×640 and 390×844 viewports (Playwright screenshots are available in this environment).
 - **Verify:** no horizontal scroll at 360px; Lighthouse targets met; lint + build pass.
 
