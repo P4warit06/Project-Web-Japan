@@ -3,6 +3,7 @@ import { isEmptyBook } from "@/features/book/layout";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 import { countLabel, formatClock, formatDate, formatDay, lineStyle } from "@/components/format";
+import { SideName } from "@/components/memory/side-parts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { PrintBook } from "./print-book";
@@ -130,7 +131,19 @@ function Memory({ memory, t }: { memory: BookMemory; t: TFunction }) {
         <Keep title={memory.title} t={t} />
       </div>
       <div className="book-body">
+        {memory.author && memory.sides.length > 0 && <p className="book-voice">{memory.author.name}</p>}
         <p className="voice user-text">{memory.content}</p>
+        {memory.sides.map((side) => (
+          <section key={side.userId} data-side-part className="book-side">
+            <div className="book-head">
+              <h5 className="book-voice">
+                <SideName side={side} t={t} />
+              </h5>
+              <Keep title={`${memory.title}, ${side.name}`} side t={t} />
+            </div>
+            {side.content && <p className="voice user-text book-side-text">{side.content}</p>}
+          </section>
+        ))}
         <Photos rows={memory.rows} title={memory.title} t={t} />
       </div>
     </section>
@@ -150,10 +163,11 @@ function Part({ title, t, children }: { title: string; t: TFunction; children: R
 }
 
 /** Unticked, the part around it stays out of the book. The styles do that (book.css), so it works without JavaScript. */
-function Keep({ title, showTitle = false, t }: { title: string; showTitle?: boolean; t: TFunction }) {
+function Keep({ title, showTitle = false, side = false, t }: { title: string; showTitle?: boolean; side?: boolean; t: TFunction }) {
+  const mark = side ? { "data-keep-side": true } : { "data-keep": true };
   return (
     <label className="book-keep">
-      <input type="checkbox" defaultChecked data-keep className="h-5 w-5 accent-[var(--ink)]" />
+      <input type="checkbox" defaultChecked {...mark} className="h-5 w-5 accent-[var(--ink)]" />
       {showTitle ? (
         title
       ) : (

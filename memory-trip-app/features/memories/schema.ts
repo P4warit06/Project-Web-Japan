@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { idField, newIdField, requiredDate, requiredText, wasField } from "@/features/common/form";
+import { idField, newIdField, optionalText, requiredDate, requiredText, switchField, wasField } from "@/features/common/form";
 import { normalizeTags } from "./core";
-import { MOODS, type Mood } from "./types";
+import { MAX_SIDE_LENGTH, MOODS, type Mood } from "./types";
 
 const base = z.object({
   title: requiredText(120),
@@ -35,4 +35,7 @@ const base = z.object({
 
 export const createMemorySchema = base.extend({ tripId: idField, newId: newIdField });
 export const updateMemorySchema = base.extend({ id: idField, was: wasField(base) });
+/** Empty words take them away. */
+export const sideSchema = z.object({ id: idField, content: optionalText(MAX_SIDE_LENGTH) });
+export const heartSchema = z.object({ id: idField, on: switchField });
 export const deleteSchema = z.object({ id: idField });

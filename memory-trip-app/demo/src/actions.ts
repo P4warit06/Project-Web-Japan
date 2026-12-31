@@ -4,7 +4,7 @@ import * as budgetForms from "@/features/budget/schema";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { parsePhotoDay } from "@/features/media/schema";
-import { createMemorySchema, deleteSchema as deleteMemorySchema, updateMemorySchema } from "@/features/memories/schema";
+import { createMemorySchema, deleteSchema as deleteMemorySchema, heartSchema, sideSchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
 import { PACKING_PROBLEMS, STARTER_KEYS } from "@/features/packing/types";
 import { createPlaceSchema, deleteSchema as deletePlaceSchema, updatePlaceSchema } from "@/features/places/schema";
@@ -29,6 +29,12 @@ export function newId(): string {
 export const storageFull = () => demoText[localeStore.get()].storageFull;
 const full = (): FormState => ({ ok: false, formError: storageFull() });
 const NOT_FOUND: FormState = { ok: false, formError: "errors.notFound" };
+
+/** Saves without leaving the page. Null: there is nothing to change any more. */
+function saveChange(next: data.DemoState | null): FormState {
+  if (!next) return NOT_FOUND;
+  return demoStore.commit(next) ? { ok: true } : full();
+}
 
 /** The forms also send what a server needs when an answer gets lost or two people write at once. Here is neither. */
 function parseForm<T extends object>(schema: z.ZodType<T>, formData: FormData) {
@@ -106,6 +112,20 @@ export async function updateMemoryAction(_prev: FormState, formData: FormData): 
   return finish(result?.state ?? null, `/trips/${result?.tripId ?? ""}`);
 }
 
+export async function saveSideAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(sideSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, content } = parsed.data;
+  return saveChange(data.changeSide(demoStore.get(), id, { content }));
+}
+
+export async function setHeartAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(heartSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, on: heart } = parsed.data;
+  return saveChange(data.changeSide(demoStore.get(), id, { heart }));
+}
+
 export async function deleteMemoryAction(formData: FormData): Promise<void> {
   const parsed = parseForm(deleteMemorySchema, formData);
   if (!parsed.ok) return navigate("/trips");
@@ -168,9 +188,7 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
 export async function setPhotoDayAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parsePhotoDay(formData);
   if (!parsed.ok) return parsed.state;
-  const next = data.setPhotoDay(demoStore.get(), parsed.data.photos, parsed.data.day);
-  if (!next) return NOT_FOUND;
-  return demoStore.commit(next) ? { ok: true } : full();
+  return saveChange(data.setPhotoDay(demoStore.get(), parsed.data.photos, parsed.data.day));
 }
 
 // ---- the packing list and the budget: they save and stay on the page ----

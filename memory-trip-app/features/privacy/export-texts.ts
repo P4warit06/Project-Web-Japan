@@ -55,6 +55,8 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
         happenedAt: memory.happenedAt.toISOString().slice(0, 16),
         mood: memory.mood,
         tags: memory.tags.map((tag) => tag.name),
+        writtenBy: memory.author?.name ?? null,
+        sides: memory.sides.map(({ name, heart, content }) => ({ from: name, heart, text: content })),
         photos: memory.photoFiles,
       })),
       photos: photos.map(({ file, takenAt, createdAt, width, height }) => ({
@@ -90,8 +92,9 @@ function tripText(trip: ExportedTrip, language: Language): string {
       memory.tags.length > 0 && `${t("memories.field.tags")}: ${memory.tags.map((tag) => tag.name).join(", ")}`,
       memory.photoFiles.length > 0 && `${t("media.title")}: ${memory.photoFiles.join(", ")}`,
     ];
-    const heading = `${formatDateTime(memory.happenedAt.toISOString(), locale)}\n${memory.title}`;
-    return joined([heading, memory.content, joined(details, "\n")]);
+    const heading = [formatDateTime(memory.happenedAt.toISOString(), locale), memory.title, memory.author && t("side.by", { name: memory.author.name })];
+    const sides = memory.sides.map(({ name, heart, content }) => joined([t("side.of", { name }), heart && "❤", content], "\n"));
+    return joined([joined(heading, "\n"), memory.content, ...sides, joined(details, "\n")]);
   });
   return joined([
     joined(["=".repeat(40), trip.title, joined([from, to], " – ")], "\n"),

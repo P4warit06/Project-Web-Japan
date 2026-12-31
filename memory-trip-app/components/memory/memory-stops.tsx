@@ -6,6 +6,7 @@ import type { Word } from "@/features/search/text";
 import { Photo } from "@/components/media/photo";
 import { Marked } from "@/components/search/marked";
 import { TagLink } from "@/components/search/tag-link";
+import { SideName } from "./side-parts";
 import { formatDateTime, formatMonth, lineStyle, monthKey } from "@/components/format";
 
 type StopStyle = React.CSSProperties & { "--i"?: number };
@@ -49,6 +50,17 @@ function Stop({
       >
         <Marked text={memory.content} words={words} />
       </p>
+      {/* A search shows the words of the other side only if they are why it was found (sidesFound). */}
+      {memory.sides.map((side) => (
+        <div key={side.userId} className="mt-1 text-[0.9375rem] text-soft">
+          <SideName side={side} t={t} />
+          {words.length > 0 && side.content && (
+            <p className="voice user-text line-clamp-4 text-base text-ink" style={{ lineHeight: 1.85 }}>
+              <Marked text={side.content} words={words} />
+            </p>
+          )}
+        </div>
+      ))}
       {memory.media.length > 0 && (
         <ul className="relative z-10 mt-2 flex gap-1.5">
           {memory.media.slice(0, 3).map((m, i) => {

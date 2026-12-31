@@ -8,7 +8,7 @@ import { PAGE_SIZE } from "@/features/common/pagination";
 import { memorySelect, toMemoryDTO } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import { summarySelect, toTripSummary, tripOrder } from "@/features/trips/core";
-import { excerpt, foundIn, type Word } from "./text";
+import { excerpt, foundIn, sidesFound, type Word } from "./text";
 import type { SearchQuery, SearchResults } from "./types";
 
 /** Trips and places have no pages here: one more word is quicker than turning pages. */
@@ -70,12 +70,13 @@ async function findMemories(db: Db, coupleSpaceId: string, { words, tag, mood, c
   const tagged = (names: Prisma.Sql) => sql`m."id" IN (
     SELECT link."A" FROM "Tag" g JOIN "_MemoryEntryToTag" link ON link."B" = g."id"
     WHERE g."coupleSpaceId" = ${coupleSpaceId} AND ${names})`;
+  const sides = sql`(SELECT string_agg(s."content", E'\n') FROM "MemorySide" s WHERE s."memoryEntryId" = m."id")`;
   const ids = await matching(db, sql`
     SELECT m."id" FROM "MemoryEntry" m JOIN "Trip" t ON t."id" = m."tripId"
     WHERE t."coupleSpaceId" = ${coupleSpaceId}
       AND ${mood ? sql`m."mood" = ${mood}` : sql`true`}
       AND ${tag ? tagged(sql`g."name" = ${tag}`) : sql`true`}
-      AND ${containsAll(words, sql`m."title", t."title", m."content"`, (word) => tagged(isIn(sql`g."name"`, word)))}
+      AND ${containsAll(words, sql`m."title", t."title", m."content", ${sides}`, (word) => tagged(isIn(sql`g."name"`, word)))}
     ORDER BY m."happenedAt" DESC, m."id" DESC`);
   // A cursor that is not among them (deleted, changed, of another book) starts from the beginning.
   const next = cursor ? ids.indexOf(cursor) + 1 : 0;
@@ -88,7 +89,7 @@ async function findMemories(db: Db, coupleSpaceId: string, { words, tag, mood, c
   });
   return {
     total: ids.length,
-    items: rows.map((row) => ({ ...toMemoryDTO(row), content: excerpt(row.content, words) })),
+    items: rows.map(toMemoryDTO).map((memory) => ({ ...memory, content: excerpt(memory.content, words), sides: sidesFound(memory, words) })),
     nextCursor: start + PAGE_SIZE < ids.length ? shown[shown.length - 1] : null,
     isFirstPage: start === 0,
   };

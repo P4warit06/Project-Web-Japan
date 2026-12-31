@@ -58,7 +58,7 @@ describe("trips", () => {
   it("deleting a trip removes its places, memories and now-unused tags", async () => {
     const id = await createTripFor(db, space, trip("Kyoto", "2026-05-01"));
     await createPlaceFor(db, space, id, { name: "Temple", address: null, note: null, latitude: 35, longitude: 135 });
-    await createMemoryFor(db, space, id, { title: "m", content: "c", happenedAt: new Date(), mood: "happy", tags: ["temple"] });
+    await createMemoryFor(db, actor, id, { title: "m", content: "c", happenedAt: new Date(), mood: "happy", tags: ["temple"] });
     expect(await deleteTripFor(db, actor, id)).toBe(true);
     expect(await db.place.count()).toBe(1); // only couple B's place remains
     expect(await db.memoryEntry.count({ where: { tripId: id } })).toBe(0);
@@ -84,8 +84,8 @@ describe("memories", () => {
 
   it("round-trips floating time as UTC and sorts newest first", async () => {
     const tripId = await createTripFor(db, space, trip("Tokyo", "2026-04-01"));
-    await createMemoryFor(db, space, tripId, { ...input([]), title: "older", happenedAt: new Date("2026-04-01T08:00:00Z") });
-    const id = (await createMemoryFor(db, space, tripId, input(["food"])))!;
+    await createMemoryFor(db, actor, tripId, { ...input([]), title: "older", happenedAt: new Date("2026-04-01T08:00:00Z") });
+    const id = (await createMemoryFor(db, actor, tripId, input(["food"])))!;
     const m = await getMemoryFor(db, space, id);
     expect(m?.happenedAt).toBe("2026-04-02T19:30:00.000Z");
     expect(m?.tripTitle).toBe("Tokyo");
@@ -94,7 +94,7 @@ describe("memories", () => {
 
   it("replaces tags on update and prunes unused ones", async () => {
     const tripId = await createTripFor(db, space, trip("Tokyo", "2026-04-01"));
-    const id = (await createMemoryFor(db, space, tripId, input(["food", "night"])))!;
+    const id = (await createMemoryFor(db, actor, tripId, input(["food", "night"])))!;
     expect((await getMemoryFor(db, space, id))?.tags).toEqual(["food", "night"]);
     await updateMemoryFor(db, space, id, input(["food", "ramen"]));
     expect((await getMemoryFor(db, space, id))?.tags).toEqual(["food", "ramen"]);

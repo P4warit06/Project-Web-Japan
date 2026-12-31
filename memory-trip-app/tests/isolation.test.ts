@@ -75,7 +75,7 @@ describe("memories", () => {
     expect(await getMemoryFor(db, s.a.space.id, s.b.memory.id)).toBeNull();
   });
   it("cannot add a memory to another couple's trip", async () => {
-    expect(await createMemoryFor(db, s.a.space.id, s.b.trip.id, memoryInput)).toBeNull();
+    expect(await createMemoryFor(db, actorA(), s.b.trip.id, memoryInput)).toBeNull();
   });
   it("cannot update or delete another couple's memory", async () => {
     expect(await updateMemoryFor(db, s.a.space.id, s.b.memory.id, memoryInput)).toBeNull();

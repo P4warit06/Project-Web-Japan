@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { allowMemoryFor } from "@/features/ai-memory/core";
 import { createMediaFor, deleteMediaFor, setTripCoverFor } from "@/features/media/core";
 import { MediaError } from "@/features/media/errors";
-import { createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
+import { changeSideFor, createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, updatePlaceFor } from "@/features/places/core";
 import { agreeToBookDeletionFor, leaveBookFor, requestBookDeletionFor } from "@/features/privacy/core";
 import { deleteTripFor } from "@/features/trips/core";
@@ -47,11 +47,12 @@ const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "edits the place": (b, by = second) => updatePlaceFor(by, b.coupleSpaceId, b.place.id, place),
   "adds a place": (b, by = second) => createPlaceFor(by, b.coupleSpaceId, b.trip.id, place),
   "edits the memory": (b, by = second) => updateMemoryFor(by, b.coupleSpaceId, b.memory.id, words),
-  "writes a memory": (b, by = second) => createMemoryFor(by, b.coupleSpaceId, b.trip.id, { ...words, tags: [...words.tags].reverse() }),
+  "writes a memory": (b, by = second) => createMemoryFor(by, b.alex, b.trip.id, { ...words, tags: [...words.tags].reverse() }),
   "adds a photo to the memory": (b, by = second) =>
     createMediaFor(by, nowhere, b.sam, { tripId: b.trip.id, memoryId: b.memory.id, file }).catch((err) => {
       if (!(err instanceof MediaError)) throw err; // the memory or the trip is gone
     }),
+  "adds a side to the memory": (b, by = second) => changeSideFor(by, b.sam, b.memory.id, { heart: true }),
   "lets the chatbot use the memory": (b, by = second) => allowMemoryFor(by, b.sam, b.memory.id),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>

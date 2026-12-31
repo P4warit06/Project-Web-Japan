@@ -10,11 +10,12 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { tripForMemory } from "@/features/dashboard/days";
 import { MemoryForm } from "@/components/memory/memory-form";
+import { MemorySides } from "@/components/memory/memory-sides";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { SearchLink } from "@/components/search/search-link";
 import { TagLink } from "@/components/search/tag-link";
-import { createMemoryAction, deleteMemoryAction, updateMemoryAction } from "../actions";
-import { getMemory, listMemories, listTrips } from "../data";
+import { createMemoryAction, deleteMemoryAction, saveSideAction, setHeartAction, updateMemoryAction } from "../actions";
+import { DEMO_PEOPLE, getMemory, listMemories, listTrips } from "../data";
 import { useLocation } from "../router";
 import { NotFound, today, useTitle, useView } from "../view";
 
@@ -104,6 +105,7 @@ export function MemoryPage({ memoryId }: { memoryId: string }) {
           {formatDateTime(memory.happenedAt, locale)}
         </time>
         <h1 className="voice text-[1.75rem] leading-[1.35] font-semibold [overflow-wrap:anywhere]">{memory.title}</h1>
+        {memory.author && <p className="text-[0.9375rem] text-soft">{t("side.by", { name: memory.author.name })}</p>}
       </div>
       <p className="voice user-text mt-5 text-[1.0625rem]" style={{ lineHeight: 1.95 }}>
         {memory.content}
@@ -116,6 +118,7 @@ export function MemoryPage({ memoryId }: { memoryId: string }) {
           ))}
         </div>
       )}
+      <MemorySides memory={memory} me={DEMO_PEOPLE[0].id} t={t} save={saveSideAction} setHeart={setHeartAction} />
       <section aria-labelledby="memory-photos" className="mt-10">
         <h2 id="memory-photos" className="mb-3 text-lg font-semibold">
           {t("media.title")}

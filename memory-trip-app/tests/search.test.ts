@@ -178,7 +178,7 @@ describe("in the database", () => {
     const parsed = parseForm(createMemorySchema, form);
     if (!parsed.ok) throw new Error("should be fine");
     const { tripId, newId, ...input } = parsed.data;
-    const id = await createMemoryFor(db, book, tripId, input, newId);
+    const id = await createMemoryFor(db, { coupleSpaceId: book, userId: seed.a.user.id }, tripId, input, newId);
     for (const typed of ["คาเฟ่", "คา\u200bเฟ่", "นั่งเล่น", "café", "cafe\u0301", "ร้านขนม"]) expect(await titles(typed)).toEqual(["Hidden"]);
     await deleteMemoryFor(db, { coupleSpaceId: book, userId: seed.a.user.id }, id!); // with its tag
   });

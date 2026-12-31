@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireMember } from "@/features/auth/dal";
 import { getMemoryPermission } from "@/features/ai-memory/service";
-import { deleteMemoryAction } from "@/features/memories/actions";
+import { deleteMemoryAction, saveSideAction, setHeartAction } from "@/features/memories/actions";
 import { getMemory } from "@/features/memories/service";
 import { getT } from "@/lib/i18n/server";
 import { MemoryPermission } from "@/components/ai-memory/memory-permission";
 import { formatDateTime, lineStyle } from "@/components/format";
 import { PhotoGrid } from "@/components/media/photo";
 import { PhotoUploader } from "@/components/media/photo-uploader";
+import { MemorySides } from "@/components/memory/memory-sides";
 import { TagLink } from "@/components/search/tag-link";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
@@ -24,8 +26,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function MemoryPage({ params }: Props) {
   const { memoryId } = await params;
-  const [{ t, locale }, memory, permission] = await Promise.all([
+  const [{ t, locale }, user, memory, permission] = await Promise.all([
     getT(),
+    requireMember(),
     getMemory(memoryId),
     getMemoryPermission(memoryId),
   ]);
@@ -41,6 +44,7 @@ export default async function MemoryPage({ params }: Props) {
         <h1 className="voice text-[1.75rem] leading-[1.35] font-semibold [overflow-wrap:anywhere]">
           {memory.title}
         </h1>
+        {memory.author && <p className="text-[0.9375rem] text-soft">{t("side.by", { name: memory.author.name })}</p>}
       </div>
       <p className="voice user-text mt-5 text-[1.0625rem]" style={{ lineHeight: 1.95 }}>
         {memory.content}
@@ -53,6 +57,7 @@ export default async function MemoryPage({ params }: Props) {
           ))}
         </div>
       )}
+      <MemorySides memory={memory} me={user.id} t={t} save={saveSideAction} setHeart={setHeartAction} />
       <section aria-labelledby="memory-photos" className="mt-10">
         <h2 id="memory-photos" className="mb-3 text-lg font-semibold">
           {t("media.title")}

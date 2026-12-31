@@ -1,6 +1,7 @@
 // Reads a trip for its book (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
 import { mediaSelect, oldestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
+import { toVoices, voicesSelect } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import { dateOnly } from "@/features/trips/core";
 import { toBook } from "./layout";
@@ -21,7 +22,7 @@ export async function getTripBookFor(db: Db, coupleSpaceId: string, tripId: stri
       coupleSpace: { select: { members: { select: { user: { select: { displayName: true } } }, orderBy: { role: "asc" } } } },
       places: { select: placeSelect, orderBy: [...oldestFirst] },
       memories: {
-        select: { id: true, title: true, content: true, happenedAt: true },
+        select: { id: true, title: true, content: true, happenedAt: true, ...voicesSelect },
         orderBy: [{ happenedAt: "asc" }, { id: "asc" }],
         take: MAX_BOOK_MEMORIES,
       },
@@ -39,7 +40,7 @@ export async function getTripBookFor(db: Db, coupleSpaceId: string, tripId: stri
       people: trip.coupleSpace.members.map((m) => m.user.displayName),
       cover: trip.cover && toMediaDTO(trip.cover),
       places: trip.places.map(toPlaceDTO),
-      memories: trip.memories.map((m) => ({ ...m, happenedAt: m.happenedAt.toISOString() })),
+      memories: trip.memories.map((m) => ({ ...m, ...toVoices(m), happenedAt: m.happenedAt.toISOString() })),
       media: trip.media.map(toMediaDTO),
       counts: { memories: trip._count.memories, photos: trip._count.media },
     })

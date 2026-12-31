@@ -7,7 +7,7 @@ import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import { onlyChanges } from "@/features/common/form-values";
 import type { Page } from "@/features/common/types";
 import { mediaSelect, oldestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
-import { MOODS, type MemoryDTO, type Mood } from "./types";
+import { MOODS, type MemoryDTO, type MemorySide, type Mood } from "./types";
 
 export type MemoryInput = {
   title: string;
@@ -32,6 +32,22 @@ export function normalizeTags(raw: string): string[] | null {
   return seen.size > MAX_TAGS ? null : [...seen];
 }
 
+/** Who wrote a memory, and what the other one adds to it. */
+export const voicesSelect = {
+  author: { select: { id: true, displayName: true } },
+  sides: { select: { heart: true, content: true, user: { select: { id: true, displayName: true } } }, orderBy: { userId: "asc" } },
+} as const;
+
+type VoicesRow = {
+  author: { id: string; displayName: string } | null;
+  sides: { heart: boolean; content: string | null; user: { id: string; displayName: string } }[];
+};
+
+export const toVoices = ({ author, sides }: VoicesRow): Pick<MemoryDTO, "author" | "sides"> => ({
+  author: author && { id: author.id, name: author.displayName },
+  sides: sides.map(({ heart, content, user }): MemorySide => ({ userId: user.id, name: user.displayName, heart, content })),
+});
+
 export const memorySelect = {
   id: true,
   tripId: true,
@@ -41,10 +57,11 @@ export const memorySelect = {
   mood: true,
   trip: { select: { title: true } },
   tags: { select: { name: true }, orderBy: { name: "asc" } },
+  ...voicesSelect,
   media: { select: mediaSelect, orderBy: oldestPhotoFirst },
 } as const;
 
-type MemoryRow = {
+type MemoryRow = VoicesRow & {
   id: string;
   tripId: string;
   title: string;
@@ -66,6 +83,7 @@ export function toMemoryDTO(m: MemoryRow): MemoryDTO {
     happenedAt: m.happenedAt.toISOString(),
     mood: (MOODS as readonly string[]).includes(m.mood ?? "") ? (m.mood as Mood) : null,
     tags: m.tags.map((t) => t.name),
+    ...toVoices(m),
     media: m.media.map(toMediaDTO),
   };
 }
@@ -118,7 +136,7 @@ export async function pruneUnusedTags(db: Pick<Db, "tag">, coupleSpaceId: string
 /** Returns the new id, or null if the trip is not in this couple space. `newId`: see `createPlaceFor`. */
 export async function createMemoryFor(
   db: Db,
-  coupleSpaceId: string,
+  { coupleSpaceId, userId: authorId }: Actor,
   tripId: string,
   input: MemoryInput,
   newId?: string,
@@ -129,7 +147,7 @@ export async function createMemoryFor(
     const { tags, ...data } = input;
     const memory = await tx.memoryEntry.upsert({
       where: { id: newId ?? "", tripId },
-      create: { ...data, id: newId, tripId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
+      create: { ...data, id: newId, tripId, authorId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
       update: {},
       select: { id: true },
     });
@@ -156,6 +174,25 @@ export async function updateMemoryFor(
       await pruneUnusedTags(tx, coupleSpaceId);
     }
     return existing.tripId;
+  });
+}
+
+/** Changes one's own side of a memory: nobody can write in the name of somebody else. The one who wrote the memory has
+ *  no second side; if nobody knows who that was, both can add one. False if there is nothing to add a side to. */
+export async function changeSideFor(
+  db: Db,
+  { coupleSpaceId, userId }: Actor,
+  memoryEntryId: string,
+  change: { heart: boolean } | { content: string | null },
+): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const memory = await tx.memoryEntry.findFirst({ where: { id: memoryEntryId, trip: { coupleSpaceId } }, select: { authorId: true } });
+    if (!memory || memory.authorId === userId) return false;
+    const mine = { memoryEntryId, userId };
+    const side = await tx.memorySide.upsert({ where: { memoryEntryId_userId: mine }, create: { ...mine, ...change }, update: change });
+    if (!side.heart && side.content === null) await tx.memorySide.delete({ where: { memoryEntryId_userId: mine } });
+    return true;
   });
 }
 

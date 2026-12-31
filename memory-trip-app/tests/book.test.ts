@@ -9,7 +9,7 @@ import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 const photo = (id: string, width = 1200, height = 800, memoryId: string | null = null, takenAt: string | null = null): MediaDTO => ({
   id, tripId: "t", memoryId, width, height, thumbUrl: `/${id}/thumb`, fullUrl: `/${id}/full`, takenAt, createdAt: "2026-01-01T00:00:00.000Z",
 });
-const memory = (id: string, happenedAt: string) => ({ id, title: id, content: "text", happenedAt: `${happenedAt}:00.000Z` });
+const memory = (id: string, happenedAt: string) => ({ id, title: id, content: "text", happenedAt: `${happenedAt}:00.000Z`, author: null, sides: [] });
 const trip = (change: Partial<BookSource> = {}): BookSource => ({
   id: "t", title: "Kyoto", description: null, startDate: "2026-04-01", endDate: "2026-04-05",
   people: ["Alex", "Sam"], cover: null, places: [], memories: [], media: [], ...change,

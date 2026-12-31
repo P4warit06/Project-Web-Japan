@@ -70,7 +70,7 @@ describe("what is in the ZIP", () => {
       title: "Kyoto / Nara", description: null, startDate: "2026-04-01", endDate: "2026-04-05",
       places: [{ name: "Place A", address: null, note: null, latitude: null, longitude: null }],
       plan: [], packing: [], budget: { bahtPer100Yen: null, items: [] },
-      memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], photos: [photos[0]] }],
+      memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], writtenBy: null, sides: [], photos: [photos[0]] }],
       photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
     }]);
     const text = files.get("memories.txt")!.toString();
@@ -145,7 +145,7 @@ describe("what is in the ZIP", () => {
 describe("SECURITY: what must never be in the ZIP", () => {
   it("nothing of the partner's chat and permissions, not even that they exist", async () => {
     await Promise.all([chat(user!.id, "my own words"), chat(partner.id, "SECRET of the partner")]);
-    const secret = (await createMemoryFor(db, s.a.space.id, s.a.trip.id, { title: "Allowed by Sam", content: "c", happenedAt: new Date(0), mood: null, tags: [] }))!;
+    const secret = (await createMemoryFor(db, { coupleSpaceId: s.a.space.id, userId: user!.id }, s.a.trip.id, { title: "Allowed by Sam", content: "c", happenedAt: new Date(0), mood: null, tags: [] }))!;
     await db.aiMemory.createMany({ data: [{ userId: partner.id, memoryEntryId: secret }, { userId: user!.id, memoryEntryId: s.a.memory.id }] });
     const mine = openZip(await bytes());
     expect(Buffer.concat([...mine.values()]).toString()).not.toContain("SECRET");

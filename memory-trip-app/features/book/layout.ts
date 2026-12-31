@@ -1,10 +1,9 @@
 // Puts a trip together as a book. Pure, so the app, the demo and the tests share it.
 import type { MediaDTO } from "@/features/media/types";
-import type { MemoryDTO } from "@/features/memories/types";
 import type { PlaceDTO } from "@/features/places/types";
 import { dayNumber, isTripDay } from "@/features/plan/days";
 import type { TripHead } from "@/features/trips/types";
-import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS, type BookDay, type BookPhoto, type PhotoRow, type TripBook } from "./types";
+import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS, type BookDay, type BookMemory, type BookPhoto, type PhotoRow, type TripBook } from "./types";
 
 /** The room beside the line on an A4 page (components/book/book.css). */
 const ROOM_MM = 160;
@@ -56,7 +55,7 @@ export type BookSource = TripHead & {
   cover: MediaDTO | null;
   places: PlaceDTO[];
   /** Oldest first. */
-  memories: Pick<MemoryDTO, "id" | "title" | "content" | "happenedAt">[];
+  memories: Omit<BookMemory, "rows">[];
   /** Oldest first, those without a date last. */
   media: MediaDTO[];
   /** How many there are in all, if these are not all of them. */
@@ -80,7 +79,9 @@ export function toBook(trip: BookSource): TripBook {
     number: isTripDay(trip, day) ? dayNumber(trip.startDate!, day) : null,
     memories: memories
       .filter((m) => m.happenedAt.startsWith(day))
-      .map(({ id, title, content, happenedAt }) => ({ id, title, content, happenedAt, rows: photoRows(photosOf(id), OF_A_MEMORY) })),
+      .map(({ id, title, content, happenedAt, author, sides }) => ({
+        id, title, content, happenedAt, author, sides, rows: photoRows(photosOf(id), OF_A_MEMORY),
+      })),
     photos: photosFrom(day),
   }));
 

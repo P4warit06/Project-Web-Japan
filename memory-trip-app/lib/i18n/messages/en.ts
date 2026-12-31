@@ -338,7 +338,7 @@ export const en = {
   "data.leave.body": "Your account is deleted. The book stays with {partner}.",
   "data.leave.button": "Leave the book",
   "data.leave.dialog": "Leave the book?",
-  "data.leave.goes": "Your account, your sign-in with LINE, your chat, and what the chatbot may use.",
+  "data.leave.goes": "Your account, your sign-in with LINE, your chat, what the chatbot may use, and your side of the memories, with your hearts and words.",
   "data.leave.stays": "All trips, places, memories and photos, whoever added them.",
   "data.leave.staysChoice": "All trips, places, memories and photos, whoever added them. Your own photos stay too, unless you tick the box below.",
   "data.leave.photos": "Also delete the {photos} I added",
@@ -554,6 +554,17 @@ export const en = {
   "errors.photoDay": "Choose a real day that is not in the future.",
   "errors.noPhotoTicked": "Tick at least one photo.",
   "book.dayPhotos": "More photos of this day",
+
+  // M15: two sides of a memory
+  "side.by": "Written by {name}",
+  "side.of": "{name}'s side",
+  "side.yours": "Your side",
+  "side.write": "Write your side",
+  "side.change": "Change your side",
+  "side.save": "Save your side",
+  "side.heart": "Love it",
+  "side.hint": "How was it for you? You both see it, and only you can change it.",
+  "side.hintChange": "You both see it, and only you can change it. Empty it to take it away.",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

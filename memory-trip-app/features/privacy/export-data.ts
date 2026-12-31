@@ -1,6 +1,7 @@
 // What a person can take along: everything that belongs to both, and what belongs to them alone.
 // The partner's chat and chatbot permissions are never read here, and nothing says that they exist.
 import type { Actor } from "@/features/audit/core";
+import { toVoices, voicesSelect } from "@/features/memories/core";
 import type { Db } from "@/lib/db-client";
 import { safeName } from "./file-names";
 
@@ -33,7 +34,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
           budget: { orderBy: oldestFirst, select: { name: true, category: true, currency: true, planned: true, spent: true } },
           memories: {
             orderBy: [{ happenedAt: "asc" }, { id: "asc" }],
-            select: { id: true, title: true, content: true, happenedAt: true, mood: true, tags: { select: { name: true }, orderBy: { name: "asc" } } },
+            select: { id: true, title: true, content: true, happenedAt: true, mood: true, tags: { select: { name: true }, orderBy: { name: "asc" } }, ...voicesSelect },
           },
         },
       }),
@@ -67,6 +68,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     }));
     const memories = trip.memories.map((memory) => ({
       ...memory,
+      ...toVoices(memory),
       photoFiles: photos.filter((photo) => photo.memoryEntryId === memory.id).map((photo) => photo.file),
     }));
     return { ...trip, memories, photos };

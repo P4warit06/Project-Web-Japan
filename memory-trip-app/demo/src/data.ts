@@ -13,7 +13,7 @@ import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListD
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
 import { addDays, isTripDay, movedBy } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "@/features/plan/types";
-import { excerpt, foundIn, hasWords } from "@/features/search/text";
+import { excerpt, foundIn, hasWords, sidesFound } from "@/features/search/text";
 import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 
@@ -37,6 +37,9 @@ export type MemoryRec = {
   happenedAt: string; // ISO datetime, floating (read as UTC)
   mood: Mood | null;
   tags: string[];
+  /** Null: from before the app kept it. */
+  authorId: string | null;
+  sides: { userId: string; heart: boolean; content: string | null }[];
   createdAt: string;
 };
 export type MediaRec = MediaDTO;
@@ -55,7 +58,7 @@ export type DemoState = {
   budget: BudgetItemRec[];
 };
 
-export const STATE_VERSION = 4 as const; // 3: the trip planner, 4: photos have a date
+export const STATE_VERSION = 4 as const; // 3: the trip planner, 4: photos have a date, memories an author and a second side
 export const emptyState = (): DemoState => ({
   version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [],
 });
@@ -105,6 +108,8 @@ function memoryDto(s: DemoState, m: MemoryRec): MemoryDTO {
     happenedAt: m.happenedAt,
     mood: m.mood,
     tags: m.tags,
+    author: DEMO_PEOPLE.find((p) => p.id === m.authorId) ?? null,
+    sides: m.sides.map((side) => ({ ...side, name: DEMO_PEOPLE.find((p) => p.id === side.userId)?.name ?? "" })),
     media: s.media.filter((x) => x.memoryId === m.id).sort(byOldest),
   };
 }
@@ -173,8 +178,8 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
   const places = listPlaces(s).filter((p) => !onlyMemories && hasWords([p.name, p.address, p.note], words));
   const memories = listMemories(s)
     .filter((m) => (!tag || m.tags.includes(tag)) && (!mood || m.mood === mood))
-    .filter((m) => hasWords([m.title, m.tripTitle, m.content, ...m.tags], words))
-    .map((m) => ({ ...m, content: excerpt(m.content, words) }));
+    .filter((m) => hasWords([m.title, m.tripTitle, m.content, ...m.tags, ...m.sides.map((side) => side.content)], words))
+    .map((m) => ({ ...m, content: excerpt(m.content, words), sides: sidesFound(m, words) }));
   return {
     trips: all(trips.map((t) => ({ ...summary(s, t), description: foundIn(t.title, t.description, words) }))),
     places: all(places),
@@ -326,6 +331,8 @@ export function createMemory(s: DemoState, tripId: string, input: MemoryInput, {
     happenedAt: input.happenedAt.toISOString(),
     mood: input.mood,
     tags: input.tags,
+    authorId: DEMO_PEOPLE[0].id,
+    sides: [],
     createdAt: now,
   };
   return { ...s, memories: [...s.memories, memory] };
@@ -343,6 +350,17 @@ export function updateMemory(s: DemoState, id: string, input: MemoryInput): { st
     tags: input.tags,
   };
   return { state: { ...s, memories: s.memories.map((m) => (m.id === id ? next : m)) }, tripId: memory.tripId };
+}
+
+/** One's own side of a memory somebody else wrote (the same rules as `changeSideFor`). */
+export function changeSide(s: DemoState, id: string, change: { heart: boolean } | { content: string | null }): DemoState | null {
+  const me = DEMO_PEOPLE[0].id;
+  const memory = s.memories.find((m) => m.id === id);
+  if (!memory || memory.authorId === me) return null;
+  const old = memory.sides.find((side) => side.userId === me) ?? { userId: me, heart: false, content: null };
+  const mine = { ...old, ...change };
+  const sides = [...memory.sides.filter((side) => side !== old), ...(mine.heart || mine.content !== null ? [mine] : [])];
+  return { ...s, memories: s.memories.map((m) => (m.id === id ? { ...m, sides } : m)) };
 }
 
 /** Photos of a deleted memory stay in the trip (they just lose the link), like the real app. */
@@ -498,7 +516,8 @@ const isImageUrl = (v: unknown) =>
   typeof v === "string" &&
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
-/** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 no dates of photos. */
+/** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither
+ *  dates of photos nor a second side of a memory. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -506,7 +525,12 @@ function upgraded(raw: object): Partial<DemoState> {
   }
   if (s.version === 3 && isArr(s.media) && isArr(s.memories)) {
     const { media, memories } = s;
-    s = { ...s, version: STATE_VERSION, media: media.map((m) => ({ ...m, takenAt: dayOfMemory(memories.find((x) => x.id === m.memoryId)) })) };
+    s = {
+      ...s,
+      version: STATE_VERSION,
+      memories: memories.map((m) => ({ ...m, authorId: null, sides: [] })),
+      media: media.map((m) => ({ ...m, takenAt: dayOfMemory(memories.find((x) => x.id === m.memoryId)) })),
+    };
   }
   return s as Partial<DemoState>;
 }
@@ -526,7 +550,7 @@ export function parseState(raw: unknown): DemoState | null {
   const okTrips = s.trips.every((t) => t && typeof t.id === "string" && typeof t.title === "string");
   const okPlaces = s.places.every((p) => p && typeof p.id === "string" && typeof p.tripId === "string");
   const okMemories = s.memories.every(
-    (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && typeof m.happenedAt === "string",
+    (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && isArr(m.sides) && typeof m.happenedAt === "string",
   );
   const okMedia = s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl));
   return okTrips && okPlaces && okMemories && okMedia ? (s as DemoState) : null;

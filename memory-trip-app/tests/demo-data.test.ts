@@ -306,6 +306,26 @@ describe("the packing list and the budget", () => {
   });
 });
 
+describe("two sides of a memory", () => {
+  const sidesOf = (s: d.DemoState, id: string) => d.getMemory(s, id)!.sides.map(({ name, heart, content }) => [name, heart, content]);
+
+  it("lets one add to what the other wrote, change it and take it away", () => {
+    let s = d.changeSide(createSeed(), "mem-kyoto-1", { heart: true })!;
+    s = d.changeSide(s, "mem-kyoto-1", { content: "So steep!" })!;
+    expect(sidesOf(s, "mem-kyoto-1")).toEqual([["Alex", true, "So steep!"]]);
+    expect(d.getMemory(s, "mem-kyoto-1")!.author).toEqual({ id: "sam", name: "Sam" });
+    s = d.changeSide(d.changeSide(s, "mem-kyoto-1", { heart: false })!, "mem-kyoto-1", { content: null })!;
+    expect(sidesOf(s, "mem-kyoto-1")).toEqual([]);
+  });
+
+  it("has no side for the one who wrote it, and search finds the other's words", () => {
+    expect(d.changeSide(createSeed(), "mem-kyoto-2", { heart: true })).toBeNull();
+    expect(d.changeSide(createSeed(), "gone", { heart: true })).toBeNull();
+    const { memories } = d.search(createSeed(), readSearch({ q: "กลั้นหัวเราะ" }));
+    expect(memories.items.map((m) => [m.id, m.sides[0].content?.includes("กลั้นหัวเราะ")])).toEqual([["mem-kyoto-2", true]]);
+  });
+});
+
 describe("the day of a photo", () => {
   const added = (s: d.DemoState, id: string, memoryId: string | null, takenAt: string | null) =>
     d.addMedia(s, { id, tripId: "kyoto", memoryId, width: 4, height: 3, takenAt, createdAt: "2026-06-01T10:00:00.000Z", thumbUrl: "data:image/jpeg;base64,AA==", fullUrl: "data:image/jpeg;base64,AA==" })!;
@@ -346,7 +366,7 @@ describe("loading saved data", () => {
     expect([plan.length, packing.length, budget.length].every((n) => n > 0)).toBe(true);
     const trips = rest.trips.map(({ satangPer100Yen, ...trip }) => (satangPer100Yen === undefined ? trip : { ...trip, title: "Mine" }));
     const old = d.parseState(JSON.parse(JSON.stringify({ ...rest, trips, version: 2 })));
-    expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], memories: rest.memories });
+    expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], memories: rest.memories.map((m) => ({ ...m, authorId: null, sides: [] })) });
     expect(old!.trips[0]).toMatchObject({ title: "Mine", satangPer100Yen: null });
     expect(d.parseState({ version: 2 })).toBeNull();
   });
@@ -361,6 +381,13 @@ describe("loading saved data", () => {
       expect(m.takenAt).toBe(memory ? `${memory.happenedAt.slice(0, 10)}T00:00:00.000Z` : null);
     }
     expect(d.parseState({ version: 3 })).toBeNull();
+  });
+
+  it("keeps memories from before they had an author and a second side", () => {
+    const { memories, ...rest } = createSeed();
+    const before = memories.map(({ authorId, sides, ...m }) => (authorId === undefined && !sides ? null : m));
+    const now = d.parseState(JSON.parse(JSON.stringify({ ...rest, version: 3, memories: before })))!;
+    expect(now.memories).toEqual(before.map((m) => ({ ...m, authorId: null, sides: [] })));
   });
 
   it("rejects picture addresses that are not uploads or the bundled photos", () => {

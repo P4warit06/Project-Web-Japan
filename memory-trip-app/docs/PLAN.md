@@ -342,11 +342,11 @@ Shared base (one migration that only adds, so nothing existing changes): `MediaA
 - **Verify:** photos with and without a date, turned photos, broken and hostile files; a photo from 23:30 in Tokyo stays on its day; no position in the request, in storage or in the database; the gallery is as fast as before with 600 photos.
 
 ### M15 — Two sides of a memory
-- [ ] **15.1** A memory shows who wrote it. Older ones have no name, because the app did not store it.
-- [ ] **15.2** The other person can add their own words and a heart. Both sides stand together on the page of the memory.
-- [ ] **15.3** Only you can change or delete your side. If you leave the book, your side goes with you, and the page for leaving says so.
-- [ ] **15.4** Search finds words in both sides. In the trip book, each side has its own tick box.
-- [ ] **15.5** The chatbot never gets the other person's side, also not when you allow it to read the memory.
+- [x] **15.1** A memory shows who wrote it. Older ones have no name, because the app did not store it.
+- [x] **15.2** The other person can add their own words and a heart. Both sides stand together on the page of the memory.
+- [x] **15.3** Only you can change or delete your side. If you leave the book, your side goes with you, and the page for leaving says so.
+- [x] **15.4** Search finds words in both sides. In the trip book, each side has its own tick box.
+- [x] **15.5** The chatbot never gets the other person's side, also not when you allow it to read the memory.
 - **Verify:** nobody can change the other one's side, also not with a request made by hand; nothing of another book; two people saving at the same moment lose nothing; the message to the AI does not contain the side.
 
 ### M16 — Read without internet

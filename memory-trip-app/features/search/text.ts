@@ -1,4 +1,5 @@
 // Words people type, and how to find them in a text. Pure functions, so that the app and the demo agree.
+import type { MemoryDTO, MemorySide } from "@/features/memories/types";
 import { cleanText } from "@/lib/clean-text";
 
 export const MAX_QUERY_LENGTH = 100;
@@ -100,3 +101,14 @@ export function excerpt(text: string, words: Word[]): string {
 /** The part of the description with the word, if the title alone does not show why a trip was found. */
 export const foundIn = (title: string, description: string | null, words: Word[]): string | null =>
   description && !hasWords([title], words) ? excerpt(description, words) : null;
+
+/** Of the other side of a memory, the part with the words, if the memory itself does not show why it was found.
+ *  Without that, only a heart is left of it. */
+export function sidesFound({ title, tripTitle, content, tags, sides }: MemoryDTO, words: Word[]): MemorySide[] {
+  const missing = words.filter((word) => !hasWords([title, tripTitle, content, ...tags], [word]));
+  return sides.flatMap((side) => {
+    const found = missing.filter((word) => hasWords([side.content], [word]));
+    if (found.length > 0) return { ...side, content: excerpt(side.content!, found) };
+    return side.heart ? { ...side, content: null } : [];
+  });
+}

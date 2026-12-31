@@ -63,6 +63,9 @@ export const idField = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+/** What a switch should become, not "the other way round": a double tap then does no harm. */
+export const switchField = z.enum(["true", "false"]).transform((v) => v === "true");
+
 /** The id somebody's browser has made for a new thing. Without a usable one, the database makes it. */
 export const newIdField = z.uuid().optional().catch(undefined);
 

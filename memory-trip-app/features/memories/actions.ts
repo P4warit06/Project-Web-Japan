@@ -1,20 +1,21 @@
 "use server";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/features/auth/dal";
 import { parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
-import { createMemoryFor, deleteMemoryFor, updateMemoryFor } from "./core";
-import { createMemorySchema, deleteSchema, updateMemorySchema } from "./schema";
+import { changeSideFor, createMemoryFor, deleteMemoryFor, updateMemoryFor } from "./core";
+import { createMemorySchema, deleteSchema, heartSchema, sideSchema, updateMemorySchema } from "./schema";
 
 /** Fields: tripId (hidden), title (required), content (required), happenedAt ("YYYY-MM-DDTHH:mm"),
  *  mood (one of MOODS or empty), tags (comma separated text). Redirects to /trips/[tripId]. */
 export async function createMemoryAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { coupleSpaceId } = await requireMember();
+  const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(createMemorySchema, formData);
   if (!parsed.ok) return parsed.state;
   const { tripId, newId, ...input } = parsed.data;
-  const id = await createMemoryFor(db, coupleSpaceId, tripId, input, newId);
+  const id = await createMemoryFor(db, { coupleSpaceId, userId }, tripId, input, newId);
   if (!id) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
 }
@@ -28,6 +29,28 @@ export async function updateMemoryAction(_prev: FormState, formData: FormData): 
   const tripId = await updateMemoryFor(db, coupleSpaceId, id, input, was);
   if (!tripId) return { ok: false, formError: "errors.notFound", values: rawFormValues(formData) };
   redirect(`/trips/${tripId}`);
+}
+
+/** One's own side of a memory somebody else wrote. Fields: id (hidden), content (empty takes the words away). */
+export async function saveSideAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  const parsed = parseForm(sideSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, content } = parsed.data;
+  if (!(await changeSideFor(db, { coupleSpaceId, userId }, id, { content }))) return { ok: false, formError: "errors.notFound" };
+  refresh();
+  return { ok: true };
+}
+
+/** Fields: id, on ("true" or "false"). */
+export async function setHeartAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  const parsed = parseForm(heartSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, on: heart } = parsed.data;
+  if (!(await changeSideFor(db, { coupleSpaceId, userId }, id, { heart }))) return { ok: false, formError: "errors.notFound" };
+  refresh();
+  return { ok: true };
 }
 
 /** Hidden field `id`. Redirects back to the trip. */

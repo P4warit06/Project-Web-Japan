@@ -21,6 +21,11 @@ function Svg({ className, children }: IconProps & { children: React.ReactNode })
   );
 }
 
+export const HeartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 20.3C7.2 16.6 3.4 13.4 3.4 9.3a4.6 4.6 0 0 1 8.6-2.4 4.6 4.6 0 0 1 8.6 2.4c0 4.1-3.8 7.3-8.6 11Z" />
+  </Svg>
+);
 export const HomeIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z" />

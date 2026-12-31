@@ -179,7 +179,25 @@
   object-fit: cover;
 }
 
+/* ---------- The words of the other one ---------- */
+.book-voice {
+  color: var(--soft);
+  font-weight: 600;
+}
+.book-side {
+  padding-top: 0.75rem;
+}
+
 /* ---------- Left out ---------- */
+[data-side-part]:has([data-keep-side]:not(:checked)) {
+  .book-side-text {
+    display: none;
+  }
+  .book-voice {
+    font-weight: 400;
+    text-decoration: line-through;
+  }
+}
 [data-part]:has([data-keep]:not(:checked)) {
   .book-body {
     display: none;
@@ -261,6 +279,7 @@
     visibility: hidden;
   }
   .book-keep,
+  [data-side-part]:has([data-keep-side]:not(:checked)),
   [data-part]:has([data-keep]:not(:checked)),
   .book-day:not(:has([data-keep]:checked)) {
     display: none;
