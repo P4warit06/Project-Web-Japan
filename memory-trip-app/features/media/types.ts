@@ -8,13 +8,19 @@ export type MediaDTO = {
   memoryId: string | null;
   width: number;
   height: number;
-  /** ISO datetime */
+  /** When it was taken: a floating time as an ISO datetime, like `happenedAt` of a memory. Midnight if only the
+   *  day is known. Null: nobody knows. */
+  takenAt: string | null;
+  /** When it was added. ISO datetime */
   createdAt: string;
   /** ~480px wide. Use for grids and lists. Requires the session cookie (same origin). */
   thumbUrl: string;
   /** Up to 2048px on the long side. Use for the full-screen view. */
   fullUrl: string;
 };
+
+/** One tap gives a day to as many photos as this. */
+export const MAX_PHOTOS_AT_ONCE = 200;
 
 export type MediaWithTrip = MediaDTO & { tripTitle: string };
 

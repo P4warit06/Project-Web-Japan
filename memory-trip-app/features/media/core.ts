@@ -4,13 +4,14 @@ import { randomUUID } from "node:crypto";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
+import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
 import { deletePhotoRows, expectUpload, finishUpload, undoUpload } from "./files";
 import { processImage } from "./image";
-import { mediaSelect, toMediaDTO } from "./mapper";
+import { mediaSelect, newestPhotoFirst, toMediaDTO } from "./mapper";
 import type { MediaDTO, MediaWithTrip } from "./types";
 
 const withTrip = { ...mediaSelect, trip: { select: { title: true } } } as const;
@@ -19,17 +20,19 @@ function toMediaWithTrip(row: Parameters<typeof toMediaDTO>[0] & { trip: { title
   return { ...toMediaDTO(row), tripTitle: row.trip.title };
 }
 
+const startOfDay = (time: Date | undefined) => time && new Date(`${time.toISOString().slice(0, 10)}T00:00:00Z`);
+
 /** Validates, re-encodes and stores one photo. Throws MediaError for expected failures. */
 export async function createMediaFor(
   db: Db,
   storage: StorageProvider,
   { coupleSpaceId, userId }: Actor,
-  input: { tripId: string; memoryId: string | null; file: Buffer },
+  input: { tripId: string; memoryId: string | null; file: Buffer; takenAt?: Date | null },
 ): Promise<MediaDTO> {
   const findTrip = async (tx: Pick<Db, "trip">) => {
     const trip = await tx.trip.findFirst({
       where: { id: input.tripId, coupleSpaceId, ...(input.memoryId && { memories: { some: { id: input.memoryId } } }) },
-      select: { id: true, coverMediaId: true },
+      select: { id: true, coverMediaId: true, memories: { where: { id: input.memoryId ?? "" }, select: { happenedAt: true } } },
     });
     if (!trip) throw new MediaError("errors.notFound", 404);
     return trip;
@@ -62,6 +65,8 @@ export async function createMediaFor(
           sizeBytes: image.full.length,
           width: image.width,
           height: image.height,
+          // A photo without a date that somebody puts into a memory is from the day of that memory.
+          takenAt: input.takenAt ?? startOfDay(trip.memories[0]?.happenedAt),
         },
         select: mediaSelect,
       });
@@ -84,17 +89,37 @@ export async function listMediaFor(
   opts: { tripId?: string; cursor?: string } = {},
 ): Promise<Page<MediaWithTrip>> {
   const where = { coupleSpaceId, ...(opts.tripId ? { tripId: opts.tripId } : {}) };
-  if (opts.cursor && !(await db.mediaAsset.findFirst({ where: { id: opts.cursor, ...where }, select: { id: true } }))) {
-    return { items: [], nextCursor: null };
-  }
+  const last = opts.cursor
+    ? await db.mediaAsset.findFirst({ where: { id: opts.cursor, ...where }, select: { id: true, takenAt: true, createdAt: true } })
+    : undefined;
+  if (last === null) return { items: [], nextCursor: null };
   const rows = await db.mediaAsset.findMany({
-    where,
+    where: last ? { AND: [where, olderThan(last)] } : where,
     select: withTrip,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy: newestPhotoFirst,
     take: PAGE_SIZE + 1,
-    ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
   });
   return toPage(rows, toMediaWithTrip);
+}
+
+/** Everything that comes after this photo in `newestPhotoFirst`. Written out, because it has to know that the photos
+ *  without a date are the first ones. */
+function olderThan({ id, takenAt, createdAt }: { id: string; takenAt: Date | null; createdAt: Date }): Prisma.MediaAssetWhereInput {
+  const addedBefore = { takenAt, OR: [{ createdAt: { lt: createdAt } }, { createdAt, id: { lt: id } }] };
+  return { OR: [addedBefore, { takenAt: takenAt ? { lt: takenAt } : { not: null } }] };
+}
+
+/** Says from which day these photos are. The time a camera wrote stays, so they keep their order within the day.
+ *  Null: the day is not known (any more). Returns how many photos were found in this couple space. */
+export async function setPhotoDayFor(db: Db, coupleSpaceId: string, ids: string[], day: Date | null): Promise<number> {
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const where = { id: { in: ids }, coupleSpaceId };
+    if (!day) return (await tx.mediaAsset.updateMany({ where, data: { takenAt: null } })).count;
+    return tx.$executeRaw`
+      UPDATE "MediaAsset" SET "takenAt" = ${day.toISOString().slice(0, 10)}::date + COALESCE("takenAt"::time, time '00:00')
+      WHERE "id" = ANY(${ids}) AND "coupleSpaceId" = ${coupleSpaceId}`;
+  });
 }
 
 export async function getMediaFor(db: Db, coupleSpaceId: string, id: string): Promise<MediaWithTrip | null> {

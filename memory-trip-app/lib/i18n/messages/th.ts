@@ -531,4 +531,22 @@ export const th: Record<MessageKey, string> = {
   "book.missing": "ทริปนี้ใหญ่เกินกว่าหนังสือเล่มเดียว ที่ไม่ได้ใส่คือ {list}",
   "book.empty.title": "ยังไม่มีอะไรให้พิมพ์",
   "book.empty.body": "เขียนความทรงจำหรือเพิ่มรูปในทริปก่อน แล้วจะกลายเป็นหนังสือที่นี่",
+
+  // M14: photos by day
+  "media.takenOn": "ถ่ายเมื่อ {day}",
+  "media.noDay": "ยังไม่มีวันที่",
+  "media.undated": "ยังไม่มีวันที่ {photos}",
+  "media.day.choose": "เลือกวัน",
+  "media.day.change": "เปลี่ยนวัน",
+  "media.day.field": "วันที่ถ่าย",
+  "media.day.empty": "ถ้าไม่มีใครจำได้ ให้เว้นว่างไว้",
+  "media.day.which": "รูปไหนถ่ายวันเดียวกันบ้าง",
+  "media.day.tickAll": "เลือกทั้งหมด",
+  "media.day.tickNone": "ไม่เลือกเลย",
+  "media.day.another": "วันอื่น",
+  "media.day.save": "บันทึกวันที่",
+  "media.day.saved": "บันทึกแล้ว {photos} เป็นวันที่ {day}",
+  "errors.photoDay": "เลือกวันที่มีจริงและไม่ใช่วันในอนาคต",
+  "errors.noPhotoTicked": "เลือกอย่างน้อยหนึ่งรูป",
+  "book.dayPhotos": "รูปอื่นๆ ของวันนี้",
 };

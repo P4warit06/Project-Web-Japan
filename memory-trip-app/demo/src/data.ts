@@ -6,6 +6,7 @@ import { toBook } from "@/features/book/layout";
 import type { TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
+import { byNewest, byOldest } from "@/features/media/taken-at";
 import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
@@ -54,7 +55,7 @@ export type DemoState = {
   budget: BudgetItemRec[];
 };
 
-export const STATE_VERSION = 3 as const; // 3: the trip planner
+export const STATE_VERSION = 4 as const; // 3: the trip planner, 4: photos have a date
 export const emptyState = (): DemoState => ({
   version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [],
 });
@@ -104,7 +105,7 @@ function memoryDto(s: DemoState, m: MemoryRec): MemoryDTO {
     happenedAt: m.happenedAt,
     mood: m.mood,
     tags: m.tags,
-    media: s.media.filter((x) => x.memoryId === m.id).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
+    media: s.media.filter((x) => x.memoryId === m.id).sort(byOldest),
   };
 }
 
@@ -132,7 +133,7 @@ export function getTrip(s: DemoState, id: string): TripDetail | null {
       .filter((m) => m.tripId === id)
       .sort(byDesc((m) => m.happenedAt))
       .map((m) => memoryDto(s, m)),
-    media: s.media.filter((m) => m.tripId === id).sort(byDesc((m) => m.createdAt)),
+    media: s.media.filter((m) => m.tripId === id).sort(byNewest),
   };
 }
 
@@ -184,7 +185,7 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
 export function listMedia(s: DemoState, tripId?: string): MediaWithTrip[] {
   return s.media
     .filter((m) => !tripId || m.tripId === tripId)
-    .sort(byDesc((m) => m.createdAt))
+    .sort(byNewest)
     .map((m) => ({ ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" }));
 }
 
@@ -359,11 +360,19 @@ export function deleteMemory(s: DemoState, id: string): { state: DemoState; trip
 
 export function addMedia(s: DemoState, media: MediaRec): DemoState | null {
   if (!s.trips.some((t) => t.id === media.tripId)) return null;
-  if (media.memoryId) {
-    const memory = s.memories.find((m) => m.id === media.memoryId);
-    if (!memory || memory.tripId !== media.tripId) return null; // a photo can only join a memory of its own trip
-  }
-  return { ...s, media: [...s.media, media] };
+  const memory = media.memoryId ? s.memories.find((m) => m.id === media.memoryId) : undefined;
+  if (media.memoryId && memory?.tripId !== media.tripId) return null; // a photo can only join a memory of its own trip
+  return { ...s, media: [...s.media, { ...media, takenAt: media.takenAt ?? dayOfMemory(memory) }] };
+}
+
+/** A photo without a date in a memory is from the day of that memory. */
+const dayOfMemory = (memory: MemoryRec | undefined) => (memory ? `${memory.happenedAt.slice(0, 10)}T00:00:00.000Z` : null);
+
+/** `day` null: not known. The time of the day stays, as in the real app. */
+export function setPhotoDay(s: DemoState, ids: string[], day: Date | null): DemoState | null {
+  if (!s.media.some((m) => ids.includes(m.id))) return null;
+  const from = (m: MediaRec) => (day ? `${day.toISOString().slice(0, 10)}${m.takenAt?.slice(10) ?? "T00:00:00.000Z"}` : null);
+  return { ...s, media: s.media.map((m) => (ids.includes(m.id) ? { ...m, takenAt: from(m) } : m)) };
 }
 
 export function deleteMedia(s: DemoState, id: string): DemoState {
@@ -489,18 +498,24 @@ const isImageUrl = (v: unknown) =>
   typeof v === "string" &&
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
-/** Version 2 had no planner yet. What somebody has written there stays. */
-function withPlanner(raw: object): Partial<DemoState> {
-  const s = raw as Partial<DemoState>;
-  if ((s.version as number) !== 2 || !isArr(s.trips)) return s;
-  return { ...s, version: STATE_VERSION, trips: s.trips.map((t) => ({ ...t, satangPer100Yen: null })), plan: [], packing: [], budget: [] };
+/** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 no dates of photos. */
+function upgraded(raw: object): Partial<DemoState> {
+  let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
+  if (s.version === 2 && isArr(s.trips)) {
+    s = { ...s, version: 3, trips: s.trips.map((t) => ({ ...t, satangPer100Yen: null })), plan: [], packing: [], budget: [] };
+  }
+  if (s.version === 3 && isArr(s.media) && isArr(s.memories)) {
+    const { media, memories } = s;
+    s = { ...s, version: STATE_VERSION, media: media.map((m) => ({ ...m, takenAt: dayOfMemory(memories.find((x) => x.id === m.memoryId)) })) };
+  }
+  return s as Partial<DemoState>;
 }
 
 /** Accepts saved data only if it looks right. Anything else (older version, hand-edited,
  *  corrupted) returns null and the caller starts again from the sample data. */
 export function parseState(raw: unknown): DemoState | null {
   if (!raw || typeof raw !== "object") return null;
-  const s = withPlanner(raw);
+  const s = upgraded(raw);
   if (s.version !== STATE_VERSION || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) {
     return null;
   }

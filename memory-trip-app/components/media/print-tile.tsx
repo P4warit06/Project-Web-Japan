@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { m } from "motion/react";
-import { filmDate } from "@/components/format";
 import { itemVariants } from "@/components/motion/reveal";
+import { Imprint } from "./imprint";
 import type { MediaDTO } from "@/features/media/types";
 
 /** One photo print in a grid. It lifts and turns a little under the pointer and presses in
@@ -15,7 +15,7 @@ export function PrintTile({
   eager,
   badge,
 }: {
-  media: Pick<MediaDTO, "id" | "thumbUrl" | "fullUrl" | "width" | "height" | "createdAt">;
+  media: Pick<MediaDTO, "id" | "thumbUrl" | "fullUrl" | "width" | "height" | "takenAt">;
   index: number;
   alt: string;
   /** Load at once instead of when scrolled near: for photos visible from the start. */
@@ -46,9 +46,7 @@ export function PrintTile({
           decoding="async"
           className="block h-full w-full object-cover"
         />
-        <span className="imprint" aria-hidden="true">
-          {filmDate(media.createdAt)}
-        </span>
+        <Imprint takenAt={media.takenAt} />
       </Link>
       {badge && (
         <span className="pointer-events-none absolute top-0 left-0 bg-ink px-2 py-0.5 text-xs font-semibold text-paper">

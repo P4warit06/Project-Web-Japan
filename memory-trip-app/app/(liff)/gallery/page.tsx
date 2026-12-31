@@ -5,7 +5,7 @@ import { idInAddress } from "@/features/common/form";
 import { listMedia } from "@/features/media/service";
 import { getTrip } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
-import { PhotoGrid } from "@/components/media/photo";
+import { PhotoDays } from "@/components/media/photo-days";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
@@ -23,7 +23,7 @@ export default async function GalleryPage({
   const { cursor: rawCursor, trip: rawTrip } = await searchParams;
   const cursor = idInAddress(rawCursor);
   const tripId = idInAddress(rawTrip);
-  const [{ t }, page, trip] = await Promise.all([
+  const [{ t, locale }, page, trip] = await Promise.all([
     getT(),
     listMedia({ tripId, cursor }),
     tripId ? getTrip(tripId) : Promise.resolve(null),
@@ -50,7 +50,7 @@ export default async function GalleryPage({
           action={{ href: trip ? `/trips/${trip.id}` : "/trips", label: trip ? trip.title : t("nav.trips") }}
         />
       ) : (
-        <PhotoGrid items={page.items} t={t} atTop />
+        <PhotoDays items={page.items} t={t} locale={locale} level={2} atTop />
       )}
       <Pager
         basePath={basePath}

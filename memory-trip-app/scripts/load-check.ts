@@ -50,7 +50,11 @@ async function makeBook() {
     const { id } = await db.trip.create({ data: { coupleSpaceId: book.id, title: `Trip ${i + 1}` } });
     trips.push(id);
     for (let done = 0; done < count; done += 10) {
-      await Promise.all(Array.from({ length: 10 }, async () => createMediaFor(db, storage, actor, { tripId: id, memoryId: null, file: await photo() })));
+      // Twenty photos a day, and every tenth photo without a date, as from a phone that leaves it out.
+      const takenAt = (n: number) => (n % 10 === 9 ? null : new Date(Date.UTC(2026, 3, 1 + Math.floor(n / 20), 8, n % 60)));
+      await Promise.all(
+        Array.from({ length: 10 }, async (_, n) => createMediaFor(db, storage, actor, { tripId: id, memoryId: null, file: await photo(), takenAt: takenAt(done + n) })),
+      );
     }
   }
   await db.$executeRaw`ANALYZE "MediaAsset"`;

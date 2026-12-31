@@ -6,7 +6,7 @@ import { onlyChanges } from "@/features/common/form-values";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import { deletePhotoRows } from "@/features/media/files";
-import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
+import { mediaSelect, newestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
 import { thumbUrl } from "@/features/media/urls";
 import { memorySelect, pruneUnusedTags, toMemoryDTO } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
@@ -100,7 +100,7 @@ export async function getTripFor(
       },
       media: {
         select: mediaSelect,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        orderBy: newestPhotoFirst,
         take: 200,
       },
     },

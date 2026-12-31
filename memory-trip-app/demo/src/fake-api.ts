@@ -6,6 +6,7 @@
 import { botReply, safetyReply } from "@/features/chat/respond";
 import { sendMessageSchema } from "@/features/chat/schema";
 import type { ChatMessageDTO } from "@/features/chat/types";
+import { readTakenAt } from "@/features/media/taken-at";
 import { MockProvider } from "@/lib/ai/mock";
 import { addMedia, type MediaRec } from "./data";
 import { newId, storageFull } from "./actions";
@@ -57,6 +58,7 @@ async function handleUpload(body: BodyInit | null | undefined): Promise<Response
       memoryId: typeof memoryId === "string" && memoryId ? memoryId : null,
       width: full.width,
       height: full.height,
+      takenAt: readTakenAt(String(body.get("takenAt") ?? ""))?.toISOString() ?? null,
       createdAt: new Date().toISOString(),
       thumbUrl: thumb.url,
       fullUrl: full.url,

@@ -106,6 +106,14 @@ function Day({ day, hasDates, t, locale }: { day: BookDay; hasDates: boolean } &
       {day.memories.map((memory) => (
         <Memory key={memory.id} memory={memory} t={t} />
       ))}
+      {day.photos.length > 0 && (
+        <section data-part className="book-memory">
+          <Keep title={t("book.dayPhotos")} showTitle t={t} />
+          <div className="book-body">
+            <Photos rows={day.photos} title={formatDay(day.day, locale, true)} t={t} />
+          </div>
+        </section>
+      )}
     </section>
   );
 }

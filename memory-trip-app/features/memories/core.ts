@@ -1,5 +1,4 @@
 // Memory data logic (see places/core.ts for the design notes).
-import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { cleanText } from "@/lib/clean-text";
 import { holdBook } from "@/lib/db-lock";
@@ -7,7 +6,7 @@ import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import { onlyChanges } from "@/features/common/form-values";
 import type { Page } from "@/features/common/types";
-import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
+import { mediaSelect, oldestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
 import { MOODS, type MemoryDTO, type Mood } from "./types";
 
 export type MemoryInput = {
@@ -33,8 +32,6 @@ export function normalizeTags(raw: string): string[] | null {
   return seen.size > MAX_TAGS ? null : [...seen];
 }
 
-const mediaOrder = [{ createdAt: "asc" }, { id: "asc" }] satisfies Prisma.MediaAssetOrderByWithRelationInput[];
-
 export const memorySelect = {
   id: true,
   tripId: true,
@@ -44,7 +41,7 @@ export const memorySelect = {
   mood: true,
   trip: { select: { title: true } },
   tags: { select: { name: true }, orderBy: { name: "asc" } },
-  media: { select: mediaSelect, orderBy: mediaOrder },
+  media: { select: mediaSelect, orderBy: oldestPhotoFirst },
 } as const;
 
 type MemoryRow = {

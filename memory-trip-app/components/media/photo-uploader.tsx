@@ -6,6 +6,7 @@ import type { UploadResponse } from "@/features/media/types";
 import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { PlusIcon } from "@/components/ui/icons";
+import { takenAtOfFile } from "@/features/media/exif";
 import { shrinkPhoto } from "./resize";
 
 type Status = "queued" | "resizing" | "uploading" | "done" | "failed";
@@ -22,11 +23,12 @@ function errorKeyForStatus(status: number): string {
   return "errors.uploadFailed";
 }
 
-async function upload(blob: Blob, tripId: string, memoryId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function upload(blob: Blob, takenAt: string | null, tripId: string, memoryId?: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const body = new FormData();
   body.append("file", blob, "photo.jpg"); // generic name: original file names never leave the phone
   body.append("tripId", tripId);
   if (memoryId) body.append("memoryId", memoryId);
+  if (takenAt) body.append("takenAt", takenAt);
   try {
     const res = await fetch("/api/media", { method: "POST", body });
     let json: UploadResponse | null = null;
@@ -63,13 +65,15 @@ export function PhotoUploader({ tripId, memoryId }: { tripId: string; memoryId?:
       const file = files.current.get(id);
       if (!file) return;
       patch(id, { status: "resizing", error: undefined });
+      // From the file as it is: the smaller photo no longer has the date.
+      const takenAt = await takenAtOfFile(file);
       const shrunk = await shrinkPhoto(file);
       if (!shrunk.ok) {
         patch(id, { status: "failed", error: shrunk.error });
         return;
       }
       patch(id, { status: "uploading" });
-      const result = await upload(shrunk.blob, tripId, memoryId);
+      const result = await upload(shrunk.blob, takenAt, tripId, memoryId);
       if (result.ok) {
         files.current.delete(id);
         patch(id, { status: "done" });

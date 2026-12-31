@@ -1,11 +1,14 @@
 "use server";
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMember } from "@/features/auth/dal";
 import { idField, parseForm } from "@/features/common/form";
+import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
 import { safeReturnTo } from "@/lib/security/origin";
-import { deleteMediaFor, setTripCoverFor } from "./core";
+import { deleteMediaFor, setPhotoDayFor, setTripCoverFor } from "./core";
+import { parsePhotoDay } from "./schema";
 import { deleteMarkedFilesLater } from "./service";
 
 const returnTo = z.string().optional();
@@ -40,4 +43,15 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
     await setTripCoverFor(db, coupleSpaceId, tripId, mediaParsed ? mediaParsed.data : null);
   }
   redirect(safeReturnTo(returnTo, `/trips/${tripId}`));
+}
+
+/** Fields: photo (its id, once for each photo), day ("YYYY-MM-DD", empty: not known). Stays on the page. */
+export async function setPhotoDayAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { coupleSpaceId } = await requireMember();
+  const parsed = parsePhotoDay(formData);
+  if (!parsed.ok) return parsed.state;
+  const found = await setPhotoDayFor(db, coupleSpaceId, parsed.data.photos, parsed.data.day);
+  if (!found) return { ok: false, formError: "errors.notFound" };
+  refresh();
+  return { ok: true };
 }

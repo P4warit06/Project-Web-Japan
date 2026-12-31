@@ -26,7 +26,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | How often you uploaded, chatted or downloaded in the last hour, to stop abuse | Database |
 | A cookie that keeps you signed in for 7 days, your language, and the name of your time zone (such as "Asia/Bangkok"), so that "today" is right | Your browser |
 
-Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out.
+Photos are made new before they are stored. The hidden data in them, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out. Your browser reads one thing before that: **the day and time at which the photo was taken**. It is sent with the photo, so that photos stand on the right day. The place is never read and never sent.
 
 What you search for is not stored by the app. But the words are part of the address of the page, so they stay in the history of your browser, and [Vercel](https://vercel.com/legal/privacy-notice), the company that runs the site, sees them like every address you open. The search looks in trips, places, memories and tags, never in a chat.
 

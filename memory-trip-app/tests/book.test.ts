@@ -6,8 +6,8 @@ import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS } from "@/features/book/types";
 import type { MediaDTO } from "@/features/media/types";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 
-const photo = (id: string, width = 1200, height = 800, memoryId: string | null = null): MediaDTO => ({
-  id, tripId: "t", memoryId, width, height, thumbUrl: `/${id}/thumb`, fullUrl: `/${id}/full`, createdAt: "2026-01-01T00:00:00.000Z",
+const photo = (id: string, width = 1200, height = 800, memoryId: string | null = null, takenAt: string | null = null): MediaDTO => ({
+  id, tripId: "t", memoryId, width, height, thumbUrl: `/${id}/thumb`, fullUrl: `/${id}/full`, takenAt, createdAt: "2026-01-01T00:00:00.000Z",
 });
 const memory = (id: string, happenedAt: string) => ({ id, title: id, content: "text", happenedAt: `${happenedAt}:00.000Z` });
 const trip = (change: Partial<BookSource> = {}): BookSource => ({
@@ -71,6 +71,18 @@ describe("the book", () => {
     const book = toBook(trip({ memories: [memory("a", "2026-04-01T08:00")], media, cover: media[2] }));
     expect(idsOf(book.days[0].memories[0].rows)).toEqual([["p1", "p4"]]);
     expect(idsOf(book.morePhotos)).toEqual([["p2"]]); // p3 is on the cover already
+  });
+
+  it("shows photos without a memory on the day they were taken, also when nothing is written about that day", () => {
+    const taken = (id: string, time: string) => photo(id, 1200, 800, null, `${time}:00.000Z`);
+    const media = [taken("cover", "2026-04-01T07:00"), taken("p1", "2026-04-01T09:00"), taken("p2", "2026-04-02T23:59"), taken("late", "2026-04-09T10:00"), photo("undated")];
+    const book = toBook(trip({ memories: [memory("a", "2026-04-01T08:00")], media }));
+    expect(book.days.map((d) => [d.day, d.number, d.memories.length, ...idsOf(d.photos)])).toEqual([
+      ["2026-04-01", 1, 1, ["p1"]],
+      ["2026-04-02", 2, 0, ["p2"]],
+      ["2026-04-09", null, 0, ["late"]],
+    ]);
+    expect(idsOf(book.morePhotos)).toEqual([["undated"]]);
   });
 
   it("chooses a cover if nobody did: rather one that the story does not show again", () => {

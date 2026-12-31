@@ -332,11 +332,11 @@ Order: shared base, M14, M15, M16. **M14 should be ready before you upload your 
 Shared base (one migration that only adds, so nothing existing changes): `MediaAsset.takenAt`, `MemoryEntry.authorId`, the table `MemorySide`. All of it also goes into the download, the backup and [`PRIVACY.md`](PRIVACY.md).
 
 ### M14 — Photos sort by day
-- [ ] **14.1** Before the browser shrinks a photo, it reads the time it was taken ([EXIF `DateTimeOriginal`](https://en.wikipedia.org/wiki/Exif)) and sends only that. The place where it was taken never leaves the phone. The reader is our own small file, no new package, and treats every photo as hostile: fixed limits, and a broken file means "no date", never an error.
-- [ ] **14.2** The server checks the time again (a real date, not in the future) and still removes everything else from the file.
-- [ ] **14.3** Photos without a date: the app asks "Which day?" once for all of them, with the days of the trip to tap. **This will be common on iPhones:** Safari turns photos into JPEG, and people report that the date gets lost there ([WebKit bug 207088](https://bugs.webkit.org/show_bug.cgi?id=207088)). The date of the file is no help: it can be the time of the upload ([bug 232561](https://bugs.webkit.org/show_bug.cgi?id=232561)).
-- [ ] **14.4** Trip page and gallery in the order things happened, with a heading for each day. In the trip book, a photo without a memory stands on its day instead of at the end.
-- [ ] **14.5** The day of a photo can be changed on its page.
+- [x] **14.1** Before the browser shrinks a photo, it reads the time it was taken ([EXIF `DateTimeOriginal`](https://en.wikipedia.org/wiki/Exif)) and sends only that. The place where it was taken never leaves the phone. The reader is our own small file, no new package, and treats every photo as hostile: fixed limits, and a broken file means "no date", never an error.
+- [x] **14.2** The server checks the time again (a real date, not in the future) and still removes everything else from the file.
+- [x] **14.3** Photos without a date: the app asks "Which day?" once for all of them, with the days of the trip to tap. **This will be common on iPhones:** Safari turns photos into JPEG, and people report that the date gets lost there ([WebKit bug 207088](https://bugs.webkit.org/show_bug.cgi?id=207088)). The date of the file is no help: it can be the time of the upload ([bug 232561](https://bugs.webkit.org/show_bug.cgi?id=232561)).
+- [x] **14.4** Trip page and gallery in the order things happened, with a heading for each day. In the trip book, a photo without a memory stands on its day instead of at the end.
+- [x] **14.5** The day of a photo can be changed on its page.
 - [ ] **14.6** To do by you, in the demo: pick 5 photos on an iPhone and 5 on an Android phone and say how many had a date.
 - Not in it: the app does not guess which memory a photo belongs to.
 - **Verify:** photos with and without a date, turned photos, broken and hostile files; a photo from 23:30 in Tokyo stays on its day; no position in the request, in storage or in the database; the gallery is as fast as before with 600 photos.

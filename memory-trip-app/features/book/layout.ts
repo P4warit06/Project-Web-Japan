@@ -55,8 +55,9 @@ export type BookSource = TripHead & {
   /** The photo somebody chose for it. */
   cover: MediaDTO | null;
   places: PlaceDTO[];
-  /** Oldest first, like the photos. */
+  /** Oldest first. */
   memories: Pick<MemoryDTO, "id" | "title" | "content" | "happenedAt">[];
+  /** Oldest first, those without a date last. */
   media: MediaDTO[];
   /** How many there are in all, if these are not all of them. */
   counts?: { memories: number; photos: number };
@@ -71,14 +72,17 @@ export function toBook(trip: BookSource): TripBook {
   // If nobody chose a cover, better one that the story does not show again on the next page.
   const cover = trip.cover ?? loose[0] ?? memories.flatMap(({ id }) => photosOf(id)[0] ?? [])[0] ?? null;
 
-  const days: BookDay[] = [];
-  for (const { id, title, content, happenedAt } of memories) {
-    const day = happenedAt.slice(0, 10);
-    if (days.at(-1)?.day !== day) {
-      days.push({ day, number: isTripDay(trip, day) ? dayNumber(trip.startDate!, day) : null, memories: [] });
-    }
-    days.at(-1)!.memories.push({ id, title, content, happenedAt, rows: photoRows(photosOf(id), OF_A_MEMORY) });
-  }
+  const others = loose.filter((photo) => photo.id !== cover?.id);
+  const photosFrom = (day: string | undefined) => photoRows(others.filter((photo) => photo.takenAt?.slice(0, 10) === day), SMALL_PRINTS);
+  const times = [...memories.map((m) => m.happenedAt), ...others.flatMap((photo) => photo.takenAt ?? [])];
+  const days: BookDay[] = [...new Set(times.map((time) => time.slice(0, 10)))].sort().map((day) => ({
+    day,
+    number: isTripDay(trip, day) ? dayNumber(trip.startDate!, day) : null,
+    memories: memories
+      .filter((m) => m.happenedAt.startsWith(day))
+      .map(({ id, title, content, happenedAt }) => ({ id, title, content, happenedAt, rows: photoRows(photosOf(id), OF_A_MEMORY) })),
+    photos: photosFrom(day),
+  }));
 
   return {
     id: trip.id,
@@ -90,7 +94,7 @@ export function toBook(trip: BookSource): TripBook {
     cover: cover && photoRows([cover], OF_A_MEMORY)[0],
     days,
     places: trip.places.map(({ id, name, address, note }) => ({ id, name, address, note })),
-    morePhotos: photoRows(loose.filter((photo) => photo.id !== cover?.id), SMALL_PRINTS),
+    morePhotos: photosFrom(undefined),
     missing: {
       memories: (trip.counts?.memories ?? trip.memories.length) - memories.length,
       photos: (trip.counts?.photos ?? trip.media.length) - media.length,

@@ -71,7 +71,7 @@ describe("what is in the ZIP", () => {
       places: [{ name: "Place A", address: null, note: null, latitude: null, longitude: null }],
       plan: [], packing: [], budget: { bahtPer100Yen: null, items: [] },
       memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], photos: [photos[0]] }],
-      photos: photos.map((file, i) => ({ file, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
+      photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
     }]);
     const text = files.get("memories.txt")!.toString();
     for (const part of ["Kyoto / Nara", "Place A", "Memory A", "food", photos[0]]) expect(text).toContain(part);

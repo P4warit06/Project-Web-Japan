@@ -1,3 +1,4 @@
+import type { Prisma } from "@/app/generated/prisma/client";
 import { fullUrl, thumbUrl } from "./urls";
 import type { MediaDTO } from "./types";
 
@@ -7,8 +8,14 @@ export const mediaSelect = {
   memoryEntryId: true,
   width: true,
   height: true,
+  takenAt: true,
   createdAt: true,
 } as const;
+
+/** The order in which they were taken; those without a date come last. */
+export const oldestPhotoFirst = [{ takenAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }, { id: "asc" }] satisfies Prisma.MediaAssetOrderByWithRelationInput[];
+/** The same from the other end, so those without a date come first. */
+export const newestPhotoFirst = [{ takenAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }, { id: "desc" }] satisfies Prisma.MediaAssetOrderByWithRelationInput[];
 
 type MediaRow = {
   id: string;
@@ -16,6 +23,7 @@ type MediaRow = {
   memoryEntryId: string | null;
   width: number;
   height: number;
+  takenAt: Date | null;
   createdAt: Date;
 };
 
@@ -26,6 +34,7 @@ export function toMediaDTO(m: MediaRow): MediaDTO {
     memoryId: m.memoryEntryId,
     width: m.width,
     height: m.height,
+    takenAt: m.takenAt?.toISOString() ?? null,
     createdAt: m.createdAt.toISOString(),
     thumbUrl: thumbUrl(m.id),
     fullUrl: fullUrl(m.id),

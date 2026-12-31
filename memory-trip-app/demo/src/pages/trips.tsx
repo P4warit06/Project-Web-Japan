@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
-import { filmDate, lineStyle } from "@/components/format";
-import { Photo, PhotoGrid } from "@/components/media/photo";
+import { lineStyle } from "@/components/format";
+import { Imprint } from "@/components/media/imprint";
+import { Photo } from "@/components/media/photo";
+import { PhotoDays } from "@/components/media/photo-days";
 import { PhotoUploader } from "@/components/media/photo-uploader";
+import { UndatedPhotos } from "@/components/media/undated-photos";
 import { LinkButton, buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,11 +22,12 @@ import {
   createTripAction,
   deletePlaceAction,
   deleteTripAction,
+  setPhotoDayAction,
   updatePlaceAction,
   updateTripAction,
 } from "../actions";
 import { getTrip, listPlaces, listTrips } from "../data";
-import { NotFound, useTitle, useView } from "../view";
+import { NotFound, today, useTitle, useView } from "../view";
 
 export function TripsPage() {
   const { t, locale, s } = useView();
@@ -106,11 +110,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 priority
                 alt={t("media.coverAlt", { title: trip.title })}
               />
-              {cover && (
-                <span className="imprint" aria-hidden="true">
-                  {filmDate(cover.createdAt)}
-                </span>
-              )}
+              {cover && <Imprint takenAt={cover.takenAt} />}
             </div>
           </div>
         )}
@@ -150,9 +150,10 @@ export function TripPage({ tripId }: { tripId: string }) {
           )}
         </div>
         <PhotoUploader tripId={trip.id} />
+        <UndatedPhotos trip={trip} photos={trip.media.filter((photo) => !photo.takenAt)} today={today()} action={setPhotoDayAction} />
         {trip.media.length > 0 ? (
           <div className="mt-4">
-            <PhotoGrid items={trip.media.slice(0, GRID_LIMIT)} t={t} altTitle={trip.title} coverThumbUrl={trip.coverThumbUrl} />
+            <PhotoDays items={trip.media.slice(0, GRID_LIMIT)} t={t} locale={locale} level={3} altTitle={trip.title} coverThumbUrl={trip.coverThumbUrl} />
           </div>
         ) : (
           <p className="mt-3 text-soft">{t("media.empty")}</p>

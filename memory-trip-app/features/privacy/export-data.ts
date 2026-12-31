@@ -40,7 +40,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
       db.mediaAsset.findMany({
         where: { coupleSpaceId },
         orderBy: oldestFirst,
-        select: { seq: true, tripId: true, memoryEntryId: true, storageKey: true, createdAt: true, width: true, height: true },
+        select: { seq: true, tripId: true, memoryEntryId: true, storageKey: true, takenAt: true, createdAt: true, width: true, height: true },
       }),
       db.chatSession.findUnique({
         where: { coupleSpaceId_userId: { coupleSpaceId, userId } },

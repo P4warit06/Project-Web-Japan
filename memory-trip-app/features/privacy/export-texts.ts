@@ -19,7 +19,10 @@ const joined = (parts: (string | null | false | undefined)[], separator = "\n\n"
 /** Yen, or baht with two decimals. The database counts in yen and satang. */
 const inUnits = (amount: number | null, currency: string) => (amount !== null && currency === "THB" ? amount / 100 : amount);
 
-/** For programs. The times of memories are local times as typed, so they carry no time zone. */
+/** Midnight means that only the day is known. */
+const withoutMidnight = (time: string) => time.replace("T00:00:00", "");
+
+/** For programs. The times of memories and photos are local times as typed, so they carry no time zone. */
 export function dataJson(book: ExportedBook, exportedAt: Date): string {
   const speaker: Record<string, string> = { user: "you", assistant: "bot", system: "safety message" };
   const data = {
@@ -54,7 +57,13 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
         tags: memory.tags.map((tag) => tag.name),
         photos: memory.photoFiles,
       })),
-      photos: photos.map(({ file, createdAt, width, height }) => ({ file, addedAt: createdAt.toISOString(), width, height })),
+      photos: photos.map(({ file, takenAt, createdAt, width, height }) => ({
+        file,
+        takenAt: takenAt && withoutMidnight(takenAt.toISOString().slice(0, 19)),
+        addedAt: createdAt.toISOString(),
+        width,
+        height,
+      })),
     })),
     onlyYours: {
       chat: book.chat.map(({ role, content, createdAt }) => ({ from: speaker[role] ?? role, text: content, at: createdAt.toISOString() })),

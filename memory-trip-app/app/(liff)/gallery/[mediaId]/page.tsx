@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteMediaAction, setTripCoverAction } from "@/features/media/actions";
+import { deleteMediaAction, setPhotoDayAction, setTripCoverAction } from "@/features/media/actions";
 import { getMedia } from "@/features/media/service";
 import { getTrip } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
-import { filmDate, formatDate, lineStyle } from "@/components/format";
+import { getToday } from "@/lib/today";
+import { formatDate, lineStyle } from "@/components/format";
+import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
+import { PhotoDayForm } from "@/components/media/photo-day-form";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -22,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PhotoPage({ params }: Props) {
   const { mediaId } = await params;
-  const [{ t, locale }, media] = await Promise.all([getT(), getMedia(mediaId)]);
+  const [{ t, locale }, media, today] = await Promise.all([getT(), getMedia(mediaId), getToday()]);
   if (!media) notFound();
   // Is this photo the trip's current cover? (only the cover's thumbnail URL is exposed)
   const trip = await getTrip(media.tripId);
@@ -44,13 +47,12 @@ export default async function PhotoPage({ params }: Props) {
             alt={t("media.alt", { title: media.tripTitle, n: 1 })}
             className="!object-contain"
           />
-          <span className="imprint" aria-hidden="true">
-            {filmDate(media.createdAt)}
-          </span>
+          <Imprint takenAt={media.takenAt} />
         </div>
       </div>
 
-      <p className="mt-4 text-[0.9375rem] text-soft">
+      <PhotoDayForm id={media.id} takenAt={media.takenAt} today={today} action={setPhotoDayAction} />
+      <p className="mt-1 text-[0.9375rem] text-soft">
         {t("media.addedOn", { date: formatDate(media.createdAt, locale) })}
       </p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5">

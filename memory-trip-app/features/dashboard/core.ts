@@ -79,7 +79,7 @@ async function findPastMemories(db: Db, coupleSpaceId: string, windows: YearWind
     ) m
     LEFT JOIN LATERAL (
       SELECT "id" AS "photoId", "width", "height" FROM "MediaAsset" WHERE "memoryEntryId" = m."id"
-      ORDER BY "createdAt", "id" LIMIT 1
+      ORDER BY "takenAt" NULLS LAST, "createdAt", "id" LIMIT 1
     ) photo ON true
     WHERE t."coupleSpaceId" = ${coupleSpaceId}`;
   return rows.map(({ photoId, width, height, happenedAt, ...memory }) => ({

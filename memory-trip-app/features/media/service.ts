@@ -8,7 +8,7 @@ import { getMediaFor, listMediaFor } from "./core";
 import { deleteMarkedFiles } from "./files";
 import type { MediaWithTrip } from "./types";
 
-/** Newest first. Optional tripId filter. Scoped to the logged-in couple automatically. */
+/** Those without a date first, then the newest day first. Optional tripId filter. Scoped to the logged-in couple automatically. */
 export async function listMedia(opts?: { tripId?: string; cursor?: string }): Promise<Page<MediaWithTrip>> {
   const { coupleSpaceId } = await requireMember();
   return listMediaFor(db, coupleSpaceId, opts);

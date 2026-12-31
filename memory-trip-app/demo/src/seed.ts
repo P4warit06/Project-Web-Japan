@@ -31,7 +31,7 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
   ): MediaRec => {
     const [w, h] = portrait ? [720, 960] : [960, 720];
     const base = `${import.meta.env.BASE_URL}photos/${id}`;
-    return { id, tripId, memoryId, width: w, height: h, createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg` };
+    return { id, tripId, memoryId, width: w, height: h, takenAt: at(when), createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg` };
   };
 
   const lastYear = yearsEarlier(today, 1);
@@ -146,7 +146,7 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00"),
     photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00"),
     photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30"),
-    photo("m-osaka-2", "osaka", null, "2025-11-15T12:00"),
+    { ...photo("m-osaka-2", "osaka", null, "2025-11-15T12:00"), takenAt: null }, // as from a phone that leaves the date out
     photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
     photo("m-kyoto-5", "gion", "mem-gion-1", `${lastYear}T21:45`),
   ];

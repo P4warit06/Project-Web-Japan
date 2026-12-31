@@ -1,6 +1,6 @@
 // Reads a trip for its book (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
-import { mediaSelect, toMediaDTO } from "@/features/media/mapper";
+import { mediaSelect, oldestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import { dateOnly } from "@/features/trips/core";
 import { toBook } from "./layout";
@@ -26,7 +26,7 @@ export async function getTripBookFor(db: Db, coupleSpaceId: string, tripId: stri
         take: MAX_BOOK_MEMORIES,
       },
       // Those of a memory first: if there are too many, the book does without some of the others.
-      media: { select: mediaSelect, orderBy: [{ memoryEntryId: { sort: "asc", nulls: "last" } }, ...oldestFirst], take: MAX_BOOK_PHOTOS },
+      media: { select: mediaSelect, orderBy: [{ memoryEntryId: { sort: "asc", nulls: "last" } }, ...oldestPhotoFirst], take: MAX_BOOK_PHOTOS },
       _count: { select: { memories: true, media: true } },
     },
   });

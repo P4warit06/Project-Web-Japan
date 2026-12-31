@@ -3,6 +3,7 @@
 import * as budgetForms from "@/features/budget/schema";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
+import { parsePhotoDay } from "@/features/media/schema";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
 import { PACKING_PROBLEMS, STARTER_KEYS } from "@/features/packing/types";
@@ -162,6 +163,14 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
   const next = data.setCover(demoStore.get(), tripId, mediaId ? mediaId : null);
   if (next) demoStore.commit(next);
   navigate(safeTo(back, `/trips/${tripId}`));
+}
+
+export async function setPhotoDayAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parsePhotoDay(formData);
+  if (!parsed.ok) return parsed.state;
+  const next = data.setPhotoDay(demoStore.get(), parsed.data.photos, parsed.data.day);
+  if (!next) return NOT_FOUND;
+  return demoStore.commit(next) ? { ok: true } : full();
 }
 
 // ---- the packing list and the budget: they save and stay on the page ----

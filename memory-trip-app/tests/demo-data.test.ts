@@ -306,6 +306,31 @@ describe("the packing list and the budget", () => {
   });
 });
 
+describe("the day of a photo", () => {
+  const added = (s: d.DemoState, id: string, memoryId: string | null, takenAt: string | null) =>
+    d.addMedia(s, { id, tripId: "kyoto", memoryId, width: 4, height: 3, takenAt, createdAt: "2026-06-01T10:00:00.000Z", thumbUrl: "data:image/jpeg;base64,AA==", fullUrl: "data:image/jpeg;base64,AA==" })!;
+  const taken = (s: d.DemoState, id: string) => s.media.find((m) => m.id === id)?.takenAt;
+
+  it("comes from the photo, or else from its memory", () => {
+    expect(taken(added(createSeed(), "x", "mem-kyoto-1", null), "x")).toBe("2026-03-29T00:00:00.000Z");
+    expect(taken(added(createSeed(), "x", "mem-kyoto-1", "2026-03-30T09:00:00.000Z"), "x")).toBe("2026-03-30T09:00:00.000Z");
+    expect(taken(added(createSeed(), "x", null, null), "x")).toBeNull();
+  });
+
+  it("can be chosen for several photos, and keeps the time of the day", () => {
+    const s = added(added(createSeed(), "x", null, null), "y", null, "2026-03-30T09:15:00.000Z");
+    const next = d.setPhotoDay(s, ["x", "y"], new Date("2026-04-01T00:00:00Z"))!;
+    expect([taken(next, "x"), taken(next, "y")]).toEqual(["2026-04-01T00:00:00.000Z", "2026-04-01T09:15:00.000Z"]);
+    expect(taken(d.setPhotoDay(next, ["y"], null)!, "y")).toBeNull();
+    expect(d.setPhotoDay(s, ["gone"], null)).toBeNull();
+  });
+
+  it("puts photos in order: newest day first on the trip page, those without a day before them", () => {
+    const s = added(added(createSeed(), "x", null, null), "y", null, "2027-01-01T09:15:00.000Z");
+    expect(d.getTrip(s, "kyoto")!.media.slice(0, 2).map((m) => m.id)).toEqual(["x", "y"]);
+  });
+});
+
 describe("loading saved data", () => {
   it("rejects anything that is not valid saved data", () => {
     expect(d.parseState(null)).toBeNull();
@@ -324,6 +349,18 @@ describe("loading saved data", () => {
     expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], memories: rest.memories });
     expect(old!.trips[0]).toMatchObject({ title: "Mine", satangPer100Yen: null });
     expect(d.parseState({ version: 2 })).toBeNull();
+  });
+
+  it("keeps photos from before they had a date: those of a memory get its day, the others stay without one", () => {
+    const { media, ...rest } = createSeed();
+    const old = { ...rest, version: 3, media: media.map(({ takenAt, ...m }) => (takenAt === undefined ? m : { ...m })) };
+    const now = d.parseState(JSON.parse(JSON.stringify(old)))!;
+    expect(now.media).toHaveLength(media.length);
+    for (const m of now.media) {
+      const memory = rest.memories.find((x) => x.id === m.memoryId);
+      expect(m.takenAt).toBe(memory ? `${memory.happenedAt.slice(0, 10)}T00:00:00.000Z` : null);
+    }
+    expect(d.parseState({ version: 3 })).toBeNull();
   });
 
   it("rejects picture addresses that are not uploads or the bundled photos", () => {

@@ -536,6 +536,24 @@ export const en = {
   "book.missing": "This trip is too large for one book. Left out: {list}.",
   "book.empty.title": "Nothing to print yet",
   "book.empty.body": "Write down a memory or add photos to the trip. They become a book here.",
+
+  // M14: photos by day
+  "media.takenOn": "Taken on {day}",
+  "media.noDay": "Without a date",
+  "media.undated": "Without a date: {photos}",
+  "media.day.choose": "Choose the day",
+  "media.day.change": "Change the day",
+  "media.day.field": "Day",
+  "media.day.empty": "Leave it empty if nobody knows.",
+  "media.day.which": "Which photos are from the same day?",
+  "media.day.tickAll": "Tick all",
+  "media.day.tickNone": "Untick all",
+  "media.day.another": "Another day",
+  "media.day.save": "Save the day",
+  "media.day.saved": "{day}: {photos} saved",
+  "errors.photoDay": "Choose a real day that is not in the future.",
+  "errors.noPhotoTicked": "Tick at least one photo.",
+  "book.dayPhotos": "More photos of this day",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

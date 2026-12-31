@@ -1,19 +1,22 @@
 import Link from "next/link";
-import { filmDate, formatDate, lineStyle } from "@/components/format";
-import { Photo, PhotoGrid } from "@/components/media/photo";
+import { formatDate, lineStyle } from "@/components/format";
+import { Imprint } from "@/components/media/imprint";
+import { Photo } from "@/components/media/photo";
+import { PhotoDayForm } from "@/components/media/photo-day-form";
+import { PhotoDays } from "@/components/media/photo-days";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { deleteMediaAction, setTripCoverAction } from "../actions";
+import { deleteMediaAction, setPhotoDayAction, setTripCoverAction } from "../actions";
 import { getMedia, getTrip, listMedia } from "../data";
 import { useLocation } from "../router";
-import { NotFound, useTitle, useView } from "../view";
+import { NotFound, today, useTitle, useView } from "../view";
 
 export function GalleryPage() {
-  const { t, s } = useView();
+  const { t, locale, s } = useView();
   const { query } = useLocation();
   useTitle(t("nav.gallery"));
   const tripId = query.get("trip") || undefined;
@@ -39,7 +42,7 @@ export function GalleryPage() {
           action={{ href: trip ? `/trips/${trip.id}` : "/trips", label: trip ? trip.title : t("nav.trips") }}
         />
       ) : (
-        <PhotoGrid items={items} t={t} atTop />
+        <PhotoDays items={items} t={t} locale={locale} level={2} atTop />
       )}
     </>
   );
@@ -60,13 +63,12 @@ export function PhotoPage({ mediaId }: { mediaId: string }) {
       <div className="print print-lg mx-auto mb-2 border-b-[5px] border-[var(--line)]" style={lineStyle(media.tripId)}>
         <div className="print-frame mx-auto max-h-[72dvh]" style={{ aspectRatio: `${media.width} / ${media.height}` }}>
           <Photo media={media} variant="full" priority alt={t("media.alt", { title: media.tripTitle, n: 1 })} className="!object-contain" />
-          <span className="imprint" aria-hidden="true">
-            {filmDate(media.createdAt)}
-          </span>
+          <Imprint takenAt={media.takenAt} />
         </div>
       </div>
 
-      <p className="mt-4 text-[0.9375rem] text-soft">{t("media.addedOn", { date: formatDate(media.createdAt, locale) })}</p>
+      <PhotoDayForm id={media.id} takenAt={media.takenAt} today={today()} action={setPhotoDayAction} />
+      <p className="mt-1 text-[0.9375rem] text-soft">{t("media.addedOn", { date: formatDate(media.createdAt, locale) })}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5">
         <h1 className="voice text-lg font-semibold [overflow-wrap:anywhere]">
           <Link href={`/trips/${media.tripId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">

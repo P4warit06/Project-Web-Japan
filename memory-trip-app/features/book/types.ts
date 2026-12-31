@@ -27,7 +27,13 @@ export type BookMemory = {
 };
 
 /** `number`: which day of the trip it is, or null for a day outside its dates. */
-export type BookDay = { day: string; number: number | null; memories: BookMemory[] };
+export type BookDay = {
+  day: string;
+  number: number | null;
+  memories: BookMemory[];
+  /** Photos of this day that belong to no memory. */
+  photos: PhotoRow[];
+};
 
 export type TripBook = {
   id: string;
@@ -40,7 +46,7 @@ export type TripBook = {
   cover: PhotoRow | null;
   days: BookDay[];
   places: Pick<PlaceDTO, "id" | "name" | "address" | "note">[];
-  /** Photos that belong to no memory. */
+  /** Photos that belong to no memory and have no date. */
   morePhotos: PhotoRow[];
   /** What did not fit into the book (MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS). */
   missing: { memories: number; photos: number };

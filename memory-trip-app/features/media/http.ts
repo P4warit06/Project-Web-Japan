@@ -9,6 +9,7 @@ import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
 import { createMediaFor, readMediaFileFor } from "./core";
 import { MediaError } from "./errors";
+import { readTakenAt } from "./taken-at";
 import { MAX_UPLOAD_BYTES, type UploadResponse } from "./types";
 
 export type MediaHttpDeps = {
@@ -47,6 +48,8 @@ export async function handleUpload(request: Request, deps: MediaHttpDeps): Promi
 
   const file = form.get("file");
   const tripId = idField.safeParse(form.get("tripId"));
+  // A time that cannot be true is as good as none: a camera with a wrong clock must not cost anybody the photo.
+  const takenAt = readTakenAt(String(form.get("takenAt") ?? ""));
   const memoryRaw = form.get("memoryId");
   const memoryId = memoryRaw === null || memoryRaw === "" ? null : idField.safeParse(memoryRaw);
 
@@ -65,6 +68,7 @@ export async function handleUpload(request: Request, deps: MediaHttpDeps): Promi
         tripId: tripId.data,
         memoryId: memoryId === null ? null : (memoryId as { data: string }).data,
         file: Buffer.from(await file.arrayBuffer()),
+        takenAt,
       },
     );
     return json({ ok: true, media }, 201);

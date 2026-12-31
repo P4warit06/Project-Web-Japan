@@ -43,6 +43,7 @@ export function PhotoGrid({
   altTitle = "",
   coverThumbUrl,
   atTop = false,
+  from = 0,
 }: {
   items: (MediaDTO & { tripTitle?: string })[];
   t: TFunction;
@@ -51,6 +52,8 @@ export function PhotoGrid({
   coverThumbUrl?: string | null;
   /** The grid is the first thing on the page: load its first rows at once, not lazily. */
   atTop?: boolean;
+  /** How many photos of the same page stand before this grid. */
+  from?: number;
 }) {
   return (
     <Stagger className="grid grid-cols-3 gap-3 md:grid-cols-4">
@@ -59,8 +62,8 @@ export function PhotoGrid({
           key={m.id}
           media={m}
           index={i}
-          eager={atTop && i < FIRST_ROWS}
-          alt={t("media.alt", { title: m.tripTitle ?? altTitle, n: i + 1 })}
+          eager={atTop && from + i < FIRST_ROWS}
+          alt={t("media.alt", { title: m.tripTitle ?? altTitle, n: from + i + 1 })}
           badge={coverThumbUrl && m.thumbUrl === coverThumbUrl ? t("media.cover.badge") : undefined}
         />
       ))}
