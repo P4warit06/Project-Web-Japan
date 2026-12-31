@@ -323,6 +323,44 @@ Chosen by you on 30 December 2026. Nothing here needs a new company, a key or mo
 - [ ] **13.6** Still to do by you: print from a real iPhone, from an Android phone and from inside LINE. Only Chrome was tested here. Safari and Firefox may print the address of the page at the edge; "Headers and footers" in their print window switches that off.
 - **Verify:** nothing of another book; what is unticked is not in the text of the PDF; no photo is cut or torn by the end of a page; dark mode prints on white; Thai words stay whole.
 
+## 3d. Phase 6: your photos in order, both of you, no signal
+
+Chosen by you on 31 December 2026: photos sort by day, two sides of a memory, reading without internet. Stamps for places were not chosen. **Planned, not built yet.** Nothing here needs a new company, a key or money.
+
+Order: shared base, M14, M15, M16. **M14 should be ready before you upload your real photos.** Today the app throws the date of a photo away on upload, and what is gone cannot be found again.
+
+Shared base (one migration that only adds, so nothing existing changes): `MediaAsset.takenAt`, `MemoryEntry.authorId`, the table `MemorySide`. All of it also goes into the download, the backup and [`PRIVACY.md`](PRIVACY.md).
+
+### M14 — Photos sort by day
+- [ ] **14.1** Before the browser shrinks a photo, it reads the time it was taken ([EXIF `DateTimeOriginal`](https://en.wikipedia.org/wiki/Exif)) and sends only that. The place where it was taken never leaves the phone. The reader is our own small file, no new package, and treats every photo as hostile: fixed limits, and a broken file means "no date", never an error.
+- [ ] **14.2** The server checks the time again (a real date, not in the future) and still removes everything else from the file.
+- [ ] **14.3** Photos without a date: the app asks "Which day?" once for all of them, with the days of the trip to tap. **This will be common on iPhones:** Safari turns photos into JPEG, and people report that the date gets lost there ([WebKit bug 207088](https://bugs.webkit.org/show_bug.cgi?id=207088)). The date of the file is no help: it can be the time of the upload ([bug 232561](https://bugs.webkit.org/show_bug.cgi?id=232561)).
+- [ ] **14.4** Trip page and gallery in the order things happened, with a heading for each day. In the trip book, a photo without a memory stands on its day instead of at the end.
+- [ ] **14.5** The day of a photo can be changed on its page.
+- [ ] **14.6** To do by you, in the demo: pick 5 photos on an iPhone and 5 on an Android phone and say how many had a date.
+- Not in it: the app does not guess which memory a photo belongs to.
+- **Verify:** photos with and without a date, turned photos, broken and hostile files; a photo from 23:30 in Tokyo stays on its day; no position in the request, in storage or in the database; the gallery is as fast as before with 600 photos.
+
+### M15 — Two sides of a memory
+- [ ] **15.1** A memory shows who wrote it. Older ones have no name, because the app did not store it.
+- [ ] **15.2** The other person can add their own words and a heart. Both sides stand together on the page of the memory.
+- [ ] **15.3** Only you can change or delete your side. If you leave the book, your side goes with you, and the page for leaving says so.
+- [ ] **15.4** Search finds words in both sides. In the trip book, each side has its own tick box.
+- [ ] **15.5** The chatbot never gets the other person's side, also not when you allow it to read the memory.
+- **Verify:** nobody can change the other one's side, also not with a request made by hand; nothing of another book; two people saving at the same moment lose nothing; the message to the AI does not contain the side.
+
+### M16 — Read without internet
+- [ ] **16.1** The app can go on the home screen ([web app manifest](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest)), with its own icon.
+- [ ] **16.2** "Save on this phone" on a trip: plan, packing list, places, memories, small photos. One trip at a time, and only when you ask. No other page is ever stored.
+- [ ] **16.3** Without internet the app opens that trip and says when it was saved. It is for reading only: ticking off and writing need internet.
+- [ ] **16.4** How: a small [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API) of our own keeps one plain page that needs no JavaScript. So the Content-Security-Policy stays as strict as it is.
+- [ ] **16.5** The copy is wiped when you sign out, leave or delete the book, when somebody else signs in, when you tap "Remove from this phone", and after 30 days. Signing out also sends [`Clear-Site-Data`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data). If you sign out on another device, this phone wipes its copy the next time it opens the app with internet.
+- [ ] **16.6** Where the browser cannot do it (perhaps inside LINE), there is no button, but a hint to use Safari or Chrome.
+- [ ] **16.7** To do by you, **after the first deploy**: save a trip on a real phone, switch on flight mode, open it. On an iPhone, also sign in from the icon on the home screen: LINE may send you back to Safari instead.
+- **The risk you accept:** the saved trip lies on the phone without a password of its own. Whoever can unlock the phone can read it. A lost phone that never goes online again keeps its copy until it is opened after the 30 days.
+- **The limit:** in a normal Safari tab, such a copy is deleted after [7 days of using Safari without opening the app](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). An app on the home screen [is exempt](https://webkit.org/tracking-prevention/). So on an iPhone, put it on the home screen first, and look once before you fly that the trip opens.
+- **Verify:** in flight mode the saved trip opens and nothing else does; after each way of wiping, nothing is left in the browser's storage; the page of one person never shows for the other; a new version of the app does not break an old copy.
+
 ---
 
 ## 4. Definition of Done (MVP = M1–M5)
@@ -356,5 +394,5 @@ Only you can do these, because they need your accounts, your money or your phone
 
 1. Accounts at Vercel, Neon and Cloudflare (9.0), then a first backup and a test restore (9.6).
 2. A LINE Login channel (part 1 of `LINE-SETUP.md`), and a Messaging API channel if you want the bot (part 2). Both under the **same provider**.
-3. The sign-in and the whole app inside LINE on a real phone (7.4, 9.7).
+3. The sign-in and the whole app inside LINE on a real phone (7.4, 9.7). With phase 6 also: photo dates from an iPhone and an Android phone (14.6), and the saved trip in flight mode (16.7).
 4. The simple bot or a real AI. A real one costs money and sends messages to a company: read `CHATBOT.md` first.
