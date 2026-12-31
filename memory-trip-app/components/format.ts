@@ -36,10 +36,11 @@ export function formatDateTime(iso: string, locale: Locale): string {
   });
 }
 
-/** A real moment, not a memory's floating time: shown in the reader's own time zone. For the browser only,
- *  the server does not know that zone. */
-export function formatMoment(date: Date, locale: Locale): string {
+/** A real moment, not a memory's floating time: shown in the reader's own time zone. The browser knows it,
+ *  the server has to say it (getTimeZone). */
+export function formatMoment(date: Date, locale: Locale, timeZone?: string): string {
   return new Intl.DateTimeFormat(tag(locale), {
+    timeZone,
     weekday: "long",
     day: "numeric",
     month: "long",

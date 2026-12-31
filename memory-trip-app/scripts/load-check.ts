@@ -13,6 +13,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTripFor } from "../features/trips/core";
+import { readTripToSaveFor } from "../features/offline/core";
 import { readBookFor } from "../features/privacy/export-data";
 import { blocksFor } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
@@ -132,6 +133,7 @@ async function main() {
     await explainPhotoQuery();
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
+    await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip));
     await measure("Rows for the download", () => readBookFor(db, actor));
 
     console.log(`\nWhole pages from ${SERVER}:`);
@@ -142,6 +144,8 @@ async function main() {
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
+    const copy = await request("POST", `/api/saved-trip/${bigTrip}`, cookie);
+    console.log(`That trip for the phone: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
     const zip = await request("POST", `/api/export?block=${(await blocksFor(db, coupleSpaceId))[0]}`, cookie);
     console.log(`Download, part 1: status ${zip.status}, ${zip.ms.toFixed(0)} ms, ${kB(zip.bytes)}`);
     if (process.argv.includes("--keep")) console.log(`\nKept. Cookie: ${cookie}`);

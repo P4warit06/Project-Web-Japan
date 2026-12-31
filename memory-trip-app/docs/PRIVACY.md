@@ -57,7 +57,8 @@ There are no ads, and the app has no tracking or statistics about you.
 | The log | One year |
 | An invite code, and who has entered it | Until it is used or cancelled, about 7 days at most |
 | Error messages of the app at Vercel. They are written so that they hold no names, texts or photos | [One hour](https://vercel.com/docs/logs/runtime) on the free plan |
-| Photos you have looked at, in your own browser | Up to one day |
+| Photos you have looked at, in your own browser | Up to one day, or until you log out |
+| A trip you have saved on your phone | Until you remove it or log out, 30 days at most |
 
 ## The log
 
@@ -66,6 +67,17 @@ It answers "who deleted this trip, and when?". It holds the time, the person, th
 These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list or a budget are not in it, and neither are hearts or what you write as your side.
 
 Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. The app only looks up in it what concerns you both, to tell you that your partner wants to keep the book or has left it. Everything else can only be read by someone with the password for the database.
+
+## A trip saved on your phone
+
+*Trip page → Read without internet.* Only if you tap "Save on this phone", your browser keeps **one trip**: plan, packing list, places, memories with both sides, and small photos. No budget, no chat, and no other page of the app.
+
+- **It has no password of its own.** Whoever can unlock your phone can read it, also in flight mode. If that worries you, do not save a trip, or remove it after the journey.
+- **It is wiped** when you tap "Remove from this phone", log out, leave the book, when the book is deleted, when somebody else signs in on this browser, and after 30 days. If you log out on another device, or your partner deletes the book, your phone wipes its copy the next time it opens the app with internet.
+- After 7 days the app asks you to sign in again. The copy stays, so that you can go on reading on a journey.
+- **It does not change by itself.** What one of you deletes later is still in the copy until you save again.
+- A phone that is lost and never gets internet again keeps the copy. After the 30 days the app no longer shows it, but it is not gone from the phone until the app is opened. A good [screen lock](https://support.google.com/android/answer/9079129) is what protects it.
+- Your browser may delete it earlier. Safari does so after [7 days of use without a visit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/), but [not for an app on the home screen](https://webkit.org/tracking-prevention/).
 
 ## Download everything
 
@@ -106,6 +118,7 @@ This needs both of you.
 
 - **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files. It tries again after the next deletion and once a day, also when nobody is left in the book. The person who runs the app has to switch the daily run on ([`CRON_SECRET`](DEPLOY.md#3-vercel-project)), and can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
 - **The database** at Neon can be set back to an earlier moment for up to [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan (longer on a paid plan). After that, deleted entries are gone there too.
-- **Your browser** can keep photos you have looked at for up to a day. Clearing the browser data removes them at once.
+- **Your browser** can keep photos you have looked at for up to a day. Logging out tells it to throw them away ([how](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data)); clearing the browser data does so in any case.
+- **A trip saved on a phone** is a copy, see [above](#a-trip-saved-on-your-phone).
 - **Copies made by hand:** whoever runs the app may keep [backups](DEPLOY.md#7-backups) of the database and the photos. The app does not know about them and cannot delete them. Ask that person, and agree on how long they are kept.
 - **ZIP files** that one of you has downloaded stay wherever they were saved. So do **trip books**, as a PDF file or on paper. Your browser makes them; the app does not know about them.

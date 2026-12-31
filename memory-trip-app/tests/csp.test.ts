@@ -22,6 +22,7 @@ describe("the policy of a page", () => {
     expect(policy.get("img-src")).toEqual(["'self'", "blob:"]);
     expect(policy.get("style-src")).toEqual(["'self'"]);
     expect(policy.get("form-action")).toEqual(["'self'"]);
+    expect(policy.get("worker-src")).toEqual(["'self'"]);
     for (const off of ["object-src", "base-uri", "frame-ancestors"]) expect(policy.get(off)).toEqual(["'none'"]);
   });
 
@@ -83,6 +84,15 @@ describe("proxy", () => {
     expect(ask("/trips", { dest: "empty" }).status).toBe(200);
   });
 
+  it("makes the browser forget what it has kept, on the page after signing out only", () => {
+    const wipes = (path: string, signedIn = false) => ask(path, { signedIn }).headers.get("clear-site-data");
+    expect(wipes("/login?out=1")).toBe('"cache", "storage"');
+    expect(wipes("/login?out=left")).toBe('"cache", "storage"');
+    expect(wipes("/login")).toBeNull();
+    expect(wipes("/login?out=1", true)).toBeNull(); // a link that somebody else has sent
+    expect(wipes("/trips?out=1", true)).toBeNull();
+  });
+
   it("sends people without a session to the login page, and tells scripts 401", () => {
     expect(ask("/trips", { signedIn: false }).headers.get("location")).toBe("https://book.example/login");
     const download = ask("/api/export", { signedIn: false, method: "POST" }); // a plain form
@@ -96,7 +106,8 @@ describe("proxy", () => {
 
   it("runs for every page and API call, also for addresses with a dot, but not for static files", () => {
     const runs = (url: string) => unstable_doesMiddlewareMatch({ config, url });
-    for (const url of ["/", "/login", "/trips/a.b", "/no-such-file.txt", "/api/media/x", "/icon.svg/x"]) expect(runs(url)).toBe(true);
-    for (const url of ["/_next/static/chunks/a.js", "/icon.svg"]) expect(runs(url)).toBe(false);
+    for (const url of ["/", "/login", "/saved", "/trips/a.b", "/no-such-file.txt", "/api/media/x", "/icon.svg/x", "/iconXsvg", "/x/sw.js", "/sw.js/x"]) expect(runs(url)).toBe(true);
+    // The browser asks for these without cookies.
+    for (const url of ["/_next/static/chunks/a.js", "/icon.svg", "/apple-icon.png", "/app-icon-192.png", "/app-icon-full.png", "/manifest.webmanifest", "/sw.js"]) expect(runs(url)).toBe(false);
   });
 });

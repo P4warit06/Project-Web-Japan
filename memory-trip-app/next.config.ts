@@ -22,11 +22,20 @@ const securityHeaders = [
 // The first request of a visit going out unencrypted, where a network could change it: https only, for two years.
 const httpsOnly = { key: "Strict-Transport-Security", value: "max-age=63072000" };
 
+// The service worker may ask our own site for pages, and nothing else. A new version counts at once.
+const serviceWorker = [
+  { key: "Content-Security-Policy", value: "default-src 'none'; connect-src 'self'" },
+  { key: "Cache-Control", value: "no-cache" },
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     const headers = process.env.NODE_ENV === "production" ? [...securityHeaders, httpsOnly] : securityHeaders;
-    return [{ source: "/:path*", headers }];
+    return [
+      { source: "/:path*", headers },
+      { source: "/sw.js", headers: serviceWorker },
+    ];
   },
 };
 

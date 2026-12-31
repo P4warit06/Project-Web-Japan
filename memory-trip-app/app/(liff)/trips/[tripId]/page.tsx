@@ -17,6 +17,7 @@ import { LinkButton, buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
+import { SavedTrip } from "@/components/offline/saved-trip";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { PlaceList } from "@/components/place/place-list";
 import { TripRouteBody } from "@/components/trip/trip-route";
@@ -139,6 +140,14 @@ export default async function TripPage({ params }: Props) {
             action={{ href: `/memories/new?trip=${encodeURIComponent(trip.id)}`, label: t("memories.new") }}
           />
         )}
+      </section>
+
+      <section aria-labelledby="trip-saved">
+        <h2 id="trip-saved" className="mb-2 text-lg font-semibold">
+          {t("saved.title")}
+        </h2>
+        <p className="mb-4 max-w-[36rem] text-soft">{t("saved.hint")}</p>
+        <SavedTrip tripId={trip.id} />
       </section>
 
       <div className="flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row">

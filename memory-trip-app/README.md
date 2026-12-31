@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a plan for each day, a packing list, a budget in yen and baht), and it makes a book of a trip, to print or to save as a PDF. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a plan for each day, a packing list, a budget in yen and baht), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
 | Guide | For |
 |---|---|
@@ -56,6 +56,7 @@ features/       business logic per feature: core.ts (database), schema.ts (valid
                 actions.ts (Server Actions), service.ts (reads for pages)
 lib/            db, i18n, "today" where the person is, storage (local / R2), ai (chat providers), line, security helpers
 prisma/         schema and migrations
+public/         icons, and sw.js: shows a saved trip when there is no internet
 tests/          Vitest suites (isolation between couples, sign-in, search, planner, chat, LINE bot, export, deletion, ...)
 ```
 
@@ -68,4 +69,5 @@ tests/          Vitest suites (isolation between couples, sign-in, search, plann
 - The chat belongs to one person: the partner cannot read it. Every message is checked for self-harm or danger first (`lib/security/crisis.ts`); then the bot is skipped and helplines are shown. Message text is never logged. A real AI gets only the memories this person has allowed.
 - A webhook call from LINE is read only after its signature was checked.
 - What belongs to one person, that person deletes alone; the whole book goes only if both agree.
+- The browser stores no page of the app, except one trip if somebody asks for it (`features/offline`): a page without scripts, wiped when they log out.
 - Secrets live in environment variables only (`.env.local` is git-ignored).

@@ -565,6 +565,27 @@ export const en = {
   "side.heart": "Love it",
   "side.hint": "How was it for you? You both see it, and only you can change it.",
   "side.hintChange": "You both see it, and only you can change it. Empty it to take it away.",
+
+  // M16: read without internet
+  "saved.title": "Read without internet",
+  "saved.hint": "Keep this trip on your phone: plan, packing list, places, memories and small photos. Without internet the app then opens it, to read only. It has no password of its own: whoever can unlock your phone can read it. It goes away when you log out, and after 30 days.",
+  "saved.save": "Save on this phone",
+  "saved.saving": "Saving the trip…",
+  "saved.again": "Save again",
+  "saved.open": "Open the saved trip",
+  "saved.remove": "Remove from this phone",
+  "saved.removed": "Removed from this phone.",
+  "saved.when": "Saved on this phone: {when}. Later changes are not in it.",
+  "saved.other": "Now “{title}” is saved on this phone. There is room for one trip, so this one would take its place.",
+  "saved.which": "To read without internet, “{title}” is saved on this phone.",
+  "saved.failed": "The trip was not saved. Check your connection and the free space on your phone, then try again.",
+  "saved.tooMany": "You have saved many times in the last hour. Wait a while, then try again.",
+  "saved.cannot": "This browser can't keep a trip. Open the app in Safari or Chrome, not inside LINE, and save it there.",
+  "saved.iphone": "On an iPhone, put the app on the home screen first: tap Share, then “Add to Home Screen”. Open it from there and save the trip there. Safari itself deletes the copy after a week without a visit.",
+  "saved.page.when": "Your copy from {when}, to read only.",
+  "saved.page.cut": "This trip is too large to keep all of it. Here are its newest {memories} and {photos}.",
+  "saved.page.back": "Internet is back? Open the app",
+  "saved.page.jump": "In this trip",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

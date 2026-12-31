@@ -325,9 +325,9 @@ Chosen by you on 30 December 2026. Nothing here needs a new company, a key or mo
 
 ## 3d. Phase 6: your photos in order, both of you, no signal
 
-Chosen by you on 31 December 2026: photos sort by day, two sides of a memory, reading without internet. Stamps for places were not chosen. **Planned, not built yet.** Nothing here needs a new company, a key or money.
+Chosen by you on 31 December 2026: photos sort by day, two sides of a memory, reading without internet. Stamps for places were not chosen. **Built on 31 December 2026**, except for the parts that need your phone (14.6, 16.7). Nothing here needs a new company, a key or money.
 
-Order: shared base, M14, M15, M16. **M14 should be ready before you upload your real photos.** Today the app throws the date of a photo away on upload, and what is gone cannot be found again.
+Order: shared base, M14, M15, M16. **M14 should be ready before you upload your real photos.** Before it, the app threw the date of a photo away on upload, and what is gone cannot be found again.
 
 Shared base (one migration that only adds, so nothing existing changes): `MediaAsset.takenAt`, `MemoryEntry.authorId`, the table `MemorySide`. All of it also goes into the download, the backup and [`PRIVACY.md`](PRIVACY.md).
 
@@ -350,14 +350,15 @@ Shared base (one migration that only adds, so nothing existing changes): `MediaA
 - **Verify:** nobody can change the other one's side, also not with a request made by hand; nothing of another book; two people saving at the same moment lose nothing; the message to the AI does not contain the side.
 
 ### M16 — Read without internet
-- [ ] **16.1** The app can go on the home screen ([web app manifest](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest)), with its own icon.
-- [ ] **16.2** "Save on this phone" on a trip: plan, packing list, places, memories, small photos. One trip at a time, and only when you ask. No other page is ever stored.
-- [ ] **16.3** Without internet the app opens that trip and says when it was saved. It is for reading only: ticking off and writing need internet.
-- [ ] **16.4** How: a small [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API) of our own keeps one plain page that needs no JavaScript. So the Content-Security-Policy stays as strict as it is.
-- [ ] **16.5** The copy is wiped when you sign out, leave or delete the book, when somebody else signs in, when you tap "Remove from this phone", and after 30 days. Signing out also sends [`Clear-Site-Data`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data). If you sign out on another device, this phone wipes its copy the next time it opens the app with internet.
-- [ ] **16.6** Where the browser cannot do it (perhaps inside LINE), there is no button, but a hint to use Safari or Chrome.
+- [x] **16.1** The app can go on the home screen ([web app manifest](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest)), with its own icon.
+- [x] **16.2** "Save on this phone" on a trip: plan, packing list, places, memories, small photos. One trip at a time, and only when you ask. No other page is ever stored.
+- [x] **16.3** Without internet the app opens that trip and says when it was saved. It also does so when a page takes longer than 8 seconds, as in a train. It is for reading only: ticking off and writing need internet.
+- [x] **16.4** How: a small [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API) of our own keeps one plain page that needs no JavaScript. So the Content-Security-Policy stays as strict as it is.
+- [x] **16.5** The copy is wiped when you sign out, leave or delete the book, when somebody else signs in, when you tap "Remove from this phone", and after 30 days. Signing out also sends [`Clear-Site-Data`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data). If you sign out on another device, this phone wipes its copy the next time it opens the app with internet. When the 7 days of a session are simply over, the copy stays, but only the same person gets to keep it.
+- [x] **16.6** Where the browser cannot do it (perhaps inside LINE), there is no button, but a hint to use Safari or Chrome.
 - [ ] **16.7** To do by you, **after the first deploy**: save a trip on a real phone, switch on flight mode, open it. On an iPhone, also sign in from the icon on the home screen: LINE may send you back to Safari instead.
 - **The risk you accept:** the saved trip lies on the phone without a password of its own. Whoever can unlock the phone can read it. A lost phone that never goes online again keeps its copy until it is opened after the 30 days.
+- **Size:** at most the 100 newest memories and 200 newest photos. With 200 photos the copy is between 3 and 10 MB. The budget is not in it. The demo does not have this part.
 - **The limit:** in a normal Safari tab, such a copy is deleted after [7 days of using Safari without opening the app](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). An app on the home screen [is exempt](https://webkit.org/tracking-prevention/). So on an iPhone, put it on the home screen first, and look once before you fly that the trip opens.
 - **Verify:** in flight mode the saved trip opens and nothing else does; after each way of wiping, nothing is left in the browser's storage; the page of one person never shows for the other; a new version of the app does not break an old copy.
 

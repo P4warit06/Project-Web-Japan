@@ -46,8 +46,15 @@ function pageWithPolicy(request: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
+  if (hasSignedOut(request)) response.headers.set("Clear-Site-Data", '"cache", "storage"');
   return response;
 }
+
+/** The page after signing out or leaving. The browser then throws away what it has kept of this site: photos
+ *  and the trip saved on the phone. Not for a link to that address that somebody signed in is sent.
+ *  https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data */
+const hasSignedOut = ({ nextUrl, cookies }: NextRequest) =>
+  nextUrl.pathname === LOGIN_PATH && nextUrl.searchParams.has("out") && !cookies.has(SESSION_COOKIE);
 
 /** A form of ours, sent by React. Its action checks the session and answers in a way React understands; a
  *  redirect from here would only end in an error. Example: signed out in another tab, then pressed Save. */
@@ -66,6 +73,6 @@ const isBackgroundRead = (request: NextRequest) =>
 const openAsNewPage = () => new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 
 export const config = {
-  // Everything but the app's own static files. A page left out here would have no policy.
-  matcher: ["/((?!_next/static/|icon.svg$).*)"],
+  // Everything but the app's own static files, the same for everybody. A page left out here would have no policy.
+  matcher: ["/((?!_next/static/|(?:icon\\.svg|apple-icon\\.png|app-icon-[a-z0-9]+\\.png|manifest\\.webmanifest|sw\\.js)$).*)"],
 };

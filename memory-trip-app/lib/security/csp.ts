@@ -30,6 +30,8 @@ export function contentSecurityPolicy({ nonce, isLoginPage, isDev }: PolicyOptio
     // blob: is a picture picked for upload, read by browsers that cannot decode it any other way.
     "img-src 'self' blob:",
     `connect-src ${["'self'", ...(isLoginPage ? LINE_SIGN_IN_HOSTS : [])].join(" ")}`,
+    // The one that shows a saved trip without internet: public/sw.js.
+    "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

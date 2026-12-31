@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { devLoginAction } from "@/features/auth/actions";
 import { getCurrentUser, listDevUsers } from "@/features/auth/dal";
 import { lineLoginConfig } from "@/features/auth/line-config";
 import type { MessageKey } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
+import { SESSION_COOKIE } from "@/lib/security/session-cookie";
 import { GoHome } from "@/components/auth/go-home";
 import { LineSignIn } from "@/components/auth/line-sign-in";
 import { LanguageButtons } from "@/components/i18n/language-buttons";
+import { GuardCopy } from "@/components/offline/guard-copy";
 import { LoginForm } from "@/components/shell/login-form";
 import { BrandMark } from "@/components/ui/icons";
 
@@ -34,6 +36,10 @@ async function startsByItself({ out, error, start, code }: Query): Promise<boole
   if (request.get("sec-fetch-dest") === "empty") return false;
   return Boolean(start || code) || /\bLine\//.test(request.get("user-agent") ?? "");
 }
+
+/** Signed out on purpose, here or on another device, or no longer in a book. Not when the 7 days of a session
+ *  are over: then the cookie is gone by itself, and the saved trip stays for the same person. */
+const hasSignedOut = async ({ out }: Query) => Boolean(out) || (await cookies()).has(SESSION_COOKIE);
 
 /** All ways to sign in that exist here: LINE, and the demo sign-in where it is allowed. */
 async function SignIn({ query }: { query: Query }) {
@@ -67,9 +73,11 @@ async function SignIn({ query }: { query: Query }) {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Query> }) {
   const [{ t }, user, query] = await Promise.all([getT(), getCurrentUser(), searchParams]);
+  const signedOut = !user && (await hasSignedOut(query));
   return (
     // Hung from the top, not centred: the title stays in place while the steps below it change.
     <main className="mx-auto min-h-dvh w-full max-w-[26rem] px-[max(1.25rem,env(safe-area-inset-left))] pt-[max(2.5rem,16dvh)] pb-10">
+      {signedOut && <GuardCopy me={null} />}
       <div className="mb-5 flex items-center justify-between">
         <BrandMark className="h-10 w-auto text-accent" />
         <LanguageButtons />

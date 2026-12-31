@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/features/auth/dal";
 import { getT } from "@/lib/i18n/server";
+import { GuardCopy } from "@/components/offline/guard-copy";
 import { RememberTimeZone } from "@/components/shell/remember-time-zone";
 import { TabBar } from "@/components/shell/tab-bar";
 
@@ -10,6 +11,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   return (
     <div>
       <RememberTimeZone />
+      <GuardCopy me={user.id} />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-surface focus:px-4 focus:py-3 focus:font-semibold"
