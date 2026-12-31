@@ -30,6 +30,8 @@ model User {
   aiMemories     AiMemory[]
   auditLogs      AuditLog[]
   packing        PackingItem[]
+  memories       MemoryEntry[]
+  memorySides    MemorySide[]
 }
 
 model CoupleSpace {
@@ -187,6 +189,8 @@ model BudgetItem {
 model MemoryEntry {
   id         String       @id @default(cuid())
   tripId     String
+  // Who wrote it. Null for memories from before the app stored that, and after that person has left the book.
+  authorId   String?
   title      String
   content    String
   happenedAt DateTime
@@ -195,11 +199,30 @@ model MemoryEntry {
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
   trip       Trip         @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  author     User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
   tags       Tag[]
   media      MediaAsset[]
   aiMemories AiMemory[]
+  sides      MemorySide[]
 
   @@index([tripId, happenedAt])
+  @@index([authorId])
+}
+
+// What the other person adds to a memory (M15): a heart, their own words, or both. It belongs to that person
+// alone: nobody else can change it, it leaves the book with them, and the chatbot never gets it.
+model MemorySide {
+  memoryEntryId String
+  userId        String
+  heart         Boolean     @default(false)
+  // Null: only a heart.
+  content       String?
+  updatedAt     DateTime    @updatedAt
+  memory        MemoryEntry @relation(fields: [memoryEntryId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([memoryEntryId, userId])
+  @@index([userId])
 }
 
 model Tag {
@@ -230,6 +253,9 @@ model MediaAsset {
   sizeBytes     Int
   width         Int
   height        Int
+  // When it was taken, as the clock showed there (no time zone, like MemoryEntry.happenedAt). Midnight if only
+  // the day is known. Null: nobody knows, and then the app does not guess.
+  takenAt       DateTime?
   createdAt     DateTime     @default(now())
   coupleSpace   CoupleSpace  @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
   trip          Trip         @relation("TripMedia", fields: [tripId], references: [id], onDelete: Cascade)
@@ -237,8 +263,9 @@ model MediaAsset {
   uploadedBy    User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   coverFor      Trip[]       @relation("TripCover")
 
-  @@index([coupleSpaceId, createdAt])
-  @@index([tripId, createdAt])
+  // The order of the gallery and of a trip, read from the end: the newest first, those without a date before them.
+  @@index([coupleSpaceId, takenAt, createdAt, id])
+  @@index([tripId, takenAt, createdAt, id])
   @@index([memoryEntryId])
   @@index([uploadedById])
 }
