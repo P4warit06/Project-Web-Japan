@@ -362,6 +362,55 @@ Shared base (one migration that only adds, so nothing existing changes): `MediaA
 - **The limit:** in a normal Safari tab, such a copy is deleted after [7 days of using Safari without opening the app](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/). An app on the home screen [is exempt](https://webkit.org/tracking-prevention/). So on an iPhone, put it on the home screen first, and look once before you fly that the trip opens.
 - **Verify:** in flight mode the saved trip opens and nothing else does; after each way of wiping, nothing is left in the browser's storage; the page of one person never shows for the other; a new version of the app does not break an old copy.
 
+## 3e. Phase 7: tidy up, settle up, look ahead
+
+Chosen by you on 1 January 2027: tidy many photos, who paid what, a wish list, letters for later. **Planned, not built yet.** Nothing here needs a new company, a key or money.
+
+Order: M17, M18, M19, M20. No part needs another one, so you can stop after any of them. M17 comes first, because you will need it right after your first big upload.
+
+Each part brings its own [migration](https://www.prisma.io/docs/orm/prisma-migrate), which only adds, so nothing existing changes: none for M17; `BudgetItem.paidById`, `BudgetItem.forId` and the table `Payback` for M18; `Wish` and `WishHeart` for M19; `Letter` for M20. Each part is finished only when its data is also in the download, the backup, the page for leaving, and [`PRIVACY.md`](PRIVACY.md). As everywhere, the server takes the book and the person from the session and checks every id that a browser sends ([why](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)).
+
+### M17 — Tidy many photos
+Today a photo can join a memory only while it is uploaded, only photos without a date can get their day together, and deleting goes one by one.
+- [ ] **17.1** A page for the photos of one trip, `/trips/[tripId]/photos`: all of them (up to 500) under their days, small, and loaded only when you scroll to them ([lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Lazy_loading)). You get there from the trip and from its gallery. It can show only those without a memory, or only those without a date.
+- [ ] **17.2** Tap photos to tick them, or tick a whole day with one tap. A bar at the bottom says how many, and what you can do with them. Up to 200 in one go.
+- [ ] **17.3** Put them into a memory of this trip, or take them out of one. If some of them are already in another memory, it says so first. A photo without a date gets the day of the memory, as with an upload.
+- [ ] **17.4** Write a new memory with these photos: title and words right there, the day comes from the photos.
+- [ ] **17.5** Set their day together. The time a camera wrote stays, so the order within the day stays.
+- [ ] **17.6** Delete them, after one question that says how many. The log gets a line for each photo. Files go the same safe way as today: marked first, so that none is forgotten.
+- Not in it: moving photos to another trip, a trash folder (deleted means deleted).
+- **Verify:** an id of another book or another trip changes nothing; two people tidying at the same moment lose nothing; a cover photo that is deleted leaves a trip without a cover, not a broken one; 500 photos stay quick on a slow phone; all of it works with a keyboard and a screen reader.
+
+### M18 — Who paid what
+- [ ] **18.1** A line of the budget can say who paid (both, or one of you) and for whom it was (both, or one of you). "Both" is what every line says until you change it, so old lines owe nothing. Alone in the book, you do not see any of this.
+- [ ] **18.2** Under the sums: "Sam owes Alex ¥12,500". Only what was really spent counts. For both means half each. Yen and baht stand separately, and as one sum in baht once you have typed in your rate.
+- [ ] **18.3** "Paid back": an amount, its currency and who gave it. It lowers what is owed and is not counted as spent. Each one can be deleted again.
+- [ ] **18.4** When somebody leaves the book, the names go from all lines and the paybacks are deleted. Otherwise a new partner would owe money for a trip they were not on.
+- Rounding: everything is added up exactly and rounded once, at the end, as in the sums of today.
+- Not in it: paying (the app moves no money and knows no bank), other shares than half, a sum over several trips, because each trip has its own rate.
+- **Verify:** sums checked by hand, also with odd yen, both directions and paybacks that are too high; nobody outside the book can be named as the one who paid; two people writing at once lose nothing.
+
+### M19 — Wish list
+- [ ] **19.1** `/places/wishes`, next to the places you have been to: a name, and if you like an address, coordinates and a note. It uses the form for places. Up to 300 wishes.
+- [ ] **19.2** Each of you can put a heart on a wish. What you both want stands on top.
+- [ ] **19.3** "Take it into a trip": choose the trip, and the wish becomes a place there and leaves the list, in one step. From there it can go into the plan like any place. The trip page and the plan also offer your wishes.
+- [ ] **19.4** Search finds wishes too. Who wrote a wish is shown; if that person leaves, the wish stays without a name, and their heart goes.
+- Not in it: suggestions from the internet, opening hours, a map. The app asks no outside service. The link to Google Maps stays what it is today: nothing is sent until you tap it.
+- **Verify:** a double tap or both tapping at once makes one place, not two; nothing of another book; the saved trip and the trip book show the new place.
+
+### M20 — Letters for later
+- [ ] **20.1** `/letters`, from the home page: write to your partner and choose the day it opens, from tomorrow to ten years ahead.
+- [ ] **20.2** Until then your partner sees only that a letter waits, and for which day. **The server does not send the words before the day**: not hidden on the page, but not in it at all.
+- [ ] **20.3** The day begins at midnight where the writer was while writing. The server's clock decides. The "today" that the other pages use comes from a [cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies) in the browser, and whoever changed it could open a letter early.
+- [ ] **20.4** Until it is opened, the letter belongs to the one who wrote it, who can read, change or take it back. Once opened, it belongs to the one who got it: nobody can change it, and only they can delete it.
+- [ ] **20.5** On the day, the home page says "A letter for you". No message on your phone: that needs the LINE bot, and could come later.
+- [ ] **20.6** Leaving the book: your letters that are not opened yet are deleted and never arrive. Opened ones stay with the one who got them, without your name. Those you got and opened go with you. A letter to somebody who has left never opens for a new partner; only its writer can still read and delete it.
+- [ ] **20.7** If a letter sounds like a danger to somebody's life, the writer sees the helplines at once, as in the chat. The letter is kept, and nobody else is told.
+- It stays out of the search, the chatbot, the log, the trip book, the saved trip and your partner's download. Your own download has the letters you wrote and those you have opened.
+- Not in it: photos in a letter, and the demo does not have this part (there is no second person to open it).
+- **The limit:** whoever runs the app can read the letters in the database, as with everything else. The page for writing says so.
+- **Verify:** before the day, the words are in no answer of the server to the partner, not with a changed clock, cookie or address, and not in any of the places above; time zones on both sides of midnight; taking back and opening at the same moment; each way of leaving.
+
 ---
 
 ## 4. Definition of Done (MVP = M1–M5)
