@@ -364,7 +364,7 @@ Shared base (one migration that only adds, so nothing existing changes): `MediaA
 
 ## 3e. Phase 7: tidy up, settle up, look ahead
 
-Chosen by you on 1 January 2027: tidy many photos, who paid what, a wish list, letters for later. **Planned, not built yet.** Nothing here needs a new company, a key or money.
+Chosen by you on 1 January 2027: tidy many photos, who paid what, a wish list, letters for later. **Built on 1 January 2027.** The demo has all of it except the letters. Nothing here needs a new company, a key or money.
 
 Order: M17, M18, M19, M20. No part needs another one, so you can stop after any of them. M17 comes first, because you will need it right after your first big upload.
 

@@ -344,7 +344,7 @@ export const en = {
   "data.leave.body": "Your account is deleted. The book stays with {partner}.",
   "data.leave.button": "Leave the book",
   "data.leave.dialog": "Leave the book?",
-  "data.leave.goes": "Your account, your sign-in with LINE, your chat, what the chatbot may use, your side of the memories, with your hearts and words, and your hearts on the wish list. In the budgets: who paid what, and the money given back. The letters you got, and those you wrote that your partner has not opened yet.",
+  "data.leave.goes": "Your account, your sign-in with LINE, your chat, what the chatbot may use, your side of the memories, with your hearts and words, and your hearts on the wish list. In the budgets: who paid what, and the money given back. The letters you have opened, and those you wrote that your partner has not opened yet.",
   "data.leave.stays": "All trips, places, wishes, memories and photos, whoever added them, and without your name the letters of yours that were opened.",
   "data.leave.staysChoice": "All trips, places, wishes, memories and photos, whoever added them, and without your name the letters of yours that were opened. Your own photos stay too, unless you tick the box below.",
   "data.leave.photos": "Also delete the {photos} I added",

@@ -114,7 +114,7 @@ Your partner's chat is not in it, and neither is a letter to you that you have n
 
 *Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
 
-- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on the wish list, the letters you got, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on.
+- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on the wish list, the letters you have opened, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on.
 - **Stays with your partner:** all trips, plans, places, wishes, memories and photos. The memories and wishes you wrote then have no name, and the packing list no longer says what was yours to take. The lines of the budgets stay, without names, and so do the letters of yours that your partner has opened. A letter to you that you have not opened stays with the one who wrote it. It never opens, also not for somebody who joins the book later. If you want, the photos you added are deleted too.
 - If you are the only person in the book, the **whole book** is deleted.
 

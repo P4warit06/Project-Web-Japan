@@ -10,7 +10,7 @@ import { getT } from "@/lib/i18n/server";
 import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
-import { LetterForYou } from "@/components/home/letter-for-you";
+import { LetterForYou, LetterWaits } from "@/components/home/letter-for-you";
 import { MemoryDaySection } from "@/components/home/memory-day";
 import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -44,8 +44,13 @@ export default async function DashboardPage() {
   return (
     <>
       <RefreshOnReturn />
-      <PartnerNotice people={people} t={t} />
-      <DeletionNotice book={book} t={t} />
+      {/* Here stands only what nobody should miss. The margin makes room for the dark band below, which moves up by the
+          padding of the page. */}
+      <div className="mb-[calc(3rem+env(safe-area-inset-top))] flex flex-col gap-6 empty:hidden lg:mb-[4.5rem]">
+        <PartnerNotice people={people} t={t} />
+        <DeletionNotice book={book} t={t} />
+        {letter?.isReady && <LetterForYou letter={letter} t={t} locale={locale} open={openLetterAction} />}
+      </div>
       <div>
         <Hero
           title={t("dashboard.hero.title")}
@@ -90,7 +95,7 @@ export default async function DashboardPage() {
         </div>
       </header>
 
-      {letter && <LetterForYou letter={letter} t={t} locale={locale} open={openLetterAction} />}
+      {letter && !letter.isReady && <LetterWaits letter={letter} t={t} locale={locale} />}
       {isEmpty ? (
         <EmptyState
           title={t("trips.empty.title")}

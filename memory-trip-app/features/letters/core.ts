@@ -176,9 +176,9 @@ export async function deleteLetterFor(db: Db, { coupleSpaceId, userId }: Actor, 
   });
 }
 
-/** For leaving the book. What this person wrote and nobody has opened never arrives, and what they got goes with them.
- *  The partner keeps the rest: what they opened, and what they wrote. From both, the database then takes the name of
- *  the one who has left. So a letter to them is a letter to nobody, and nobody can ever open it. */
+/** For leaving the book. What this person wrote and nobody has opened never arrives, and what they have opened goes
+ *  with them. The partner keeps the rest: what they opened, and what they wrote. From both, the database then takes the
+ *  name of the one who has left. So a letter to them is a letter to nobody, and nobody can ever open it. */
 export async function deleteLettersOf(tx: Prisma.TransactionClient, { coupleSpaceId, userId }: Actor): Promise<void> {
   await tx.letter.deleteMany({ where: { coupleSpaceId, ...belongsTo(userId) } });
 }
