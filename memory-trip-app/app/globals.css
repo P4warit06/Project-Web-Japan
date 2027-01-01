@@ -489,6 +489,30 @@ h3 {
     }
   }
 
+  /* A photo to tick. Ticked: the white of its print takes the colour of what is active. */
+  .tidy-tile {
+    position: relative;
+    display: block;
+    height: 100%;
+    padding: 0.25rem;
+    background: var(--print);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06);
+    cursor: pointer;
+  }
+  .tidy-tile:has(:checked) {
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .tidy-tile:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+  }
+  .tidy-tile input {
+    accent-color: var(--accent);
+    /* What the keyboard reaches does not stop behind the day above or the bar below. */
+    scroll-margin: 4rem 0 7rem;
+  }
+
   /* File picker styled as a button; the real input stays focusable. */
   .pick {
     position: relative;

@@ -12,6 +12,7 @@ import sharp from "sharp";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
+import { getTidyFor } from "../features/media/tidy";
 import { getTripFor } from "../features/trips/core";
 import { readTripToSaveFor } from "../features/offline/core";
 import { readBookFor } from "../features/privacy/export-data";
@@ -133,6 +134,7 @@ async function main() {
     await explainPhotoQuery();
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
+    await measure("Its photos, to tidy them", () => getTidyFor(db, coupleSpaceId, bigTrip));
     await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip));
     await measure("Rows for the download", () => readBookFor(db, actor));
 
@@ -144,6 +146,7 @@ async function main() {
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
+    await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);
     const copy = await request("POST", `/api/saved-trip/${bigTrip}`, cookie);
     console.log(`That trip for the phone: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
     const zip = await request("POST", `/api/export?block=${(await blocksFor(db, coupleSpaceId))[0]}`, cookie);

@@ -10,6 +10,7 @@ import { MemoryPermission } from "@/components/ai-memory/memory-permission";
 import { formatDateTime, lineStyle } from "@/components/format";
 import { PhotoGrid } from "@/components/media/photo";
 import { PhotoUploader } from "@/components/media/photo-uploader";
+import { tidyHref } from "@/components/media/tidy-view";
 import { MemorySides } from "@/components/memory/memory-sides";
 import { TagLink } from "@/components/search/tag-link";
 import { BackLink } from "@/components/ui/back-link";
@@ -63,6 +64,14 @@ export default async function MemoryPage({ params }: Props) {
           {t("media.title")}
         </h2>
         <PhotoUploader tripId={memory.tripId} memoryId={memory.id} />
+        <p>
+          <Link
+            href={tidyHref(memory.tripId, "loose")}
+            className="inline-flex min-h-11 items-center text-[0.9375rem] text-accent underline underline-offset-2"
+          >
+            {t("tidy.fromMemory")}
+          </Link>
+        </p>
         {memory.media.length > 0 ? (
           <div className="mt-4">
             <PhotoGrid items={memory.media} t={t} altTitle={memory.title} />

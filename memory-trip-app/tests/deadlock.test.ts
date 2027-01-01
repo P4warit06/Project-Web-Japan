@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { allowMemoryFor } from "@/features/ai-memory/core";
 import { createMediaFor, deleteMediaFor, setTripCoverFor } from "@/features/media/core";
 import { MediaError } from "@/features/media/errors";
+import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor } from "@/features/media/tidy";
 import { changeSideFor, createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
 import { createPlaceFor, deletePlaceFor, updatePlaceFor } from "@/features/places/core";
 import { agreeToBookDeletionFor, leaveBookFor, requestBookDeletionFor } from "@/features/privacy/core";
@@ -34,6 +35,11 @@ async function book() {
 }
 type Book = Awaited<ReturnType<typeof book>>;
 
+/** All photos of the book, as somebody sees them who has just opened the page. */
+const ticked = (b: Book) => {
+  const ids = Array.from({ length: PHOTOS }, (_, i) => `photo${i}`);
+  return { tripId: b.trip.id, ids, was: Object.fromEntries(ids.map((id) => [id, b.memory.id])) };
+};
 const words = { title: "t", content: "c", happenedAt: new Date(), mood: null, tags: ["new", "food"] };
 const place = { name: "p", address: null, note: null, latitude: null, longitude: null };
 const file = await makeJpeg(8, 8);
@@ -54,6 +60,9 @@ const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
     }),
   "adds a side to the memory": (b, by = second) => changeSideFor(by, b.sam, b.memory.id, { heart: true }),
   "lets the chatbot use the memory": (b, by = second) => allowMemoryFor(by, b.sam, b.memory.id),
+  "puts all photos into the memory": (b, by = second) => putIntoMemoryFor(by, b.coupleSpaceId, ticked(b), b.memory.id),
+  "writes a memory with all photos": (b, by = second) => writeMemoryWithFor(by, b.sam, ticked(b), words),
+  "deletes all photos": (b, by = second) => deletePhotosFor(by, b.sam, ticked(b)),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>
   r.status === "rejected" && /deadlock|40P01|P2034/i.test(`${(r.reason as { code?: string }).code} ${r.reason}`);

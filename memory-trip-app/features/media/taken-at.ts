@@ -29,6 +29,9 @@ export function readTakenAt(text: string, now = new Date()): Date | null {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text) ? date : null; // not 24:00 or 12:75
 }
 
+/** A photo without a date that somebody puts into a memory is from the day of that memory. */
+export const startOfDay = (time: Date) => new Date(`${time.toISOString().slice(0, 10)}T00:00:00Z`);
+
 export type PhotoDay<T> = { day: string | null; photos: T[] };
 
 /** Neighbours of the same day together, in the order they come. `day` null: nobody knows. */

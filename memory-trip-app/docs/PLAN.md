@@ -372,12 +372,12 @@ Each part brings its own [migration](https://www.prisma.io/docs/orm/prisma-migra
 
 ### M17 — Tidy many photos
 Today a photo can join a memory only while it is uploaded, only photos without a date can get their day together, and deleting goes one by one.
-- [ ] **17.1** A page for the photos of one trip, `/trips/[tripId]/photos`: all of them (up to 500) under their days, small, and loaded only when you scroll to them ([lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Lazy_loading)). You get there from the trip and from its gallery. It can show only those without a memory, or only those without a date.
-- [ ] **17.2** Tap photos to tick them, or tick a whole day with one tap. A bar at the bottom says how many, and what you can do with them. Up to 200 in one go.
-- [ ] **17.3** Put them into a memory of this trip, or take them out of one. If some of them are already in another memory, it says so first. A photo without a date gets the day of the memory, as with an upload.
-- [ ] **17.4** Write a new memory with these photos: title and words right there, the day comes from the photos.
-- [ ] **17.5** Set their day together. The time a camera wrote stays, so the order within the day stays.
-- [ ] **17.6** Delete them, after one question that says how many. The log gets a line for each photo. Files go the same safe way as today: marked first, so that none is forgotten.
+- [x] **17.1** A page for the photos of one trip, `/trips/[tripId]/photos`: all of them (500 on a page) under their days, small, and loaded only when you scroll to them ([lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Lazy_loading)). You get there from the trip, from its gallery and from a memory. It can show only those without a memory, or only those without a date.
+- [x] **17.2** Tap photos to tick them, or tick a whole day with one tap. A bar at the bottom says how many, and what you can do with them. Up to 200 in one go. A tick made before the page has fully loaded counts too.
+- [x] **17.3** Put them into a memory of this trip, or take them out of one. If some of them are already in another memory, it says so first. If your partner has put one of them into another memory while you were ticking, nothing changes and the app tells you: look again, then decide. A photo without a date gets the day of the memory, as with an upload.
+- [x] **17.4** Write a new memory with these photos: title and words right there, the day comes from the photos.
+- [x] **17.5** Set their day together. The time a camera wrote stays, so the order within the day stays.
+- [x] **17.6** Delete them, after one question that says how many. The log gets a line for each photo. Files go the same safe way as today: marked first, so that none is forgotten.
 - Not in it: moving photos to another trip, a trash folder (deleted means deleted).
 - **Verify:** an id of another book or another trip changes nothing; two people tidying at the same moment lose nothing; a cover photo that is deleted leaves a trip without a cover, not a broken one; 500 photos stay quick on a slow phone; all of it works with a keyboard and a screen reader.
 

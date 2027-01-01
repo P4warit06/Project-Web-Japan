@@ -3,7 +3,8 @@
 import * as budgetForms from "@/features/budget/schema";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
-import { parsePhotoDay } from "@/features/media/schema";
+import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema } from "@/features/media/schema";
+import type { TidyFormState } from "@/features/media/types";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, heartSchema, sideSchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
 import { PACKING_PROBLEMS, STARTER_KEYS } from "@/features/packing/types";
@@ -37,8 +38,8 @@ function saveChange(next: data.DemoState | null): FormState {
 }
 
 /** The forms also send what a server needs when an answer gets lost or two people write at once. Here is neither. */
-function parseForm<T extends object>(schema: z.ZodType<T>, formData: FormData) {
-  const parsed = parseServerForm(schema, formData);
+function parseForm<T extends object>(schema: z.ZodType<T>, formData: FormData, parse: typeof parsePhotos = parseServerForm) {
+  const parsed = parse(schema, formData);
   if (!parsed.ok) return parsed;
   const data: T & { newId?: unknown; was?: unknown } = parsed.data;
   delete data.newId;
@@ -186,9 +187,30 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
 }
 
 export async function setPhotoDayAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const parsed = parsePhotoDay(formData);
+  const parsed = parsePhotos(photoDaySchema, formData);
   if (!parsed.ok) return parsed.state;
-  return saveChange(data.setPhotoDay(demoStore.get(), parsed.data.photos, parsed.data.day));
+  return saveChange(data.setPhotoDay(demoStore.get(), parsed.data.photo, parsed.data.day));
+}
+
+export async function putIntoMemoryAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const parsed = parseForm(intoMemorySchema, formData, parsePhotos);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, photo, into } = parsed.data;
+  return saveChange(data.putIntoMemory(demoStore.get(), tripId, photo, into));
+}
+
+export async function writeMemoryWithAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const parsed = parseForm(memoryWithSchema, formData, parsePhotos);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, photo, ...input } = parsed.data;
+  const s = stamp();
+  const state = saveChange(data.writeMemoryWith(demoStore.get(), tripId, photo, input, s));
+  return state.ok ? { ...state, memoryId: s.id } : state;
+}
+
+export async function deletePhotosAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const parsed = parseForm(deletePhotosSchema, formData, parsePhotos);
+  return parsed.ok ? saveChange(data.deletePhotos(demoStore.get(), parsed.data.tripId, parsed.data.photo)) : parsed.state;
 }
 
 // ---- the packing list and the budget: they save and stay on the page ----

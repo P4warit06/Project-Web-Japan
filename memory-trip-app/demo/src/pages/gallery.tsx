@@ -4,6 +4,7 @@ import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
 import { PhotoDayForm } from "@/components/media/photo-day-form";
 import { PhotoDays } from "@/components/media/photo-days";
+import { tidyHref } from "@/components/media/tidy-view";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -29,9 +30,14 @@ export function GalleryPage() {
         {trip && (
           <p className="mt-1 text-soft">
             {t("gallery.filteredBy", { title: trip.title })}{" "}
-            <Link href="/gallery" className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+            <Link href="/gallery" className="mr-4 inline-flex min-h-11 items-center text-accent underline underline-offset-2">
               {t("gallery.showAll")}
             </Link>
+            {items.length > 0 && (
+              <Link href={tidyHref(trip.id)} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+                {t("tidy.openTrip")}
+              </Link>
+            )}
           </p>
         )}
       </PageHeader>

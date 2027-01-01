@@ -1,4 +1,5 @@
 // Memory data logic (see places/core.ts for the design notes).
+import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { cleanText } from "@/lib/clean-text";
 import { holdBook } from "@/lib/db-lock";
@@ -136,23 +137,34 @@ export async function pruneUnusedTags(db: Pick<Db, "tag">, coupleSpaceId: string
 /** Returns the new id, or null if the trip is not in this couple space. `newId`: see `createPlaceFor`. */
 export async function createMemoryFor(
   db: Db,
-  { coupleSpaceId, userId: authorId }: Actor,
+  actor: Actor,
   tripId: string,
   input: MemoryInput,
   newId?: string,
 ): Promise<string | null> {
   return db.$transaction(async (tx) => {
-    await holdBook(tx, coupleSpaceId);
-    if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
-    const { tags, ...data } = input;
-    const memory = await tx.memoryEntry.upsert({
-      where: { id: newId ?? "", tripId },
-      create: { ...data, id: newId, tripId, authorId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
-      update: {},
-      select: { id: true },
-    });
-    return memory.id;
+    await holdBook(tx, actor.coupleSpaceId);
+    return addMemory(tx, actor, tripId, input, newId);
   });
+}
+
+/** `createMemoryFor` as a part of something larger, in a transaction that holds the book already. */
+export async function addMemory(
+  tx: Prisma.TransactionClient,
+  { coupleSpaceId, userId: authorId }: Actor,
+  tripId: string,
+  input: MemoryInput,
+  newId?: string,
+): Promise<string | null> {
+  if (!(await tx.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: { id: true } }))) return null;
+  const { tags, ...data } = input;
+  const memory = await tx.memoryEntry.upsert({
+    where: { id: newId ?? "", tripId },
+    create: { ...data, id: newId, tripId, authorId, tags: { connectOrCreate: tagLinks(coupleSpaceId, tags) } },
+    update: {},
+    select: { id: true },
+  });
+  return memory.id;
 }
 
 /** Returns the trip id (for redirects), or null if not found in this couple space. `was`: see `updatePlaceFor`. */

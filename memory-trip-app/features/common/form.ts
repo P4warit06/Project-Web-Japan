@@ -20,11 +20,16 @@ function issueKey(issue: z.core.$ZodIssue): string {
   return "errors.invalid";
 }
 
+/** `lists`: the fields that can come more than once, such as ticked boxes. The schema gets them as arrays. */
 export function parseForm<T>(
   schema: z.ZodType<T>,
   formData: FormData,
+  lists: readonly string[] = [],
 ): { ok: true; data: T } | { ok: false; state: FormState } {
-  const result = schema.safeParse(textValues(formData));
+  const result = schema.safeParse({
+    ...textValues(formData),
+    ...Object.fromEntries(lists.map((name) => [name, formData.getAll(name)])),
+  });
   if (result.success) return { ok: true, data: result.data };
 
   const fieldErrors: Record<string, string> = {};

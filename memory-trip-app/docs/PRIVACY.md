@@ -64,7 +64,7 @@ There are no ads, and the app has no tracking or statistics about you.
 
 It answers "who deleted this trip, and when?". It holds the time, the person, the kind of event, and the internal number of the thing. It never holds a title, a text, a file name or an IP address.
 
-These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo, downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list or a budget are not in it, and neither are hearts or what you write as your side.
+These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo (one line for each photo, also when you delete many at once), downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list or a budget are not in it, and neither are hearts or what you write as your side.
 
 Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. The app only looks up in it what concerns you both, to tell you that your partner wants to keep the book or has left it. Everything else can only be read by someone with the password for the database.
 

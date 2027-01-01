@@ -14,6 +14,7 @@ import { PackingPage } from "./pages/packing";
 import { PlanPage } from "./pages/plan";
 import { SearchPage } from "./pages/search";
 import { SettingsPage } from "./pages/settings";
+import { TidyPage } from "./pages/tidy";
 import { EditPlacePage, EditTripPage, NewPlacePage, NewTripPage, PlacesPage, TripPage, TripsPage } from "./pages/trips";
 
 // Order matters only where two patterns have the same length: fixed words ("new") first.
@@ -23,6 +24,7 @@ const routes: Route[] = [
   { path: "/trips/new", render: () => <NewTripPage /> },
   { path: "/trips/:tripId", render: (p) => <TripPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/edit", render: (p) => <EditTripPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/photos", render: (p) => <TidyPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/plan", render: (p) => <PlanPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/packing", render: (p) => <PackingPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/budget", render: (p) => <BudgetPage tripId={p.tripId} /> },

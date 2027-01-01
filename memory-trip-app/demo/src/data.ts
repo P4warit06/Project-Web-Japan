@@ -7,7 +7,7 @@ import type { TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import { byNewest, byOldest } from "@/features/media/taken-at";
-import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
+import type { MediaDTO, MediaWithTrip, StillToTidy, TidyDTO } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
@@ -197,6 +197,18 @@ export function listMedia(s: DemoState, tripId?: string): MediaWithTrip[] {
 export function getMedia(s: DemoState, id: string): MediaWithTrip | null {
   const m = s.media.find((x) => x.id === id);
   return m ? { ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" } : null;
+}
+
+/** As in the real app, but on one page, and nobody else tidies at the same moment. */
+export function getTidy(s: DemoState, tripId: string, only?: StillToTidy): TidyDTO {
+  const all = s.media.filter((m) => m.tripId === tripId).sort(byNewest);
+  const lists = { all, loose: all.filter((m) => !m.memoryId), undated: all.filter((m) => !m.takenAt) };
+  return {
+    photos: lists[only ?? "all"],
+    nextCursor: null,
+    counts: { all: all.length, loose: lists.loose.length, undated: lists.undated.length },
+    memories: s.memories.filter((m) => m.tripId === tripId).sort(byDesc((m) => m.happenedAt)),
+  };
 }
 
 export function getPackingList(s: DemoState, tripId: string): PackingListDTO | null {
@@ -399,6 +411,27 @@ export function deleteMedia(s: DemoState, id: string): DemoState {
     media: s.media.filter((m) => m.id !== id),
     trips: s.trips.map((t) => (t.coverMediaId === id ? { ...t, coverMediaId: null } : t)),
   };
+}
+
+// ---- many photos of one trip at once (the same rules as features/media/tidy.ts) ----
+
+/** `memoryId` null takes them out of theirs. */
+export function putIntoMemory(s: DemoState, tripId: string, ids: string[], memoryId: string | null): DemoState | null {
+  const memory = s.memories.find((m) => m.id === memoryId && m.tripId === tripId);
+  const isTicked = (m: MediaRec) => m.tripId === tripId && ids.includes(m.id);
+  if ((memoryId && !memory) || !s.media.some(isTicked)) return null;
+  const moved = (m: MediaRec) => ({ ...m, memoryId, takenAt: m.takenAt ?? dayOfMemory(memory) });
+  return { ...s, media: s.media.map((m) => (isTicked(m) ? moved(m) : m)) };
+}
+
+export function writeMemoryWith(s: DemoState, tripId: string, ids: string[], input: MemoryInput, stamp: Stamp): DemoState | null {
+  const next = createMemory(s, tripId, input, stamp);
+  return next && putIntoMemory(next, tripId, ids, stamp.id);
+}
+
+export function deletePhotos(s: DemoState, tripId: string, ids: string[]): DemoState | null {
+  const gone = s.media.filter((m) => m.tripId === tripId && ids.includes(m.id));
+  return gone.length > 0 ? gone.reduce((next, m) => deleteMedia(next, m.id), s) : null;
 }
 
 /** `mediaId` null removes the cover. The photo must belong to that trip. */

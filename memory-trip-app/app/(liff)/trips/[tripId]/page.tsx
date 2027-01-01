@@ -12,6 +12,7 @@ import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
 import { PhotoDays } from "@/components/media/photo-days";
 import { PhotoUploader } from "@/components/media/photo-uploader";
+import { tidyHref } from "@/components/media/tidy-view";
 import { UndatedPhotos } from "@/components/media/undated-photos";
 import { LinkButton, buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -85,13 +86,20 @@ export default async function TripPage({ params }: Props) {
           <h2 id="trip-photos" className="text-lg font-semibold">
             {t("media.title")}
           </h2>
-          {trip.media.length > GRID_LIMIT && (
-            <Link
-              href={`/gallery?trip=${encodeURIComponent(trip.id)}`}
-              className="-mr-2 inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
-            >
-              {t("media.viewAll")}
-            </Link>
+          {trip.media.length > 0 && (
+            <div className="-mr-2 flex flex-wrap justify-end">
+              <Link href={tidyHref(trip.id)} className="inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2">
+                {t("tidy.open")}
+              </Link>
+              {trip.media.length > GRID_LIMIT && (
+                <Link
+                  href={`/gallery?trip=${encodeURIComponent(trip.id)}`}
+                  className="inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
+                >
+                  {t("media.viewAll")}
+                </Link>
+              )}
+            </div>
           )}
         </div>
         <PhotoUploader tripId={trip.id} />

@@ -1,5 +1,6 @@
 // Photo contract shared by backend and frontend.
-import type { MessageKeyString } from "@/features/common/types";
+import type { FormState, MessageKeyString } from "@/features/common/types";
+import type { MemoryDTO } from "@/features/memories/types";
 
 export type MediaDTO = {
   id: string;
@@ -19,8 +20,30 @@ export type MediaDTO = {
   fullUrl: string;
 };
 
-/** One tap gives a day to as many photos as this. */
+/** So many photos can get a day, go into a memory or be deleted in one go. */
 export const MAX_PHOTOS_AT_ONCE = 200;
+
+/** Photos that still need something: they are in no memory, or nobody has said from which day they are. */
+export const STILL_TO_TIDY = ["loose", "undated"] as const;
+export type StillToTidy = (typeof STILL_TO_TIDY)[number];
+
+/** So many photos stand on one page for tidying. */
+export const TIDY_PAGE_SIZE = 500;
+/** Only what that page needs of a photo: there are many of them. */
+export type TidyPhoto = Pick<MediaDTO, "id" | "memoryId" | "takenAt" | "thumbUrl">;
+export type TidyMemory = Pick<MemoryDTO, "id" | "title" | "happenedAt">;
+export type TidyDTO = {
+  photos: TidyPhoto[];
+  nextCursor: string | null;
+  /** Of the whole trip, whatever the page shows. */
+  counts: Record<"all" | StillToTidy, number>;
+  /** All memories of the trip, newest first. */
+  memories: TidyMemory[];
+};
+/** Instead of the id of a memory: take the photos out of theirs. */
+export const NO_MEMORY = "none";
+/** `memoryId`: the memory that has just been written for the photos. */
+export type TidyFormState = FormState & { memoryId?: string };
 
 export type MediaWithTrip = MediaDTO & { tripTitle: string };
 

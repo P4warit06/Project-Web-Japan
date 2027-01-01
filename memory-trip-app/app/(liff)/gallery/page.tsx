@@ -6,6 +6,7 @@ import { listMedia } from "@/features/media/service";
 import { getTrip } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
 import { PhotoDays } from "@/components/media/photo-days";
+import { tidyHref } from "@/components/media/tidy-view";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
@@ -37,9 +38,14 @@ export default async function GalleryPage({
         {trip && (
           <p className="mt-1 text-soft">
             {t("gallery.filteredBy", { title: trip.title })}{" "}
-            <Link href="/gallery" className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+            <Link href="/gallery" className="mr-4 inline-flex min-h-11 items-center text-accent underline underline-offset-2">
               {t("gallery.showAll")}
             </Link>
+            {page.items.length > 0 && (
+              <Link href={tidyHref(trip.id)} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+                {t("tidy.openTrip")}
+              </Link>
+            )}
           </p>
         )}
       </PageHeader>

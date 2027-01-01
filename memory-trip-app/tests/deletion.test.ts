@@ -199,11 +199,18 @@ describe("the audit log", () => {
 
 /** The real database, except that it cannot save new rows of one kind. */
 function cannotSave(model: "MediaAsset" | "AuditLog"): Db {
+  const stop = (current: string) => {
+    if (current === model) throw new Error("database is down");
+  };
   return db.$extends({
     query: {
       $allModels: {
         create({ model: current, args, query }) {
-          if (current === model) throw new Error("database is down");
+          stop(current);
+          return query(args);
+        },
+        createMany({ model: current, args, query }) {
+          stop(current);
           return query(args);
         },
       },

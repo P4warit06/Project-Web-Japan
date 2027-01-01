@@ -24,22 +24,24 @@ export type AuditAction =
 /** Who does something, and in which book. Always from the session, never from the request. */
 export type Actor = { coupleSpaceId: string; userId: string };
 
+type Resource = { type: "trip" | "place" | "memory" | "photo"; id: string };
+
 export type AuditEntry = {
   coupleSpaceId: string;
   /** Null when the person is already gone (they just deleted their account). */
   userId: string | null;
   action: AuditAction;
-  /** What it was done to, e.g. { type: "trip", id: "…" }. */
-  resource?: { type: "trip" | "place" | "memory" | "photo"; id: string };
+  /** What it was done to, e.g. { type: "trip", id: "…" }. Several things: one line for each. */
+  resource?: Resource | Resource[];
 };
 
 const KEEP_MS = 365 * 24 * 60 * 60_000; // one year
 
-/** Writes one line. Pass the transaction of the change itself, so that neither exists alone. */
+/** Writes one line (or one for each resource). Pass the transaction of the change itself, so that neither exists alone. */
 export async function recordAudit(db: Pick<Db, "auditLog">, entry: AuditEntry): Promise<void> {
   const { coupleSpaceId, userId, action, resource } = entry;
-  await db.auditLog.create({
-    data: { coupleSpaceId, userId, action, resourceType: resource?.type, resourceId: resource?.id },
+  await db.auditLog.createMany({
+    data: [resource].flat().map((it) => ({ coupleSpaceId, userId, action, resourceType: it?.type, resourceId: it?.id })),
   });
   // Old lines leave when a new one arrives. The index on book and time makes this one quick look.
   await forgetOldEntries(db, coupleSpaceId);

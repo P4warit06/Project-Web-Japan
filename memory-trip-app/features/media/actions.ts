@@ -8,8 +8,10 @@ import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
 import { safeReturnTo } from "@/lib/security/origin";
 import { deleteMediaFor, setPhotoDayFor, setTripCoverFor } from "./core";
-import { parsePhotoDay } from "./schema";
+import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema } from "./schema";
 import { deleteMarkedFilesLater } from "./service";
+import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor, type TidyProblem } from "./tidy";
+import type { TidyFormState } from "./types";
 
 const returnTo = z.string().optional();
 const deleteSchema = z.object({ id: idField, returnTo });
@@ -48,10 +50,50 @@ export async function setTripCoverAction(formData: FormData): Promise<void> {
 /** Fields: photo (its id, once for each photo), day ("YYYY-MM-DD", empty: not known). Stays on the page. */
 export async function setPhotoDayAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { coupleSpaceId } = await requireMember();
-  const parsed = parsePhotoDay(formData);
+  const parsed = parsePhotos(photoDaySchema, formData);
   if (!parsed.ok) return parsed.state;
-  const found = await setPhotoDayFor(db, coupleSpaceId, parsed.data.photos, parsed.data.day);
+  const found = await setPhotoDayFor(db, coupleSpaceId, parsed.data.photo, parsed.data.day);
   if (!found) return { ok: false, formError: "errors.notFound" };
   refresh();
   return { ok: true };
+}
+
+// ---- tidying: many photos of one trip. All of these stay on the page. ----
+// Fields of each: tripId, photo (its id, once for each photo), was (JSON: in which memory they were, see tidy.ts).
+
+const PROBLEMS: Record<TidyProblem, string> = { notFound: "errors.photosGone", moved: "errors.photosMoved" };
+
+/** Also after a "no" the page gets the photos as they are now: that is what the person should look at. */
+function answer(problem: TidyProblem | null, done: TidyFormState = { ok: true }): TidyFormState {
+  refresh();
+  return problem ? { ok: false, formError: PROBLEMS[problem] } : done;
+}
+
+/** And: into (the id of a memory of this trip, or NO_MEMORY). */
+export async function putIntoMemoryAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const { coupleSpaceId } = await requireMember();
+  const parsed = parsePhotos(intoMemorySchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, photo: ids, was, into } = parsed.data;
+  return answer(await putIntoMemoryFor(db, coupleSpaceId, { tripId, ids, was }, into));
+}
+
+/** And: the fields of a new memory, as in `createMemoryAction`. */
+export async function writeMemoryWithAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  const parsed = parsePhotos(memoryWithSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, photo: ids, was, newId, ...input } = parsed.data;
+  const result = await writeMemoryWithFor(db, { coupleSpaceId, userId }, { tripId, ids, was }, input, newId);
+  return typeof result === "string" ? answer(result) : answer(null, { ok: true, ...result });
+}
+
+export async function deletePhotosAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  const parsed = parsePhotos(deletePhotosSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, photo: ids, was } = parsed.data;
+  const problem = await deletePhotosFor(db, { coupleSpaceId, userId }, { tripId, ids, was });
+  deleteMarkedFilesLater();
+  return answer(problem);
 }

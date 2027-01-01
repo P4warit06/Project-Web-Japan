@@ -57,6 +57,14 @@ Rules for every form (`components/ui/use-save.ts`, `use-open-form.ts`):
 
 When both dates of a trip move, its plan moves by the same number of days.
 
+## Tidying photos
+
+A table full of small prints. Each has a pencil box in its corner; when it is ticked, the white border of the print takes the colour of what is active. A small station of the trip's line on a print means: this one is in a memory. What you can do with the ticked ones stands at the lower edge, near the thumb, and only while something is ticked.
+
+- Each question comes up from the lower edge. Closing it keeps what you typed.
+- With a keyboard, Enter goes from a photo straight to the buttons, and Escape back to the same photo. Nobody has to walk past 500 photos.
+- What has the focus never hides behind the name of the day or the bar.
+
 ## Trip book
 
 The line of the trip is its binding. It starts on the cover at the first day, runs down the left of every page with a station for each day, and ends on the last page at the last day. Everything else is quiet: your words in Taviraj, photos as large as the page allows, black on white. No frames, no film dates, no logo.

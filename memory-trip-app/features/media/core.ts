@@ -12,15 +12,14 @@ import { MediaError } from "./errors";
 import { deletePhotoRows, expectUpload, finishUpload, undoUpload } from "./files";
 import { processImage } from "./image";
 import { mediaSelect, newestPhotoFirst, toMediaDTO } from "./mapper";
-import type { MediaDTO, MediaWithTrip } from "./types";
+import { startOfDay } from "./taken-at";
+import type { MediaDTO, MediaWithTrip, StillToTidy } from "./types";
 
 const withTrip = { ...mediaSelect, trip: { select: { title: true } } } as const;
 
 function toMediaWithTrip(row: Parameters<typeof toMediaDTO>[0] & { trip: { title: string } }): MediaWithTrip {
   return { ...toMediaDTO(row), tripTitle: row.trip.title };
 }
-
-const startOfDay = (time: Date | undefined) => time && new Date(`${time.toISOString().slice(0, 10)}T00:00:00Z`);
 
 /** Validates, re-encodes and stores one photo. Throws MediaError for expected failures. */
 export async function createMediaFor(
@@ -65,8 +64,7 @@ export async function createMediaFor(
           sizeBytes: image.full.length,
           width: image.width,
           height: image.height,
-          // A photo without a date that somebody puts into a memory is from the day of that memory.
-          takenAt: input.takenAt ?? startOfDay(trip.memories[0]?.happenedAt),
+          takenAt: input.takenAt ?? (trip.memories[0] && startOfDay(trip.memories[0].happenedAt)),
         },
         select: mediaSelect,
       });
@@ -86,9 +84,15 @@ export async function createMediaFor(
 export async function listMediaFor(
   db: Db,
   coupleSpaceId: string,
-  opts: { tripId?: string; cursor?: string } = {},
+  opts: { tripId?: string; cursor?: string; only?: StillToTidy; size?: number } = {},
 ): Promise<Page<MediaWithTrip>> {
-  const where = { coupleSpaceId, ...(opts.tripId ? { tripId: opts.tripId } : {}) };
+  const size = opts.size ?? PAGE_SIZE;
+  const where = {
+    coupleSpaceId,
+    ...(opts.tripId ? { tripId: opts.tripId } : {}),
+    ...(opts.only === "loose" ? { memoryEntryId: null } : {}),
+    ...(opts.only === "undated" ? { takenAt: null } : {}),
+  };
   const last = opts.cursor
     ? await db.mediaAsset.findFirst({ where: { id: opts.cursor, ...where }, select: { id: true, takenAt: true, createdAt: true } })
     : undefined;
@@ -97,9 +101,9 @@ export async function listMediaFor(
     where: last ? { AND: [where, olderThan(last)] } : where,
     select: withTrip,
     orderBy: newestPhotoFirst,
-    take: PAGE_SIZE + 1,
+    take: size + 1,
   });
-  return toPage(rows, toMediaWithTrip);
+  return toPage(rows, toMediaWithTrip, size);
 }
 
 /** Everything that comes after this photo in `newestPhotoFirst`. Written out, because it has to know that the photos

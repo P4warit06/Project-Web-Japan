@@ -351,6 +351,46 @@ describe("the day of a photo", () => {
   });
 });
 
+describe("tidying photos", () => {
+  const input: d.MemoryInput = { title: "New", content: "x", happenedAt: new Date("2026-04-02T08:30:00Z"), mood: null, tags: [] };
+  const photo = (id: string, tripId = "kyoto"): d.MediaRec => ({ ...createSeed().media[0], id, tripId, memoryId: null, takenAt: null });
+  const s = [photo("x"), photo("y"), photo("z", "tokyo")].reduce((state, m) => d.addMedia(state, m)!, createSeed());
+  const of = (state: d.DemoState, id: string) => state.media.find((m) => m.id === id);
+
+  it("shows what is still to do", () => {
+    const { photos, counts, memories } = d.getTidy(s, "kyoto");
+    expect(photos.slice(0, 2).map((m) => m.id)).toEqual(["y", "x"]); // without a date first, as in the gallery
+    expect(counts).toEqual({ all: photos.length, loose: photos.filter((m) => !m.memoryId).length, undated: 2 });
+    expect(d.getTidy(s, "kyoto", "undated").photos.map((m) => m.id)).toEqual(["y", "x"]);
+    expect(d.getTidy(s, "kyoto", "loose").photos.every((m) => m.memoryId === null)).toBe(true);
+    expect(memories.map((m) => m.id)).toEqual(d.getTrip(s, "kyoto")!.memories.map((m) => m.id));
+  });
+
+  it("puts photos into a memory of the same trip, which gives them its day, and takes them out", () => {
+    const memory = s.memories.find((m) => m.tripId === "kyoto")!;
+    const inside = d.putIntoMemory(s, "kyoto", ["x", "z"], memory.id)!;
+    expect(of(inside, "x")).toMatchObject({ memoryId: memory.id, takenAt: `${memory.happenedAt.slice(0, 10)}T00:00:00.000Z` });
+    expect(of(inside, "z")).toEqual(of(s, "z")); // a photo of another trip
+    expect(of(d.putIntoMemory(inside, "kyoto", ["x"], null)!, "x")).toMatchObject({ memoryId: null, takenAt: of(inside, "x")!.takenAt });
+    for (const [trip, id, target] of [["kyoto", "z", memory.id], ["tokyo", "z", memory.id], ["kyoto", "x", "gone"], ["kyoto", "gone", null]] as const) {
+      expect(d.putIntoMemory(s, trip, [id], target)).toBeNull();
+    }
+  });
+
+  it("writes a memory with them, or nothing at all", () => {
+    const next = d.writeMemoryWith(s, "kyoto", ["x", "y"], input, stamp("new"))!;
+    expect(d.getMemory(next, "new")!.media.map((m) => m.id).sort()).toEqual(["x", "y"]);
+    expect(d.writeMemoryWith(s, "kyoto", ["gone"], input, stamp("new"))).toBeNull();
+  });
+
+  it("deletes them, with a cover that is among them", () => {
+    const next = d.deletePhotos(d.setCover(s, "kyoto", "x")!, "kyoto", ["x", "y", "z"])!;
+    expect([of(next, "x"), of(next, "y"), of(next, "z")?.id]).toEqual([undefined, undefined, "z"]);
+    expect(next.trips.find((t) => t.id === "kyoto")!.coverMediaId).toBeNull();
+    expect(d.deletePhotos(s, "kyoto", ["z"])).toBeNull();
+  });
+});
+
 describe("loading saved data", () => {
   it("rejects anything that is not valid saved data", () => {
     expect(d.parseState(null)).toBeNull();

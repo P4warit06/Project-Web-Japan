@@ -2,16 +2,14 @@
 
 import { useRef, useState } from "react";
 import type { MediaDTO } from "@/features/media/types";
-import { everyDay } from "@/features/plan/days";
 import type { TripHead } from "@/features/trips/types";
 import { tryTranslate } from "@/lib/i18n";
 import { countLabel, formatDay } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { firstError, useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
+import { DayChoice } from "./day-choice";
 import { Photo } from "./photo";
-
-const ANOTHER = "another";
 
 /** Phones often leave the date out when they hand a photo to a web page. Then the app does not guess, it asks: one
  *  day for as many photos as you like. Quiet while nobody asks for it, and open when such photos have just come in. */
@@ -28,9 +26,6 @@ export function UndatedPhotos({
 }) {
   const t = useT();
   const locale = useLocale();
-  const days = (everyDay(trip) ?? []).filter((day) => day <= today);
-  const [chosen, setChosen] = useState(days.length === 1 ? days[0] : days.length > 0 ? "" : ANOTHER);
-  const [anotherDay, setAnotherDay] = useState("");
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set()); // those that stay out this time
   const [saved, setSaved] = useState("");
 
@@ -71,7 +66,6 @@ export function UndatedPhotos({
             <span className="text-accent underline underline-offset-2">{t("media.day.choose")}</span>
           </summary>
           <form {...form} className="flex flex-col gap-4 pt-2 pb-1 text-base">
-            <input type="hidden" name="day" value={chosen === ANOTHER ? anotherDay : chosen} />
             <fieldset>
               <legend className="mb-1.5">{t("media.day.which")}</legend>
               <ul className="grid max-h-[50dvh] grid-cols-4 gap-2 overflow-y-auto p-1 sm:grid-cols-6 md:grid-cols-8">
@@ -107,38 +101,7 @@ export function UndatedPhotos({
                 </button>
               )}
             </fieldset>
-            <fieldset>
-              <legend className="mb-1.5">{t("media.day.field")}</legend>
-              {days.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {[...days, ANOTHER].map((day) => (
-                    <label key={day} className="relative">
-                      <input
-                        type="radio"
-                        name="choice"
-                        value={day}
-                        required
-                        checked={chosen === day}
-                        onChange={() => setChosen(day)}
-                        className="chip-input sr-only"
-                      />
-                      <span className="chip">{day === ANOTHER ? t("media.day.another") : formatDay(day, locale)}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-              {chosen === ANOTHER && (
-                <input
-                  type="date"
-                  required
-                  max={today}
-                  value={anotherDay}
-                  onChange={(e) => setAnotherDay(e.target.value)}
-                  aria-label={t("media.day.field")}
-                  className="control mt-2 !w-auto min-w-44"
-                />
-              )}
-            </fieldset>
+            <DayChoice trip={trip} today={today} />
             {error && (
               <p role="alert" className="font-medium text-danger">
                 {tryTranslate(t, error)}
