@@ -11,7 +11,7 @@ The LINE bot uses the same brain, the same rules and the same limits as the chat
 
 ## How an answer is made
 
-1. **Safety first.** A list of words (`lib/security/crisis.ts`) looks for signs of danger. If it finds one, the app shows its own fixed message with phone numbers. The AI is not asked. This also works when the AI, the database or the internet connection is down.
+1. **Safety first.** A list of words (`lib/security/crisis.ts`) looks for signs of danger. If it finds one, the app shows its own fixed message with phone numbers. The AI is not asked. This also works when the AI, the database or the internet connection is down. The same list looks at a letter for later, and shows the phone numbers to the one who wrote it ([PRIVACY.md](PRIVACY.md#letters-for-later)).
 2. **Limits.** At most 20 messages per minute per person. With the real AI also 200 per day, counted for 24 hours from the first one.
 3. **The bot answers.** With the real AI, the text appears on the page while it is written. An answer has 25 seconds in total, one second try included. After that the person sees an error and gets the text back.
 4. **A second look at safety.** The real AI is told to answer with only a fixed code when it notices danger that the word list missed. The app catches the code, also when it is not copied exactly or the answer breaks off after it, and shows the same fixed message. The code itself is never shown.

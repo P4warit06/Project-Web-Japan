@@ -212,7 +212,7 @@ Afterwards delete the database (`drop database restore_test`), and the photos in
    ```
 
 6. Put the new pooled string into `DATABASE_URL` in Vercel and deploy.
-7. **Things you deleted after the backup are back.** Delete them again: trips and photos, chats you had cleared, and messages you had taken back in LINE. The restore itself ends all old sessions, invite codes and requests to delete the book, and the chatbot may use no memory until you allow it again. Everybody signs in once more.
+7. **Things you deleted after the backup are back.** Delete them again: trips and photos, chats you had cleared, and messages you had taken back in LINE. **Look at your letters soon:** one you had taken back waits again, one you had changed has its old words, and both would open on their day. The restore itself ends all old sessions, invite codes and requests to delete the book, and the chatbot may use no memory until you allow it again. Everybody signs in once more.
 8. **Photos you added after the backup are not in the book any more, but their files are still in R2.** The app cannot show or delete them. Look at the bucket in the Cloudflare dashboard: they are the files with a date before the restore, because the restore writes every photo of the book anew. Download what you want to keep, then delete them there.
 
 The keys and passwords from section 3 are not in the backup. That is what the password manager is for.

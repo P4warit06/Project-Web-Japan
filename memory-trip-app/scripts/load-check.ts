@@ -1,4 +1,4 @@
-// How fast is the app with 600 photos and a full wish list? Makes a book of its own in the LOCAL database and storage,
+// How fast is the app with 600 photos, a full wish list and a full letter box? Makes a book of its own in the LOCAL database and storage,
 // measures, and deletes the book again. Start the production build first (npm run build, npm start).
 //   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
 //   npm run load:check -- --keep             (leaves the book, prints its session cookie)
@@ -18,6 +18,8 @@ import { readTripToSaveFor } from "../features/offline/core";
 import { readBookFor } from "../features/privacy/export-data";
 import { blocksFor } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
+import { listLettersFor, nextLetterFor } from "../features/letters/core";
+import { MAX_LETTER_LENGTH, MAX_WAITING } from "../features/letters/types";
 import { listWishesFor } from "../features/wishes/core";
 import { MAX_WISHES } from "../features/wishes/types";
 import { LocalStorage } from "../lib/storage/local";
@@ -47,8 +49,11 @@ const photo = () =>
 
 async function makeBook() {
   const user = await db.user.create({ data: { displayName: "Load check" } });
-  const book = await db.coupleSpace.create({ data: { name: "Load check", ownerId: user.id, members: { create: { userId: user.id, role: "owner" } } } });
+  const other = await db.user.create({ data: { displayName: "The other one" } });
+  const members = { create: [{ userId: user.id, role: "owner" }, { userId: other.id, role: "partner" }] };
+  const book = await db.coupleSpace.create({ data: { name: "Load check", ownerId: user.id, members } });
   const actor = { coupleSpaceId: book.id, userId: user.id };
+  const partner = { coupleSpaceId: book.id, userId: other.id };
   const trips: string[] = [];
   for (const [i, count] of PHOTOS_PER_TRIP.entries()) {
     const { id } = await db.trip.create({ data: { coupleSpaceId: book.id, title: `Trip ${i + 1}` } });
@@ -65,8 +70,17 @@ async function makeBook() {
   const details = { coupleSpaceId: book.id, addedById: user.id, address: "68 Fukakusa Yabunouchicho, Kyoto", note: "Early in the morning there are few people. ".repeat(5) };
   await db.wish.createMany({ data: wishes.map((wish) => ({ ...wish, ...details })) });
   await db.wishHeart.createMany({ data: wishes.map((wish) => ({ wishId: wish.id, userId: user.id })) });
-  await db.$executeRaw`ANALYZE "MediaAsset"`;
-  return { actor, bigTrip: trips[0] };
+  // As many as can wait, in both directions, and as many that were opened. All of them as long as can be.
+  const letter = { coupleSpaceId: book.id, content: "x".repeat(MAX_LETTER_LENGTH), writtenOn: new Date("2026-01-01") };
+  const from = { authorId: user.id, recipientId: other.id };
+  const to = { authorId: other.id, recipientId: user.id };
+  const waits = { opensOn: new Date("2099-01-01"), opensAt: new Date("2099-01-01") };
+  const opened = { opensOn: new Date("2026-02-14"), opensAt: new Date("2026-02-14"), openedAt: new Date("2026-02-14") };
+  for (const kind of [{ ...from, ...waits }, { ...to, ...waits }, { ...from, ...opened }, { ...to, ...opened }]) {
+    await db.letter.createMany({ data: Array.from({ length: MAX_WAITING }, () => ({ ...letter, ...kind })) });
+  }
+  await db.$executeRaw`ANALYZE "MediaAsset", "Letter"`;
+  return { actor, partner, bigTrip: trips[0] };
 }
 
 /** Runs it five times and prints the middle time, and the queries of one run. */
@@ -128,7 +142,7 @@ async function measurePage(what: string, path: string, cookie: string) {
 
 async function main() {
   console.log(`Making a book with ${PHOTOS_PER_TRIP.reduce((a, b) => a + b)} photos …`);
-  const { actor, bigTrip } = await makeBook();
+  const { actor, partner, bigTrip } = await makeBook();
   const { coupleSpaceId } = actor;
   try {
     console.log("\nReading the data, without the network:");
@@ -142,6 +156,8 @@ async function main() {
     await explainPhotoQuery();
     await measure("Its photos, to tidy them", () => getTidyFor(db, coupleSpaceId, bigTrip));
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
+    await measure("A full letter box", () => listLettersFor(db, actor));
+    await measure("The next letter, for the home page", () => nextLetterFor(db, actor));
     await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip));
     await measure("Rows for the download", () => readBookFor(db, actor));
 
@@ -149,12 +165,14 @@ async function main() {
     // The same token as in features/auth/session.ts. The name depends on how the server was built.
     const token = await new SignJWT({ version: 0 }).setProtectedHeader({ alg: "HS256" }).setSubject(actor.userId).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(SESSION_SECRET));
     const cookie = `session=${token}; __Host-session=${token}`;
+    await measurePage("Home", "/", cookie);
     await measurePage("Gallery, page 1", "/gallery", cookie);
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
     await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);
     await measurePage("A full wish list", "/places/wishes", cookie);
+    await measurePage("A full letter box", "/letters", cookie);
     await measurePage("Planning a trip with it", `/trips/${bigTrip}/plan?add`, cookie);
     const copy = await request("POST", `/api/saved-trip/${bigTrip}`, cookie);
     console.log(`That trip for the phone: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
@@ -164,6 +182,7 @@ async function main() {
   } finally {
     if (!process.argv.includes("--keep")) {
       const start = performance.now();
+      await leaveBookFor(db, partner, { alone: false, deleteMyPhotos: false });
       await leaveBookFor(db, actor, { alone: true, deleteMyPhotos: false });
       const { deleted, failed } = await deleteMarkedFiles(db, storage);
       console.log(`\nDeleted the book again: ${(performance.now() - start).toFixed(0)} ms, ${deleted} files, ${failed} failed`);

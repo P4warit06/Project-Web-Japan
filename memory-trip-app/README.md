@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a wish list for both, a plan for each day, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year"), keeps letters from one to the other until the day they are for, and helps with the next trip (a wish list for both, a plan for each day, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
 | Guide | For |
 |---|---|
@@ -44,7 +44,7 @@ npm run dev                   # http://localhost:3000 (log in as a demo user)
 | `npm run backup` / `backup:restore` | Copy database and photos to your computer / put them back |
 | `npm run book:remove -- --name "…"` | After a restore: take out a person who had left the book since the backup ([DEPLOY.md](docs/DEPLOY.md), "Restore") |
 | `npm run files:cleanup` | Try again to delete photo files that could not be deleted |
-| `npm run load:check` | Measure the pages with 600 photos and a full wish list |
+| `npm run load:check` | Measure the pages with 600 photos, a full wish list and a full letter box |
 | `npm run demo:dev` / `demo:build` | Static UI demo with sample data (GitHub Pages, see docs/DEMO.md) |
 
 ## Layout
@@ -68,6 +68,7 @@ tests/          Vitest suites (isolation between couples, sign-in, search, plann
 - Photos are re-encoded (EXIF/GPS removed), stored with random keys outside `public/`, and served only through `/api/media/[id]` after a membership check.
 - The chat belongs to one person: the partner cannot read it. Every message is checked for self-harm or danger first (`lib/security/crisis.ts`); then the bot is skipped and helplines are shown. Message text is never logged. A real AI gets only the memories this person has allowed.
 - A webhook call from LINE is read only after its signature was checked.
+- A letter for later is never sent to the one it is for before they have opened it, and that is not before its day by the server's clock (`features/letters/core.ts`). The database refuses an earlier opening as well.
 - What belongs to one person, that person deletes alone; the whole book goes only if both agree.
 - The browser stores no page of the app, except one trip if somebody asks for it (`features/offline`): a page without scripts, wiped when they log out.
 - Secrets live in environment variables only (`.env.local` is git-ignored).

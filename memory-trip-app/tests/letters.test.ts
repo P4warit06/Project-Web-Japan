@@ -121,6 +121,9 @@ describe("writing", () => {
     const newId = crypto.randomUUID();
     expect([await write({ newId }), await write({ newId })]).toEqual([newId, newId]);
     expect(await db.letter.count()).toBe(1);
+    // The same id from somebody else is not "sent again".
+    await expect(write({ by: sam, to: alex, content: "Mine", newId })).rejects.toThrow();
+    expect(await db.letter.findMany()).toEqual([expect.objectContaining({ authorId: alex.userId, content: WORDS })]);
   });
 
   it("only to the partner: not to oneself, not to a stranger, not to somebody who has left or joined since", async () => {
@@ -309,6 +312,7 @@ describe("the lists", () => {
     expect(opened.map(({ day }) => day)).toEqual([...days.toReversed(), days[0]]);
     expect(new Set(opened.map(({ id }) => id))).toEqual(new Set([...all.alex, all.sam[0]]));
     expect(opened.find(({ id }) => id === all.sam[0])).toMatchObject({ isMine: true, other: "User A" });
+    expect(await listLettersFor(db, sam, all.sam[1], late)).toEqual({ forMe: [], fromMe: [], opened: { items: [], nextCursor: null } }); // not an opened one
   });
 });
 

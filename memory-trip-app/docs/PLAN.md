@@ -399,13 +399,13 @@ Today a photo can join a memory only while it is uploaded, only photos without a
 - **Verify:** a double tap or both tapping at once makes one place, not two; nothing of another book; the saved trip and the trip book show the new place.
 
 ### M20 — Letters for later
-- [ ] **20.1** `/letters`, from the home page: write to your partner and choose the day it opens, from tomorrow to ten years ahead.
-- [ ] **20.2** Until then your partner sees only that a letter waits, and for which day. **The server does not send the words before the day**: not hidden on the page, but not in it at all.
-- [ ] **20.3** The day begins at midnight where the writer was while writing. The server's clock decides. The "today" that the other pages use comes from a [cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies) in the browser, and whoever changed it could open a letter early.
-- [ ] **20.4** Until it is opened, the letter belongs to the one who wrote it, who can read, change or take it back. Once opened, it belongs to the one who got it: nobody can change it, and only they can delete it.
-- [ ] **20.5** On the day, the home page says "A letter for you". No message on your phone: that needs the LINE bot, and could come later.
-- [ ] **20.6** Leaving the book: your letters that are not opened yet are deleted and never arrive. Opened ones stay with the one who got them, without your name. Those you got and opened go with you. A letter to somebody who has left never opens for a new partner; only its writer can still read and delete it.
-- [ ] **20.7** If a letter sounds like a danger to somebody's life, the writer sees the helplines at once, as in the chat. The letter is kept, and nobody else is told.
+- [x] **20.1** `/letters`, from the home page: write to your partner and choose the day it opens, from tomorrow to ten years ahead. Up to 100 letters of each of you can wait at the same time.
+- [x] **20.2** Until then your partner sees only that a letter waits, and for which day. **The server does not send the words before the day**: not hidden on the page, but not in it at all. They come only once the letter has been opened with a tap, never by themselves.
+- [x] **20.3** The day begins at midnight where the writer was while writing. The server's clock decides. The "today" that the other pages use comes from a [cookie](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies) in the browser, and whoever changed it could open a letter early. The database checks it once more: an opening before that moment is refused ([CHECK](https://www.postgresql.org/docs/current/ddl-constraints.html)).
+- [x] **20.4** Until it is opened, the letter belongs to the one who wrote it, who can read, change or take it back. Once opened, it belongs to the one who got it: nobody can change it, and only they can delete it.
+- [x] **20.5** On the day, the home page says "A letter for you". Before it, one line says that a letter waits. No message on your phone: that needs the LINE bot, and could come later.
+- [x] **20.6** Leaving the book: your letters that are not opened yet are deleted and never arrive. Opened ones stay with the one who got them, without your name. Those you got and opened go with you. A letter to somebody who has left never opens for a new partner; only its writer can still read and delete it.
+- [x] **20.7** If a letter sounds like a danger to somebody's life, the writer sees the helplines at once, as in the chat. The letter is kept, and nobody else is told. Once the letter is opened they are gone, because then somebody does know.
 - It stays out of the search, the chatbot, the log, the trip book, the saved trip and your partner's download. Your own download has the letters you wrote and those you have opened.
 - Not in it: photos in a letter, and the demo does not have this part (there is no second person to open it).
 - **The limit:** whoever runs the app can read the letters in the database, as with everything else. The page for writing says so.

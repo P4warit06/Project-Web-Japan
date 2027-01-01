@@ -73,6 +73,17 @@ A table full of small prints. Each has a pencil box in its corner; when it is ti
 - With a keyboard, Enter goes from a photo straight to the buttons, and Escape back to the same photo. Nobody has to walk past 500 photos.
 - What has the focus never hides behind the name of the day or the bar.
 
+## Letters
+
+A letter has no picture of an envelope, no seal and no paper. It has a postmark with the day it is for. Dashed while it waits, in the active colour on the day you can open it, a plain line once it is open. Below it your words on the bare page, in Taviraj, with room between the lines.
+
+- What you may not read yet is not a link and not blurred text. There is nothing behind it, and the page does not pretend that there is.
+- On Home a letter that waits is one quiet line. On its day it stands above everything else.
+- Who opens it knows what the tap does: the button says "Open the letter", and nothing opens it by itself.
+- Taking a letter back asks first, and says what the other one may have noticed.
+
+On a phone the buttons at the top of Home stand two by two.
+
 ## Trip book
 
 The line of the trip is its binding. It starts on the cover at the first day, runs down the left of every page with a station for each day, and ends on the last page at the last day. Everything else is quiet: your words in Taviraj, photos as large as the page allows, black on white. No frames, no film dates, no logo.
