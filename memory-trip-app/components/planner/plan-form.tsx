@@ -6,13 +6,12 @@ import { initialFormState } from "@/features/common/types";
 import type { PlanFormState, PlanItemDTO } from "@/features/plan/types";
 import { useT } from "@/components/i18n/locale-provider";
 import { formatClock } from "@/components/format";
-import { buttonClass } from "@/components/ui/button";
-import { FormFrame, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
+import { CloseLink } from "@/components/ui/close-link";
+import { FormFrame, SelectField, TextAreaField, TextField, useFieldError, type Choice, type Option } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useSave, type SaveAction } from "@/components/ui/use-save";
 import { DeleteLine } from "./delete-line";
 
-type Option = { value: string; label: string };
 export type PlanAction = SaveAction<PlanFormState>;
 
 /** The days to choose from, or for a trip with too many of them the first and the last one, and both in words. */
@@ -43,7 +42,7 @@ function Fields({
   state: PlanFormState;
   item?: PlanItemDTO;
   dayField: React.ReactNode;
-  places: Option[];
+  places: Choice[];
 }) {
   const t = useT();
   const err = useFieldError(state);
@@ -122,22 +121,6 @@ function DayField({
 
 const panel = "relative z-10 my-2 rounded-[var(--radius-control)] border border-soft bg-surface p-4";
 
-/** Closes a form. Its address is the page without a form, for when the JavaScript has not loaded. */
-function CloseLink({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <a
-      href="?"
-      className={buttonClass("secondary")}
-      onClick={(event) => {
-        event.preventDefault();
-        onClick();
-      }}
-    >
-      {label}
-    </a>
-  );
-}
-
 /** Stays open after a line is added, empty and ready for the next one. */
 export function AddForm({
   action,
@@ -156,7 +139,7 @@ export function AddForm({
   label: string;
   /** Only when the page does not show all days: then this form can choose any. */
   dayChoice?: DayChoice;
-  places: Option[];
+  places: Choice[];
   /** Somebody has tried to go on without saving. */
   unsaved: boolean;
   onClose: () => void;
@@ -236,7 +219,7 @@ export function EditForm({
   remove: PlanAction;
   item: PlanItemDTO & { date?: string };
   dayChoice: DayChoice;
-  places: Option[];
+  places: Choice[];
   unsaved: boolean;
   onSaved: (saved: NonNullable<PlanFormState["saved"]>) => void;
   onDeleted: () => void;

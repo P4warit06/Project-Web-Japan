@@ -12,7 +12,8 @@ import { MAX_PLAN_ITEMS, type PlanItemInput } from "@/features/plan/types";
 import { readSearch } from "@/features/search/schema";
 import { createTripSchema } from "@/features/trips/schema";
 
-const stamp = (id: string) => ({ id, now: "2030-01-01T00:00:00.000Z" });
+const NOW = "2030-01-01T00:00:00.000Z";
+const stamp = (id: string) => ({ id, now: NOW });
 const trip = (title = "T"): d.TripInput => ({ title, description: null, startDate: null, endDate: null });
 
 describe("sample data", () => {
@@ -55,7 +56,7 @@ describe("sample data", () => {
   });
 
   it("has unique ids", () => {
-    const all = [...s.trips, ...s.places, ...s.memories, ...s.media, ...s.packing, ...s.budget].map((x) => x.id);
+    const all = [...s.trips, ...s.places, ...s.wishes, ...s.memories, ...s.media, ...s.packing, ...s.budget].map((x) => x.id);
     expect(new Set(all).size).toBe(all.length);
   });
 
@@ -133,6 +134,12 @@ describe("search", () => {
     expect(search({ tag: "food" })).toEqual([[], [], ["mem-kyoto-3", "mem-osaka-1"]]);
     expect(search({ tag: "food", mood: "tired" })).toEqual([[], [], ["mem-kyoto-3"]]);
     expect(search({ tag: "food", mood: "tired", q: "โอซาก้า" })).toEqual([[], [], []]);
+  });
+
+  it("finds wishes by name, address and note, but not when it looks for memories only", () => {
+    const wishes = (params: Record<string, string>) => d.search(s, readSearch(params)).wishes.items.map((x) => x.id);
+    expect([wishes({ q: "เทชิมะ" }), wishes({ q: "shinjuku" }), wishes({ q: "ยูกาตะ toyooka" })]).toEqual([["wish-teshima"], ["wish-golden-gai"], ["wish-kinosaki"]]);
+    expect(wishes({ q: "เทชิมะ", mood: "happy" })).toEqual([]);
   });
 });
 
@@ -225,7 +232,7 @@ describe("the plan for each day", () => {
     const before = JSON.stringify(s);
     const added = d.createPlanItem(s, "tokyo", input({ day: "2028-03-07", startsAt: 0, placeId: "p-shibuya" }), stamp("new")) as d.DemoState;
     expect(arranged(added).days[3].items).toMatchObject([{ id: "new", title: "Udon", startsAt: 0, place: { name: "ห้าแยกชิบุยะ" } }]);
-    const moved = d.updatePlanItem(added, "new", input({ title: "Soba" })) as d.DemoState;
+    const moved = d.updatePlanItem(added, "new", input({ title: "Soba" }), NOW) as d.DemoState;
     expect(arranged(moved).ideas.at(-1)).toMatchObject({ id: "new", title: "Soba", day: null, place: null });
     expect(d.listPlan(d.deletePlanItem(moved, "new"), "tokyo")).toEqual(d.listPlan(s, "tokyo"));
     expect(JSON.stringify(s)).toBe(before);
@@ -236,7 +243,7 @@ describe("the plan for each day", () => {
     expect(d.createPlanItem(s, "tokyo", input({ day: "2028-03-09" }), stamp("n"))).toBe("plan.noSuchDay");
     expect(d.createPlanItem(s, "tokyo", input({ placeId: "p-fushimi" }), stamp("n"))).toBe("plan.noSuchPlace");
     expect(d.createPlanItem(s, "ghost", input(), stamp("n"))).toBe("errors.notFound");
-    expect(d.updatePlanItem(s, "ghost", input())).toBe("errors.notFound");
+    expect(d.updatePlanItem(s, "ghost", input(), NOW)).toBe("errors.notFound");
     const full = { ...s, plan: Array.from({ length: MAX_PLAN_ITEMS }, (_, i) => ({ ...s.plan[0], id: `x${i}` })) };
     expect(d.createPlanItem(full, "tokyo", input(), stamp("n"))).toBe("plan.full");
   });
@@ -253,9 +260,54 @@ describe("the plan for each day", () => {
     const changed = d.updateTrip(moved, "tokyo", { ...trip(), startDate: null, endDate: null })!;
     expect(arranged(changed).outside).toHaveLength(planned);
     const { id, day } = arranged(changed).outside[0];
-    expect(d.updatePlanItem(changed, id, input({ day }))).toBeTypeOf("object"); // it may keep its old day
+    expect(d.updatePlanItem(changed, id, input({ day }), NOW)).toBeTypeOf("object"); // it may keep its old day
     expect(d.listPlan(d.deletePlace(s, "p-asakusa").state, "tokyo").find((x) => x.id === "plan-4")).toMatchObject({ place: null });
     expect(d.deleteTrip(s, "tokyo").plan).toEqual([]);
+  });
+});
+
+describe("the wish list", () => {
+  const s = createSeed("2028-02-10");
+  const input: d.PlaceInput = { name: "Uji", address: null, note: null, latitude: null, longitude: null };
+  const ids = (state: d.DemoState) => d.listWishes(state).map((w) => w.id);
+
+  it("has samples: what both want on top, then the newest", () => {
+    expect(ids(s)).toEqual(["wish-teshima", "wish-kinosaki", "wish-golden-gai", "wish-ine"]);
+    expect(d.getWish(s, "wish-ine")).toMatchObject({ addedBy: { id: "sam", name: "Sam" }, hearts: [{ id: "sam", name: "Sam" }] });
+    expect(d.getWish(s, "nope")).toBeNull();
+  });
+
+  it("adds, changes, likes and deletes one, and leaves the others alone", () => {
+    const added = d.createWish(s, input, stamp("new")) as d.DemoState;
+    expect(d.getWish(added, "new")).toMatchObject({ ...input, addedBy: { id: "alex" }, hearts: [{ id: "alex" }] });
+    const changed = d.updateWish(added, "new", { ...input, note: "tea" }) as d.DemoState;
+    const without = d.setWishHeart(d.setWishHeart(changed, "new", false) as d.DemoState, "new", false) as d.DemoState;
+    expect(d.getWish(without, "new")).toMatchObject({ note: "tea", hearts: [] });
+    expect(ids(d.setWishHeart(s, "wish-ine", true) as d.DemoState)[1]).toBe("wish-teshima"); // Ine is the newest of three now
+    expect(d.deleteWish(without, "new")).toEqual(s);
+  });
+
+  it("takes one into a trip: it is a place there, and no longer on the list", () => {
+    const next = d.takeWish(s, "wish-teshima", "tokyo", NOW) as d.DemoState;
+    expect(d.getTrip(next, "tokyo")!.places.at(-1)).toMatchObject({ id: "wish-teshima", tripId: "tokyo", address: "Karato, Teshima, Kagawa", longitude: 134.0915 });
+    expect(next.places.at(-1)).not.toHaveProperty("hearts");
+    expect(ids(next)).toEqual(ids(s).slice(1));
+    expect([d.takeWish(next, "wish-teshima", "tokyo", NOW), d.takeWish(s, "wish-ine", "ghost", NOW)]).toEqual(["wishes.gone", "wishes.noTrip"]);
+  });
+
+  it("a line of the plan can name one, unless its day is wrong", () => {
+    const line: PlanItemInput = { title: "Art", note: null, day: null, startsAt: null, placeId: "wish-teshima" };
+    const added = d.createPlanItem(s, "tokyo", line, stamp("new")) as d.DemoState;
+    expect(d.listPlan(added, "tokyo").at(-1)).toMatchObject({ id: "new", place: { id: "wish-teshima", tripId: "tokyo" } });
+    const changed = d.updatePlanItem(added, "new", { ...line, placeId: "wish-ine" }, NOW) as d.DemoState;
+    expect([ids(changed), d.getTrip(changed, "tokyo")!.placeCount]).toEqual([["wish-kinosaki", "wish-golden-gai"], 4]);
+    expect(d.createPlanItem(s, "tokyo", { ...line, day: "2030-01-01" }, stamp("new"))).toBe("plan.noSuchDay");
+  });
+
+  it("has the real app's rules: 300 of them, and it says when one is gone", () => {
+    const many = { ...s, wishes: Array.from({ length: 300 }, (_, i) => ({ ...s.wishes[0], id: `w${i}` })) };
+    expect(d.createWish(many, input, stamp("new"))).toBe("wishes.full");
+    expect([d.updateWish(s, "nope", input), d.setWishHeart(s, "nope", true), d.takeWish(s, "nope", "tokyo", NOW)]).toEqual(Array(3).fill("wishes.gone"));
   });
 });
 
@@ -417,6 +469,7 @@ describe("loading saved data", () => {
     expect(d.parseState({ ...createSeed(), version: d.STATE_VERSION + 1 })).toBeNull();
     expect(d.parseState({ ...createSeed(), version: 1 })).toBeNull(); // old generated-art data starts again
     expect(d.parseState({ ...createSeed(), trips: "nope" })).toBeNull();
+    for (const wishes of [undefined, "nope", [null], [{ id: "w", name: "x" }]]) expect(d.parseState({ ...createSeed(), wishes })).toBeNull();
   });
 
   it("keeps what was written before there was a planner, with an empty one", () => {
@@ -429,13 +482,13 @@ describe("loading saved data", () => {
     expect(d.parseState({ version: 2 })).toBeNull();
   });
 
-  it("keeps a budget from before it knew who paid: then both did", () => {
-    const { paybacks, ...rest } = createSeed();
-    expect(paybacks).not.toEqual([]);
+  it("keeps a budget from before it knew who paid: then both did. There was no wish list either", () => {
+    const { paybacks, wishes, ...rest } = createSeed();
+    expect([paybacks.length, wishes.length].every((n) => n > 0)).toBe(true);
     const budget = rest.budget.map(({ paidById, paidForId, ...line }) => (paidById === undefined && paidForId === undefined ? line : { ...line }));
     expect(budget[0]).not.toHaveProperty("paidById");
     const now = d.parseState(JSON.parse(JSON.stringify({ ...rest, budget, version: 4 })))!;
-    expect(now).toMatchObject({ version: d.STATE_VERSION, paybacks: [], trips: rest.trips });
+    expect(now).toMatchObject({ version: d.STATE_VERSION, paybacks: [], wishes: [], trips: rest.trips });
     expect(now.budget).toEqual(budget.map((line) => ({ ...line, paidById: null, paidForId: null })));
     expect(owedIn(d.getBudget(now, "tokyo")!)).toBeNull();
   });
@@ -498,6 +551,9 @@ describe("router helpers", () => {
     expect(parseHash("#/trips/abc/")).toMatchObject({ path: "/trips/abc" });
     expect(parseHash("#/memories/new?trip=a%20b").query.get("trip")).toBe("a b");
     expect(parseHash("#main").path).toBe("/"); // not a route: fall back home
+    expect(parseHash("#/trips/abc/plan#today")).toMatchObject({ path: "/trips/abc/plan", anchor: "today" });
+    expect(parseHash("#/places/wishes?trip=a#wish-b")).toMatchObject({ path: "/places/wishes", anchor: "wish-b" });
+    expect(parseHash("#/places/wishes?trip=a#wish-b").query.get("trip")).toBe("a");
   });
 
   it("matches patterns and decodes params", () => {

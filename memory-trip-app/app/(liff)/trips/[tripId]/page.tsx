@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { setPhotoDayAction } from "@/features/media/actions";
 import { deleteTripAction } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/service";
+import { countWishes } from "@/features/wishes/service";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { BackLink } from "@/components/ui/back-link";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TripPage({ params }: Props) {
   const { tripId } = await params;
-  const [{ t, locale }, trip, today] = await Promise.all([getT(), getTrip(tripId), getToday()]);
+  const [{ t, locale }, trip, wishes, today] = await Promise.all([getT(), getTrip(tripId), countWishes(), getToday()]);
   if (!trip) notFound();
 
   const cover = trip.coverThumbUrl ? trip.media.find((m) => m.thumbUrl === trip.coverThumbUrl) : undefined;
@@ -121,9 +122,19 @@ export default async function TripPage({ params }: Props) {
       </section>
 
       <section aria-labelledby="trip-places">
-        <h2 id="trip-places" className="mb-3 text-lg font-semibold">
-          {t("trips.places")}
-        </h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="trip-places" className="text-lg font-semibold">
+            {t("trips.places")}
+          </h2>
+          {wishes > 0 && (
+            <Link
+              href={`/places/wishes?trip=${encodeURIComponent(trip.id)}`}
+              className="-mr-2 inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
+            >
+              {t("wishes.fromCount", { count: wishes })}
+            </Link>
+          )}
+        </div>
         {trip.places.length > 0 ? (
           <PlaceList places={trip.places} t={t} />
         ) : (

@@ -5,6 +5,7 @@ import { holdBook } from "@/lib/db-lock";
 import { onlyChanges } from "@/features/common/form-values";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import type { PlaceDTO } from "@/features/places/types";
+import { takeWish } from "@/features/wishes/core";
 import { isTripDay } from "./days";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "./types";
 
@@ -41,9 +42,11 @@ export async function getPlanFor(
 
 const datesSelect = { startDate: true, endDate: true } as const;
 
-/** What the form can not know: the dates or the places of the trip may have changed since it was opened. */
+/** What the form can not know: the dates or the places of the trip may have changed since it was opened. A line can
+ *  also name a wish. If nothing else is wrong, that wish becomes a place of the trip here. */
 async function findProblem(
   tx: Prisma.TransactionClient,
+  coupleSpaceId: string,
   trip: { id: string; startDate: Date | null; endDate: Date | null },
   input: Partial<PlanItemInput>,
   keptDay: string | null = null,
@@ -51,8 +54,8 @@ async function findProblem(
   const dates = { startDate: dayOf(trip.startDate), endDate: dayOf(trip.endDate) };
   if (input.day && input.day !== keptDay && !isTripDay(dates, input.day)) return "plan.noSuchDay";
   if (!input.placeId) return null;
-  const place = await tx.place.findFirst({ where: { id: input.placeId, tripId: trip.id }, select: { id: true } });
-  return place ? null : "plan.noSuchPlace";
+  const isPlace = await tx.place.findFirst({ where: { id: input.placeId, tripId: trip.id }, select: { id: true } });
+  return isPlace || (await takeWish(tx, coupleSpaceId, input.placeId, trip.id)) ? null : "plan.noSuchPlace";
 }
 
 const toDate = (day: string | null) => day && new Date(day);
@@ -73,7 +76,7 @@ export async function createPlanItemFor(
     });
     if (!trip) return "errors.notFound";
     if (trip._count.plan >= MAX_PLAN_ITEMS) return "plan.full";
-    const problem = await findProblem(tx, trip, input);
+    const problem = await findProblem(tx, coupleSpaceId, trip, input);
     if (problem) return problem;
     await tx.planItem.upsert({
       where: { id: newId ?? "", tripId },
@@ -101,7 +104,7 @@ export async function updatePlanItemFor(
     });
     if (!item) return "errors.notFound";
     const { day, ...changes } = onlyChanges(input, was);
-    const problem = await findProblem(tx, item.trip, { day, ...changes }, dayOf(item.day));
+    const problem = await findProblem(tx, coupleSpaceId, item.trip, { day, ...changes }, dayOf(item.day));
     if (problem) return problem;
     await tx.planItem.update({
       where: { id },

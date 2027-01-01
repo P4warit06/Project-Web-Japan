@@ -1,5 +1,5 @@
 import type { MemoryDTO, Mood } from "@/features/memories/types";
-import type { PlaceWithTrip } from "@/features/places/types";
+import type { PlaceDetails, PlaceWithTrip } from "@/features/places/types";
 import type { TripSummary } from "@/features/trips/types";
 import type { Words } from "./text";
 
@@ -14,6 +14,7 @@ export type SearchResults = {
    *  not show why the trip was found. */
   trips: Found<TripSummary & { description: string | null }>;
   places: Found<PlaceWithTrip>;
+  wishes: Found<PlaceDetails>;
   /** Newest first. Long texts are cut to the part where the word is. */
   memories: Found<MemoryDTO> & { nextCursor: string | null; isFirstPage: boolean };
 };

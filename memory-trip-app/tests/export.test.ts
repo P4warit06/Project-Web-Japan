@@ -73,7 +73,9 @@ describe("what is in the ZIP", () => {
       memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], writtenBy: null, sides: [], photos: [photos[0]] }],
       photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
     }]);
+    expect(data.wishes).toEqual([]);
     const text = files.get("memories.txt")!.toString();
+    expect(text).not.toContain("Wish list"); // no heading without anything below it
     for (const part of ["Kyoto / Nara", "Place A", "Memory A", "food", photos[0]]) expect(text).toContain(part);
   });
 
@@ -124,6 +126,25 @@ describe("what is in the ZIP", () => {
       "- User A gave Sam ¥300",
       "- 100 yen = ฿21.45",
     ].join("\n"));
+  });
+
+  it("holds the wish list: who added a place and who wants to go", async () => {
+    const [me, both] = [s.a.user.id, [s.a.user.id, partner.id]];
+    const wish = (name: string, addedById: string | null, hearts: string[], more = {}) =>
+      db.wish.create({ data: { coupleSpaceId: s.a.space.id, name, addedById, hearts: { create: hearts.map((userId) => ({ userId })) }, ...more } });
+    await wish("Teshima", partner.id, both, { address: "Kagawa", note: "book before", latitude: 34.4, longitude: 134.1 });
+    await wish("Arita", me, []);
+    await wish("Nara", null, [me]);
+    await db.wish.create({ data: { coupleSpaceId: s.b.space.id, name: "Not ours" } });
+    const files = openZip(await bytes());
+    expect(JSON.parse(files.get("data.json")!.toString()).wishes).toEqual([
+      { name: "Teshima", address: "Kagawa", note: "book before", latitude: 34.4, longitude: 134.1, addedBy: "Sam", wantedBy: ["User A", "Sam"] },
+      { name: "Arita", address: null, note: null, latitude: null, longitude: null, addedBy: "User A", wantedBy: [] },
+      { name: "Nara", address: null, note: null, latitude: null, longitude: null, addedBy: null, wantedBy: ["User A"] },
+    ]);
+    const text = files.get("memories.txt")!.toString();
+    expect(text).toMatch(/={40}\nWish list\n\n- Teshima, Kagawa, book before ❤ User A, Sam\n- Arita\n- Nara ❤ User A\n$/);
+    expect(text).not.toContain("Not ours");
   });
 
   it("is written in the person's language, readable as Thai everywhere", async () => {

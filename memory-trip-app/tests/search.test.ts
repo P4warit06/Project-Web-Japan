@@ -140,6 +140,8 @@ describe("in the database", () => {
     await memory("Water, usual", { content: [NAM, THI, MAE].join(" ") });
     await db.trip.update({ where: { id: seed.a.trip.id }, data: { title: "Winter in Hokkaido", description: "หิมะแรก" } });
     await db.place.update({ where: { id: seed.a.place.id }, data: { name: "ตลาดนิชิกิ", address: "Kyoto", note: "หอยเชลล์ย่าง" } });
+    await db.wish.create({ data: { coupleSpaceId: book, name: "เกาะเทชิมะ", address: "Kagawa 100%", note: "พิพิธภัณฑ์ Art", addedById: seed.a.user.id, hearts: { create: { userId: seed.a.user.id } } } });
+    await db.wish.create({ data: { coupleSpaceId: seed.b.space.id, name: "เกาะเทชิมะ place trip memory user" } });
   });
 
   it("finds a word in the middle of a Thai sentence", async () => {
@@ -194,6 +196,13 @@ describe("in the database", () => {
     }
     expect((await search("hokkaido")).places.total).toBe(0);
   });
+  it("finds wishes by name, address and note", async () => {
+    for (const q of ["เทชิมะ", "kagawa", "100%", "ART เกาะ kagawa"]) {
+      expect((await search(q)).wishes).toMatchObject({ total: 1, items: [{ name: "เกาะเทชิมะ", address: "Kagawa 100%", note: "พิพิธภัณฑ์ Art" }] });
+    }
+    expect((await search("kagawa kyoto")).wishes).toEqual({ total: 0, items: [] });
+    expect((await search("เทชิมะ")).places.total).toBe(0);
+  });
   it("filters by tag and mood, alone and together with words, and then shows memories only", async () => {
     expect(await titles("", { tag: "night" })).toEqual(["Thai"]);
     expect(await titles("", { mood: "sad" })).toEqual(["Percent 100%"]);
@@ -202,6 +211,7 @@ describe("in the database", () => {
     expect(await titles("", { tag: "nigh" })).toEqual([]);
     const all = await search("hokkaido", { mood: "happy" });
     expect([all.trips.total, all.places.total, all.memories.total]).toEqual([0, 0, 1]);
+    expect((await search("เทชิมะ", { mood: "happy" })).wishes.total).toBe(0);
   });
   it("lists the tags of this book only", async () => {
     expect(await listTagsFor(db, book)).toEqual(["50%", "food", "night", "ร้าน กาแฟ"]);
@@ -215,7 +225,9 @@ describe("in the database", () => {
       expect(ids).not.toContain(seed.b.trip.id);
       expect(ids).not.toContain(seed.b.place.id);
       expect(ids).not.toContain(seed.b.memory.id);
+      expect(found.wishes.total).toBe(0);
     }
+    expect((await search("เกาะเทชิมะ place", {}, seed.b.space.id)).wishes.total).toBe(1);
     // Both books have a tag "food".
     expect((await search("", { tag: "food" })).memories.items.map((m) => m.id)).toEqual([seed.a.memory.id]);
     expect((await search("food")).memories.items.map((m) => m.id)).toEqual([seed.a.memory.id]);
@@ -229,6 +241,7 @@ describe("in the database", () => {
       const same = new Date("2025-05-05");
       await db.memoryEntry.createMany({ data: Array.from({ length: 45 }, (_, i) => ({ tripId: trip.id, title: `Page ${i}`, content: "-", happenedAt: same })) });
       await db.place.createMany({ data: Array.from({ length: 12 }, (_, i) => ({ tripId: trip.id, name: `Page ${i}` })) });
+      await db.wish.createMany({ data: Array.from({ length: 13 }, (_, i) => ({ coupleSpaceId: book, name: `Page ${i}`, createdAt: new Date(i) })) });
     });
 
     it("turns pages without losing or repeating a memory, and keeps the number", async () => {
@@ -253,10 +266,11 @@ describe("in the database", () => {
         expect(memories.items).toHaveLength(PAGE_SIZE);
       }
     });
-    it("shows some of the places and says how many there are", async () => {
-      const { places } = await search("page");
-      expect(places.total).toBe(12);
+    it("shows some of the places and wishes, the newest, and says how many there are", async () => {
+      const { places, wishes } = await search("page");
+      expect([places.total, wishes.total]).toEqual([12, 13]);
       expect(places.items).toHaveLength(MAX_SHOWN);
+      expect(wishes.items.map(({ name }) => name)).toEqual(Array.from({ length: MAX_SHOWN }, (_, i) => `Page ${12 - i}`));
     });
   });
 });

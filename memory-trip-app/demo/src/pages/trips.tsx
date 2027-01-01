@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { PlaceForm } from "@/components/place/place-form";
 import { PlaceList } from "@/components/place/place-list";
+import { PlacesFrame } from "@/components/place/places-frame";
 import { SearchLink } from "@/components/search/search-link";
 import { TripForm } from "@/components/trip/trip-form";
 import { TripRouteBody, TripRouteList } from "@/components/trip/trip-route";
@@ -48,6 +49,9 @@ export function TripsPage() {
         <div className="-ml-2 mt-1 flex flex-wrap gap-x-2">
           <Link href="/places" className="btn btn-ghost">
             {t("places.all")}
+          </Link>
+          <Link href="/places/wishes" className="btn btn-ghost">
+            {t("wishes.title")}
           </Link>
           <SearchLink t={t} />
         </div>
@@ -169,9 +173,19 @@ export function TripPage({ tripId }: { tripId: string }) {
       </section>
 
       <section aria-labelledby="trip-places">
-        <h2 id="trip-places" className="mb-3 text-lg font-semibold">
-          {t("trips.places")}
-        </h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="trip-places" className="text-lg font-semibold">
+            {t("trips.places")}
+          </h2>
+          {s.wishes.length > 0 && (
+            <Link
+              href={`/places/wishes?trip=${encodeURIComponent(trip.id)}`}
+              className="-mr-2 inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
+            >
+              {t("wishes.fromCount", { count: s.wishes.length })}
+            </Link>
+          )}
+        </div>
         {trip.places.length > 0 ? (
           <PlaceList places={trip.places} t={t} />
         ) : (
@@ -261,8 +275,7 @@ export function PlacesPage() {
   useTitle(t("nav.places"));
   const places = listPlaces(s);
   return (
-    <>
-      <PageHeader title={t("nav.places")} />
+    <PlacesFrame t={t}>
       {places.length === 0 ? (
         <EmptyState
           title={t("places.all.empty.title")}
@@ -272,6 +285,6 @@ export function PlacesPage() {
       ) : (
         <PlaceList places={places} t={t} showTrip />
       )}
-    </>
+    </PlacesFrame>
   );
 }

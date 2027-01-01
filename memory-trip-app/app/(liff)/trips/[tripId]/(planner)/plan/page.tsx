@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createPlanItemAction, deletePlanItemAction, updatePlanItemAction } from "@/features/plan/actions";
 import { getPlan } from "@/features/plan/service";
 import { getTripHead } from "@/features/trips/service";
+import { listWishNames } from "@/features/wishes/service";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { PlanDays } from "@/components/planner/plan-days";
@@ -21,13 +22,20 @@ const single = (value: string | string[] | undefined) => (typeof value === "stri
 
 export default async function PlanPage({ params, searchParams }: Props) {
   const [{ tripId }, { add, edit }] = await Promise.all([params, searchParams]);
-  const [{ t, locale }, trip, plan, today] = await Promise.all([getT(), getTripHead(tripId), getPlan(tripId), getToday()]);
+  const [{ t, locale }, trip, plan, wishes, today] = await Promise.all([
+    getT(),
+    getTripHead(tripId),
+    getPlan(tripId),
+    listWishNames(),
+    getToday(),
+  ]);
   if (!trip || !plan) notFound();
   return (
     <PlanDays
       trip={trip}
       items={plan.items}
       places={plan.places}
+      wishes={wishes}
       today={today}
       t={t}
       locale={locale}

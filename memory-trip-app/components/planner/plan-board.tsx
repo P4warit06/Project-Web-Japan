@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { PlanItemDTO } from "@/features/plan/types";
 import { useT } from "@/components/i18n/locale-provider";
+import type { Choice } from "@/components/ui/fields";
 import { useOpenForm } from "@/components/ui/use-open-form";
 import { AddForm, EditForm, type DayChoice, type PlanAction } from "./plan-form";
 import { AddLink, PlanLine, timetable } from "./plan-line";
@@ -54,7 +55,8 @@ export function PlanBoard({
   tripId: string;
   sections: PlanSection[];
   dayChoice: DayChoice;
-  places: { value: string; label: string }[];
+  /** Those of the trip, then the wish list. */
+  places: Choice[];
   actions: PlanActions;
   adding?: string;
   editing?: string;

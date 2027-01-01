@@ -3,6 +3,7 @@ import type { PlaceDTO } from "@/features/places/types";
 import { arrangePlan, everyDay, tripSpan } from "@/features/plan/days";
 import type { PlanItemDTO } from "@/features/plan/types";
 import type { TripHead } from "@/features/trips/types";
+import type { WishName } from "@/features/wishes/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 import { formatDay, lineStyle } from "@/components/format";
@@ -15,6 +16,7 @@ export function PlanDays({
   trip,
   items,
   places,
+  wishes,
   today,
   t,
   locale,
@@ -25,6 +27,8 @@ export function PlanDays({
   trip: TripHead;
   items: PlanItemDTO[];
   places: PlaceDTO[];
+  /** A line can also name one of these, which then becomes a place of this trip. */
+  wishes: WishName[];
   /** "YYYY-MM-DD" where the reader is. */
   today: string;
   t: TFunction;
@@ -57,6 +61,9 @@ export function PlanDays({
       ? { min: span.first, max: span.last, words: `${formatDay(span.first, locale, true)} – ${formatDay(span.last, locale, true)}` }
       : days.map(({ key, label }) => ({ value: key, label }));
 
+  const named = ({ id, name }: WishName) => ({ value: id, label: name });
+  const fromWishes = wishes.length > 0 ? [{ label: t("wishes.from"), options: wishes.map(named) }] : [];
+
   return (
     <div style={lineStyle(trip.id)}>
       {!span && (
@@ -76,7 +83,7 @@ export function PlanDays({
         tripId={trip.id}
         sections={[...(outside.items.length > 0 ? [outside] : []), ...days, ideas]}
         dayChoice={dayChoice}
-        places={places.map(({ id, name }) => ({ value: id, label: name }))}
+        places={[...places.map(named), ...fromWishes]}
         actions={actions}
         adding={adding}
         editing={editing}

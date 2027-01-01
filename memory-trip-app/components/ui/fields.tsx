@@ -103,10 +103,18 @@ export function TextAreaField(
   );
 }
 
-export function SelectField(
-  props: FieldShell & { defaultValue?: string; options: { value: string; label: string }[] },
-) {
-  const { name, label, hint, optional, error, defaultValue, options } = props;
+export type Option = { value: string; label: string };
+/** One thing to choose, or some of them under a heading. */
+export type Choice = Option | { label: string; options: Option[] };
+
+const optionOf = ({ value, label }: Option) => (
+  <option key={value} value={value}>
+    {label}
+  </option>
+);
+
+export function SelectField(props: FieldShell & { defaultValue?: string; options: Choice[]; autoFocus?: boolean }) {
+  const { name, label, hint, optional, error, defaultValue, options, autoFocus } = props;
   return (
     <Shell name={name} label={label} hint={hint} optional={optional} error={error}>
       <select
@@ -118,12 +126,17 @@ export function SelectField(
         className="control"
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(name, hint, error)}
+        autoFocus={autoFocus}
       >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        {options.map((choice) =>
+          "options" in choice ? (
+            <optgroup key={choice.label} label={choice.label}>
+              {choice.options.map(optionOf)}
+            </optgroup>
+          ) : (
+            optionOf(choice)
+          ),
+        )}
       </select>
     </Shell>
   );
@@ -140,7 +153,7 @@ export function ChipField({
   value,
   onPick,
 }: Omit<FieldShell, "optional"> & {
-  options: { value: string; label: string }[];
+  options: Option[];
   /** Not one of the options: nothing is chosen yet. */
   defaultValue?: string;
   /** Instead of `defaultValue`, together with `onPick`: the form keeps what is chosen itself. */

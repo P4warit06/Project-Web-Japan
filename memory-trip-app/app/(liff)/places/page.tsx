@@ -3,9 +3,9 @@ import { idInAddress } from "@/features/common/form";
 import { listPlaces } from "@/features/places/service";
 import { getT } from "@/lib/i18n/server";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
 import { PlaceList } from "@/components/place/place-list";
+import { PlacesFrame } from "@/components/place/places-frame";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -21,8 +21,7 @@ export default async function PlacesPage({
   const cursor = idInAddress(raw);
   const [{ t }, page] = await Promise.all([getT(), listPlaces(cursor)]);
   return (
-    <>
-      <PageHeader title={t("nav.places")} />
+    <PlacesFrame t={t}>
       {page.items.length === 0 ? (
         <EmptyState
           title={t("places.all.empty.title")}
@@ -39,6 +38,6 @@ export default async function PlacesPage({
         moreLabel={t("common.loadMore")}
         firstLabel={t("common.backToNewest")}
       />
-    </>
+    </PlacesFrame>
   );
 }

@@ -6,6 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
 import type { Person } from "@/features/auth/types";
 import type { Currency } from "@/features/budget/types";
+import type { WishDTO } from "@/features/wishes/types";
 
 function tag(locale: Locale): string {
   return locale === "th" ? "th-TH-u-ca-gregory" : "en-GB";
@@ -136,7 +137,22 @@ export function whoPaid(
     : t(isPaid ? "budget.who.paid" : "budget.who.pays", { name: by.name });
 }
 
-type CountKind = "trips" | "places" | "memories" | "photos" | "yearsAgo";
+/** "Added by Sam. You both want to go." What one's own heart beside it says already is left out. */
+export function whoWants(
+  t: TFunction,
+  { addedBy, hearts }: Pick<WishDTO, "addedBy" | "hearts">,
+  me: { id: string; wants: boolean },
+): string {
+  const by = addedBy?.id === me.id ? null : addedBy;
+  const other = hearts.find(({ id }) => id !== me.id);
+  if (by && by.id === other?.id && !me.wants) return t("wishes.byWants", { name: by.name });
+  return [
+    by && t("wishes.by", { name: by.name }),
+    other && (me.wants ? t("wishes.both") : t("wishes.wants", { name: other.name })),
+  ].filter(Boolean).join(" ");
+}
+
+type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo";
 
 /** "1 trip" / "3 trips" using Intl.PluralRules so both languages stay correct. */
 export function countLabel(t: TFunction, locale: Locale, kind: CountKind, n: number): string {

@@ -10,14 +10,15 @@ function subscribe(listener: () => void) {
 }
 const snapshot = () => window.location.hash;
 
-export type Location = { path: string; query: URLSearchParams };
+/** `anchor`: the id of the place on the page to go to, or "". */
+export type Location = { path: string; query: URLSearchParams; anchor: string };
 
-/** "#/trips/abc?x=1" -> { path: "/trips/abc", query: x=1 }. Anything odd becomes "/". */
+/** "#/trips/abc?x=1#today" -> { path: "/trips/abc", query: x=1, anchor: "today" }. Anything odd becomes "/". */
 export function parseHash(hash: string): Location {
-  const raw = hash.startsWith("#") ? hash.slice(1) : hash;
+  const [raw, anchor = ""] = hash.replace(/^#/, "").split("#");
   const [pathPart, ...rest] = raw.split("?");
   const path = pathPart.startsWith("/") ? pathPart.replace(/\/+$/, "") || "/" : "/";
-  return { path, query: new URLSearchParams(rest.join("?")) };
+  return { path, query: new URLSearchParams(rest.join("?")), anchor };
 }
 
 export function useLocation(): Location {
@@ -62,13 +63,15 @@ export function matchRoute(pattern: string, path: string): Params | null {
 }
 
 export function Routes({ routes, fallback }: { routes: Route[]; fallback: ReactNode }) {
-  const { path, query } = useLocation();
+  const { path, query, anchor } = useLocation();
   const search = query.toString(); // another search is a new page too
   // A new page starts at the top, and focus moves to the content (keyboard / screen reader users).
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const goal = anchor && document.getElementById(anchor);
+    if (goal) goal.scrollIntoView();
+    else window.scrollTo(0, 0);
     document.getElementById("main")?.focus({ preventScroll: true });
-  }, [path, search]);
+  }, [path, search, anchor]);
   for (const route of routes) {
     const params = matchRoute(route.path, path);
     if (params) {

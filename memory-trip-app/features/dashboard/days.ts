@@ -99,6 +99,11 @@ export function tripDays(trips: TripHead[], today: string): TripDays | null {
   return next?.startDate ? { id: next.id, title: next.title, state: "ahead", days: daysBetween(today, next.startDate) } : null;
 }
 
+/** The trip a wish most likely goes into: the one you are on, or the next one, or one without a date yet. */
+export function tripForWish<T extends Dated>(trips: T[], today: string): T | undefined {
+  return goingOn(trips, today) ?? nextTrip(trips, today) ?? trips.find((t) => t.startDate === null) ?? trips[0];
+}
+
 /** The trip a new memory most likely belongs to: the one you are on, or came back from last. If none has
  *  begun, one without a date, because it may have been long ago; a trip still to come only when that is all. */
 export function tripForMemory<T extends Dated>(trips: T[], today: string): T | undefined {

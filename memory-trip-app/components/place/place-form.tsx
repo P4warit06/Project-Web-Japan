@@ -1,23 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import type { PlaceDTO } from "@/features/places/types";
+import type { PlaceDetails } from "@/features/places/types";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useSave, type SaveAction } from "@/components/ui/use-save";
 
+/** For a place of a trip, and for one on the wish list. */
 export function PlaceForm({
   action,
   tripId,
   place,
   cancelHref,
+  saveLabel,
 }: {
   action: SaveAction;
-  tripId: string;
-  place?: PlaceDTO;
+  /** None for a wish. */
+  tripId?: string;
+  place?: PlaceDetails;
   cancelHref: string;
+  saveLabel?: string;
 }) {
   const t = useT();
   const { state, pending, form } = useSave(action);
@@ -33,7 +37,7 @@ export function PlaceForm({
   const coordsOpen = Boolean(val("latitude") || val("longitude") || err("latitude") || err("longitude"));
   return (
     <FormFrame {...form} state={state} was={was}>
-      <input type="hidden" name="tripId" value={tripId} />
+      {tripId && <input type="hidden" name="tripId" value={tripId} />}
       {place && <input type="hidden" name="id" value={place.id} />}
       <TextField
         name="name"
@@ -87,7 +91,7 @@ export function PlaceForm({
         <Link href={cancelHref} className={buttonClass("secondary")}>
           {t("common.cancel")}
         </Link>
-        <SubmitButton label={t("places.save")} pendingLabel={t("common.saving")} pending={pending} />
+        <SubmitButton label={saveLabel ?? t("places.save")} pendingLabel={t("common.saving")} pending={pending} />
       </div>
     </FormFrame>
   );

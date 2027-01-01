@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { idInAddress } from "@/features/common/form";
 import { createMemoryAction } from "@/features/memories/actions";
 import { tripForMemory } from "@/features/dashboard/days";
-import { getTrip, listTrips } from "@/features/trips/service";
+import { listTripChoices } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,16 +21,8 @@ export default async function NewMemoryPage({
 }) {
   const { trip: rawTrip } = await searchParams;
   const preselected = idInAddress(rawTrip);
-  const [{ t }, page, today] = await Promise.all([getT(), listTrips(), getToday()]);
-
-  const options = page.items.map((trip) => ({ value: trip.id, label: trip.title }));
-  // The preselected trip may sit beyond the first page of trips: add it explicitly.
-  if (preselected && !options.some((o) => o.value === preselected)) {
-    const extra = await getTrip(preselected);
-    if (extra) options.unshift({ value: extra.id, label: extra.title });
-  }
-
-  const tripId = options.some((o) => o.value === preselected) ? preselected : tripForMemory(page.items, today)?.id;
+  const [{ t }, trips, today] = await Promise.all([getT(), listTripChoices(preselected), getToday()]);
+  const tripId = (trips.find(({ id }) => id === preselected) ?? tripForMemory(trips, today))?.id;
   if (!tripId) {
     return (
       <>
@@ -50,7 +42,7 @@ export default async function NewMemoryPage({
       <MemoryForm
         action={createMemoryAction}
         tripId={tripId}
-        tripOptions={options}
+        tripOptions={trips.map(({ id, title }) => ({ value: id, label: title }))}
         cancelHref={`/trips/${tripId}`}
       />
     </>

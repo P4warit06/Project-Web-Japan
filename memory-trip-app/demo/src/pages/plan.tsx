@@ -2,7 +2,7 @@ import { PlanDays } from "@/components/planner/plan-days";
 import { PlannerFrame } from "@/components/planner/planner-frame";
 import { todayIn } from "@/lib/time-zone";
 import { createPlanItemAction, deletePlanItemAction, updatePlanItemAction } from "../actions";
-import { getTrip, listPlan } from "../data";
+import { getTrip, listPlan, listWishes } from "../data";
 import { NotFound, useTitle, useView } from "../view";
 
 const actions = { create: createPlanItemAction, update: updatePlanItemAction, remove: deletePlanItemAction };
@@ -18,6 +18,7 @@ export function PlanPage({ tripId }: { tripId: string }) {
         trip={trip}
         items={listPlan(s, tripId)}
         places={trip.places}
+        wishes={listWishes(s).toSorted((a, b) => a.name.localeCompare(b.name))}
         today={todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)}
         t={t}
         locale={locale}

@@ -69,6 +69,9 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
         height,
       })),
     })),
+    wishes: book.wishes.map(({ name, address, note, latitude, longitude, addedBy, hearts }) => ({
+      name, address, note, latitude, longitude, addedBy: addedBy?.name ?? null, wantedBy: hearts.map((person) => person.name),
+    })),
     onlyYours: {
       chat: book.chat.map(({ role, content, createdAt }) => ({ from: speaker[role] ?? role, text: content, at: createdAt.toISOString() })),
       chatbot: book.chatbot,
@@ -77,16 +80,25 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
   return JSON.stringify(data, null, 2);
 }
 
-/** For people: trips with their plan, places and memories, in the order they happened. */
+/** For people: trips with their plan, places and memories, in the order they happened, and then the wish list. */
 export function memoriesText(book: ExportedBook, language: Language): string {
   const trips = book.trips.map((trip) => tripText(trip, language));
-  return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips])}\n`;
+  return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips, wishesText(book, language)])}\n`;
+}
+
+const titled = (title: string, details?: string) => joined(["=".repeat(40), title, details], "\n");
+const placeLine = (place: { name: string; address: string | null; note: string | null }) => joined([place.name, place.address, place.note], ", ");
+
+function wishesText({ wishes }: ExportedBook, { t }: Language): string | null {
+  if (wishes.length === 0) return null;
+  const lines = wishes.map(({ hearts, ...wish }) => `- ${joined([placeLine(wish), hearts.length > 0 && `❤ ${hearts.map((person) => person.name).join(", ")}`], " ")}`);
+  return joined([titled(t("wishes.title")), lines.join("\n")]);
 }
 
 function tripText(trip: ExportedTrip, language: Language): string {
   const { t, locale } = language;
   const { from, to } = formatTripEnds(day(trip.startDate), day(trip.endDate), locale);
-  const places = trip.places.map((place) => `- ${joined([place.name, place.address, place.note], ", ")}`);
+  const places = trip.places.map((place) => `- ${placeLine(place)}`);
   const memories = trip.memories.map((memory) => {
     const mood = MOODS.find((known) => known === memory.mood);
     const details = [
@@ -99,7 +111,7 @@ function tripText(trip: ExportedTrip, language: Language): string {
     return joined([joined(heading, "\n"), memory.content, ...sides, joined(details, "\n")]);
   });
   return joined([
-    joined(["=".repeat(40), trip.title, joined([from, to], " – ")], "\n"),
+    titled(trip.title, joined([from, to], " – ")),
     trip.description,
     places.length > 0 && `${t("trips.places")}\n${places.join("\n")}`,
     ...plannerTexts(trip, language),

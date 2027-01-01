@@ -12,6 +12,7 @@ import {
   type PlaceRec,
   type PlanItemRec,
   type TripRec,
+  type WishRec,
 } from "./data";
 
 const at = (iso: string) => `${iso}:00.000Z`;
@@ -212,5 +213,13 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
   const paybacks: PaybackRec[] = [
     { id: "back-1", tripId: "tokyo", fromId: "sam", currency: "THB", amount: 2_000_00, createdAt: at("2026-04-25T09:00") },
   ];
-  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks };
+
+  const both = ["alex", "sam"];
+  const wishes: WishRec[] = [
+    { id: "wish-teshima", name: "พิพิธภัณฑ์ศิลปะเทชิมะ", address: "Karato, Teshima, Kagawa", note: "ทั้งห้องมีแค่หยดน้ำกับแสง ต้องจองล่วงหน้า", latitude: 34.4897, longitude: 134.0915, addedById: "sam", hearts: both, createdAt: at("2026-05-02T21:10") },
+    { id: "wish-kinosaki", name: "คิโนซากิออนเซ็น", address: "Kinosaki, Toyooka, Hyogo", note: "ใส่ยูกาตะเดินไปแช่ให้ครบทั้งเจ็ดบ่อ", latitude: 35.6264, longitude: 134.813, addedById: "alex", hearts: both, createdAt: at("2026-04-25T20:00") },
+    { id: "wish-ine", name: "หมู่บ้านบ้านเรืออิเนะ", address: "Ine, Yosa District, Kyoto", note: null, latitude: 35.6756, longitude: 135.2886, addedById: "sam", hearts: ["sam"], createdAt: at("2026-05-09T22:30") },
+    { id: "wish-golden-gai", name: "ชินจูกุโกลเด้นไก", address: "Kabukicho, Shinjuku City, Tokyo", note: "หาบาร์ที่มีแค่หกที่นั่ง", latitude: 35.6941, longitude: 139.7047, addedById: "alex", hearts: ["alex"], createdAt: at("2026-05-11T19:45") },
+  ];
+  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks, wishes };
 }

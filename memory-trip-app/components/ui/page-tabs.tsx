@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** The three pages of the planner. Labels arrive translated. */
-export function PlannerTabs({ label, tabs }: { label: string; tabs: { href: string; label: string }[] }) {
+/** Two or three pages that belong together. Labels arrive translated. */
+export function PageTabs({ label, tabs }: { label: string; tabs: { href: string; label: string }[] }) {
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="mt-4 border-b border-rule">

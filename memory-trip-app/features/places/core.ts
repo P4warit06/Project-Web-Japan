@@ -6,29 +6,12 @@ import { onlyChanges } from "@/features/common/form-values";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
-import type { PlaceDTO, PlaceWithTrip } from "./types";
+import type { PlaceDetails, PlaceDTO, PlaceWithTrip } from "./types";
 
-export type PlaceInput = {
-  name: string;
-  address: string | null;
-  note: string | null;
-  latitude: number | null;
-  longitude: number | null;
-};
+export type PlaceInput = Omit<PlaceDetails, "id">;
 
-type PlaceRow = {
-  id: string;
-  tripId: string;
-  name: string;
-  address: string | null;
-  note: string | null;
-  latitude: number | null;
-  longitude: number | null;
-};
-
-export const placeSelect = {
+export const detailsSelect = {
   id: true,
-  tripId: true,
   name: true,
   address: true,
   note: true,
@@ -36,7 +19,9 @@ export const placeSelect = {
   longitude: true,
 } as const;
 
-export function toPlaceDTO(p: PlaceRow): PlaceDTO {
+export const placeSelect = { ...detailsSelect, tripId: true } as const;
+
+export function toPlaceDTO(p: PlaceDTO): PlaceDTO {
   return {
     id: p.id,
     tripId: p.tripId,

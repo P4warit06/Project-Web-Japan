@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { idField, newIdField, optionalNumber, optionalText, requiredText, wasField } from "@/features/common/form";
 
-const base = z.object({
+/** The fields of the form for places, which is also the form for wishes. */
+export const placeFields = z.object({
   name: requiredText(120),
   address: optionalText(300),
   note: optionalText(2000),
@@ -10,7 +11,7 @@ const base = z.object({
 });
 
 // A coordinate needs both numbers, or neither.
-const bothOrNeither = (v: { latitude: number | null; longitude: number | null }, ctx: z.RefinementCtx) => {
+export const bothOrNeither = (v: { latitude: number | null; longitude: number | null }, ctx: z.RefinementCtx) => {
   if ((v.latitude === null) !== (v.longitude === null)) {
     ctx.addIssue({
       code: "custom",
@@ -20,6 +21,6 @@ const bothOrNeither = (v: { latitude: number | null; longitude: number | null },
   }
 };
 
-export const createPlaceSchema = base.extend({ tripId: idField, newId: newIdField }).superRefine(bothOrNeither);
-export const updatePlaceSchema = base.extend({ id: idField, was: wasField(base) }).superRefine(bothOrNeither);
+export const createPlaceSchema = placeFields.extend({ tripId: idField, newId: newIdField }).superRefine(bothOrNeither);
+export const updatePlaceSchema = placeFields.extend({ id: idField, was: wasField(placeFields) }).superRefine(bothOrNeither);
 export const deleteSchema = z.object({ id: idField });

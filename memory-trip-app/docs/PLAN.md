@@ -391,10 +391,10 @@ Today a photo can join a memory only while it is uploaded, only photos without a
 - **Verify:** sums checked by hand, also with odd yen, both directions and paybacks that are too high; nobody outside the book can be named as the one who paid; two people writing at once lose nothing.
 
 ### M19 — Wish list
-- [ ] **19.1** `/places/wishes`, next to the places you have been to: a name, and if you like an address, coordinates and a note. It uses the form for places. Up to 300 wishes.
-- [ ] **19.2** Each of you can put a heart on a wish. What you both want stands on top.
-- [ ] **19.3** "Take it into a trip": choose the trip, and the wish becomes a place there and leaves the list, in one step. From there it can go into the plan like any place. The trip page and the plan also offer your wishes.
-- [ ] **19.4** Search finds wishes too. Who wrote a wish is shown; if that person leaves, the wish stays without a name, and their heart goes.
+- [x] **19.1** `/places/wishes`, next to the places of your trips: a name, and if you like an address, coordinates and a note. It uses the form for places. Up to 300 wishes.
+- [x] **19.2** Each of you can put a heart on a wish. Whoever writes one down wants to go there, so their heart is on it from the start. What you both want stands on top the next time you open the page; until then no line moves, so that none jumps away under your finger.
+- [x] **19.3** "Take into a trip": choose the trip, and the wish becomes a place there and leaves the list, in one step. The trip page shows the way to your wishes. The plan offers them too: choose one for a line, and it becomes a place of that trip together with the line.
+- [x] **19.4** Search finds wishes too. Who wrote a wish is shown; if that person leaves, the wish stays without a name, and their heart goes.
 - Not in it: suggestions from the internet, opening hours, a map. The app asks no outside service. The link to Google Maps stays what it is today: nothing is sent until you tap it.
 - **Verify:** a double tap or both tapping at once makes one place, not two; nothing of another book; the saved trip and the trip book show the new place.
 

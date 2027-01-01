@@ -13,6 +13,8 @@ import { createPlaceSchema, deleteSchema as deletePlaceSchema, updatePlaceSchema
 import { createPlanItemSchema, deleteSchema as deletePlanItemSchema, updatePlanItemSchema } from "@/features/plan/schema";
 import type { PlanFormState } from "@/features/plan/types";
 import { createTripSchema, deleteSchema as deleteTripSchema, updateTripSchema } from "@/features/trips/schema";
+import * as wishForms from "@/features/wishes/schema";
+import type { WishProblem } from "@/features/wishes/types";
 import { createT } from "@/lib/i18n";
 import { z } from "zod";
 import { chatStore } from "./chat-store";
@@ -154,13 +156,51 @@ export async function updatePlanItemAction(_prev: PlanFormState, formData: FormD
   const parsed = parseForm(updatePlanItemSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { id, ...input } = parsed.data;
-  const state = savePlan(data.updatePlanItem(demoStore.get(), id, input), formData);
+  const state = savePlan(data.updatePlanItem(demoStore.get(), id, input, stamp().now), formData);
   return state.ok ? { ok: true, saved: { title: input.title, day: input.day } } : state;
 }
 
 export async function deletePlanItemAction(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
   const parsed = parseForm(deletePlanItemSchema, formData);
   return parsed.ok ? savePlan(data.deletePlanItem(demoStore.get(), parsed.data.id), formData) : parsed.state;
+}
+
+// ---- the wish list ----
+
+const WISHES = "/places/wishes";
+
+/** Goes back to the list. `next` may also be the reason why it can not be saved. */
+const finishWish = (next: data.DemoState | WishProblem): FormState =>
+  typeof next === "string" ? { ok: false, formError: next } : finish(next, WISHES);
+const saveWish = (next: data.DemoState | WishProblem): FormState =>
+  typeof next === "string" ? { ok: false, formError: next } : saveChange(next);
+
+export async function createWishAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(wishForms.createWishSchema, formData);
+  return parsed.ok ? finishWish(data.createWish(demoStore.get(), parsed.data, stamp())) : parsed.state;
+}
+
+export async function updateWishAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(wishForms.updateWishSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, ...input } = parsed.data;
+  return finishWish(data.updateWish(demoStore.get(), id, input));
+}
+
+export async function setWishHeartAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(wishForms.wishHeartSchema, formData);
+  return parsed.ok ? saveWish(data.setWishHeart(demoStore.get(), parsed.data.id, parsed.data.on)) : parsed.state;
+}
+
+export async function takeWishAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(wishForms.takeWishSchema, formData);
+  return parsed.ok ? saveWish(data.takeWish(demoStore.get(), parsed.data.id, parsed.data.tripId, stamp().now)) : parsed.state;
+}
+
+export async function deleteWishAction(formData: FormData): Promise<void> {
+  const parsed = parseForm(wishForms.deleteSchema, formData);
+  if (parsed.ok) demoStore.commit(data.deleteWish(demoStore.get(), parsed.data.id));
+  navigate(WISHES);
 }
 
 const returnTo = z.string().optional();

@@ -6,11 +6,12 @@ import type { Locale } from "@/lib/i18n/config";
 import { countLabel } from "@/components/format";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { PlaceList } from "@/components/place/place-list";
+import { PlaceRow } from "@/components/place/place-parts";
 import { TripRouteList } from "@/components/trip/trip-route";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pager } from "@/components/ui/pager";
 
-const KINDS = ["trips", "places", "memories"] as const;
+const KINDS = ["trips", "places", "wishes", "memories"] as const;
 type Kind = (typeof KINDS)[number];
 
 /** What was asked, and "Found: 1 trip, 12 memories" or that there is nothing. With the question, because a screen
@@ -39,13 +40,13 @@ function Group({ kind, found, t, locale, children }: Texts & { kind: Kind; found
   );
 }
 
-/** What was found, in three groups. A group without anything is left out. */
+/** What was found, one group for each kind. A group without anything is left out. */
 export function SearchResults({ query, results, t, locale }: Texts & { query: SearchQuery; results: Results }) {
-  const { trips, places, memories } = results;
+  const { trips, places, wishes, memories } = results;
   const hasFilter = Boolean(query.tag || query.mood);
   const withoutFilter = { href: searchHref({ text: query.text }), label: t("search.clear") };
 
-  if (trips.total + places.total + memories.total === 0) {
+  if (KINDS.every((kind) => results[kind].total === 0)) {
     return (
       <EmptyState
         title={t("search.none")}
@@ -68,6 +69,20 @@ export function SearchResults({ query, results, t, locale }: Texts & { query: Se
           </Group>
           <Group kind="places" found={places} t={t} locale={locale}>
             <PlaceList places={places.items} t={t} showTrip headingLevel={3} />
+          </Group>
+          <Group kind="wishes" found={wishes} t={t} locale={locale}>
+            <ul className="border-t border-rule">
+              {wishes.items.map((wish) => (
+                <PlaceRow
+                  key={wish.id}
+                  place={wish}
+                  t={t}
+                  headingLevel={3}
+                  belongsTo={{ href: `/places/wishes#wish-${wish.id}`, label: t("wishes.onList") }}
+                  editHref={`/places/wishes/${wish.id}/edit`}
+                />
+              ))}
+            </ul>
           </Group>
         </>
       )}

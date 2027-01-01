@@ -16,6 +16,7 @@ import { SearchPage } from "./pages/search";
 import { SettingsPage } from "./pages/settings";
 import { TidyPage } from "./pages/tidy";
 import { EditPlacePage, EditTripPage, NewPlacePage, NewTripPage, PlacesPage, TripPage, TripsPage } from "./pages/trips";
+import { EditWishPage, NewWishPage, WishesPage } from "./pages/wishes";
 
 // Order matters only where two patterns have the same length: fixed words ("new") first.
 const routes: Route[] = [
@@ -32,6 +33,9 @@ const routes: Route[] = [
   { path: "/trips/:tripId/places/new", render: (p) => <NewPlacePage tripId={p.tripId} /> },
   { path: "/trips/:tripId/places/:placeId/edit", render: (p) => <EditPlacePage tripId={p.tripId} placeId={p.placeId} /> },
   { path: "/places", render: () => <PlacesPage /> },
+  { path: "/places/wishes", render: () => <WishesPage /> },
+  { path: "/places/wishes/new", render: () => <NewWishPage /> },
+  { path: "/places/wishes/:wishId/edit", render: (p) => <EditWishPage wishId={p.wishId} /> },
   { path: "/memories", render: () => <MemoriesPage /> },
   { path: "/memories/new", render: () => <NewMemoryPage /> },
   { path: "/memories/:memoryId", render: (p) => <MemoryPage memoryId={p.memoryId} /> },

@@ -1,4 +1,4 @@
-// Search in trips, places and memories (see places/core.ts for the design notes).
+// Search in trips, places, wishes and memories (see places/core.ts for the design notes).
 //
 // The words are found with `strpos` and not with Prisma's `contains`. That one sends LIKE '%…%', where % _ and \ in
 // the word are wildcards, and it is slow in Thai text: 110 to 390 ms for 5,000 memories instead of 40 to 60.
@@ -6,12 +6,13 @@ import { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { PAGE_SIZE } from "@/features/common/pagination";
 import { memorySelect, toMemoryDTO } from "@/features/memories/core";
-import { placeSelect, toPlaceDTO } from "@/features/places/core";
+import { detailsSelect, placeSelect, toPlaceDTO } from "@/features/places/core";
 import { summarySelect, toTripSummary, tripOrder } from "@/features/trips/core";
+import { newestWishFirst } from "@/features/wishes/core";
 import { excerpt, foundIn, sidesFound, type Word } from "./text";
 import type { SearchQuery, SearchResults } from "./types";
 
-/** Trips and places have no pages here: one more word is quicker than turning pages. */
+/** Only memories have pages here. For the others, one more word is quicker than turning pages. */
 export const MAX_SHOWN = 10;
 
 const { sql, join } = Prisma;
@@ -66,6 +67,19 @@ async function findPlaces(db: Db, coupleSpaceId: string, words: Word[]): Promise
   return { total: ids.length, items: rows.map((p) => ({ ...toPlaceDTO(p), tripTitle: p.trip.title })) };
 }
 
+async function findWishes(db: Db, coupleSpaceId: string, words: Word[]): Promise<SearchResults["wishes"]> {
+  const ids = await matching(db, sql`
+    SELECT w."id" FROM "Wish" w
+    WHERE w."coupleSpaceId" = ${coupleSpaceId} AND ${containsAll(words, sql`w."name", w."address", w."note"`)}
+    ORDER BY w."createdAt" DESC, w."id" DESC`);
+  const items = await db.wish.findMany({
+    where: { id: { in: ids.slice(0, MAX_SHOWN) }, coupleSpaceId },
+    select: detailsSelect,
+    orderBy: newestWishFirst,
+  });
+  return { total: ids.length, items };
+}
+
 async function findMemories(db: Db, coupleSpaceId: string, { words, tag, mood, cursor }: SearchQuery): Promise<SearchResults["memories"]> {
   const tagged = (names: Prisma.Sql) => sql`m."id" IN (
     SELECT link."A" FROM "Tag" g JOIN "_MemoryEntryToTag" link ON link."B" = g."id"
@@ -99,12 +113,13 @@ const NOTHING = { total: 0, items: [] };
 
 export async function searchFor(db: Db, coupleSpaceId: string, query: SearchQuery): Promise<SearchResults> {
   const onlyMemories = Boolean(query.tag || query.mood);
-  const [trips, places, memories] = await Promise.all([
+  const [trips, places, wishes, memories] = await Promise.all([
     onlyMemories ? NOTHING : findTrips(db, coupleSpaceId, query.words),
     onlyMemories ? NOTHING : findPlaces(db, coupleSpaceId, query.words),
+    onlyMemories ? NOTHING : findWishes(db, coupleSpaceId, query.words),
     findMemories(db, coupleSpaceId, query),
   ]);
-  return { trips, places, memories };
+  return { trips, places, wishes, memories };
 }
 
 /** The tags to choose from. No book needs more in a list, and any other tag is still found by typing it. */

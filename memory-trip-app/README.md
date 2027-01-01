@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a plan for each day, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year") and helps with the next trip (a wish list for both, a plan for each day, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
 | Guide | For |
 |---|---|
@@ -44,7 +44,7 @@ npm run dev                   # http://localhost:3000 (log in as a demo user)
 | `npm run backup` / `backup:restore` | Copy database and photos to your computer / put them back |
 | `npm run book:remove -- --name "…"` | After a restore: take out a person who had left the book since the backup ([DEPLOY.md](docs/DEPLOY.md), "Restore") |
 | `npm run files:cleanup` | Try again to delete photo files that could not be deleted |
-| `npm run load:check` | Measure the photo pages with 600 photos |
+| `npm run load:check` | Measure the pages with 600 photos and a full wish list |
 | `npm run demo:dev` / `demo:build` | Static UI demo with sample data (GitHub Pages, see docs/DEMO.md) |
 
 ## Layout

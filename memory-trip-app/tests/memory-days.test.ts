@@ -2,7 +2,7 @@
 // a new memory goes to. The dates are the point here, so every edge of the calendar has a test.
 import { beforeEach, describe, expect, it } from "vitest";
 import { getDashboardFor } from "@/features/dashboard/core";
-import { addDays, chooseMemories, daysBetween, tripDays, tripForMemory, yearsEarlier, yearWindows } from "@/features/dashboard/days";
+import { addDays, chooseMemories, daysBetween, tripDays, tripForMemory, tripForWish, yearsEarlier, yearWindows } from "@/features/dashboard/days";
 import type { PastMemory } from "@/features/dashboard/types";
 import { createT } from "@/lib/i18n";
 import { countLabel } from "@/components/format";
@@ -120,8 +120,9 @@ describe("the days to a trip", () => {
   });
 });
 
-describe("the trip a new memory goes to", () => {
-  const of = (today: string, ...trips: ReturnType<typeof trip>[]) => tripForMemory(trips, today)?.id;
+describe("the trip a new memory goes to, and the one a wish goes into", () => {
+  type Trips = ReturnType<typeof trip>[];
+  const of = (today: string, ...trips: Trips) => tripForMemory(trips, today)?.id;
   const next = trip("next", "2027-01-21", "2027-01-25");
   const after = trip("after next", "2027-05-01");
   const last = trip("last", "2026-03-28", "2026-04-03");
@@ -136,6 +137,14 @@ describe("the trip a new memory goes to", () => {
     expect(of("2025-01-01", after, next, undated)).toBe("undated");
     expect(of("2025-01-01", after, next)).toBe("next");
     expect(of("2025-01-01")).toBeUndefined();
+  });
+  it("for a wish it is the one that is going on, the next one, one without a date, or the last one", () => {
+    const wish = (today: string, ...trips: Trips) => tripForWish(trips, today)?.id;
+    expect(wish("2027-01-22", after, next, last, undated)).toBe("next");
+    expect(wish("2026-12-29", after, next, last, undated)).toBe("next");
+    expect(wish("2027-06-01", after, next, last, undated)).toBe("undated");
+    expect(wish("2027-06-01", after, next, last)).toBe("after next");
+    expect(wish("2027-06-01")).toBeUndefined();
   });
 });
 

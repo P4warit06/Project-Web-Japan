@@ -39,6 +39,9 @@ export default async function TripsPage({
           <Link href="/places" className="btn btn-ghost">
             {t("places.all")}
           </Link>
+          <Link href="/places/wishes" className="btn btn-ghost">
+            {t("wishes.title")}
+          </Link>
           <SearchLink t={t} />
         </div>
       </PageHeader>

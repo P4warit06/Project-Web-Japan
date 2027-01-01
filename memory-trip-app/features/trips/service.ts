@@ -12,6 +12,12 @@ export async function listTrips(cursor?: string): Promise<Page<TripSummary>> {
   return listTripsFor(db, coupleSpaceId, cursor);
 }
 
+/** For a form in which a trip is chosen: the latest ones, and `wanted` too if it lies further back. */
+export async function listTripChoices(wanted?: string): Promise<TripHead[]> {
+  const [{ items }, extra] = await Promise.all([listTrips(), wanted ? getTripHead(wanted) : null]);
+  return extra && !items.some(({ id }) => id === extra.id) ? [extra, ...items] : items;
+}
+
 /** Returns null if missing OR belongs to another couple. Pages should call notFound(). */
 export async function getTrip(tripId: string): Promise<TripDetail | null> {
   const { coupleSpaceId } = await requireMember();

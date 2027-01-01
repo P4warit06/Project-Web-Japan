@@ -35,6 +35,8 @@ model User {
   paybacks       Payback[]
   memories       MemoryEntry[]
   memorySides    MemorySide[]
+  wishes         Wish[]
+  wishHearts     WishHeart[]
 }
 
 model CoupleSpace {
@@ -53,6 +55,7 @@ model CoupleSpace {
   chats                 ChatSession[]
   invites               Invite[]
   auditLogs             AuditLog[]
+  wishes                Wish[]
 }
 
 model CoupleMember {
@@ -131,6 +134,38 @@ model Place {
   plan      PlanItem[]
 
   @@index([tripId])
+}
+
+// A place the two want to see one day (M19). It belongs to the book and to no trip. Taken into a trip, it becomes a
+// Place there with the same id, and its row here is gone. Like the lines of a plan, it is not in the audit log.
+model Wish {
+  id            String      @id @default(cuid())
+  coupleSpaceId String
+  // Who wrote it down. Null after that person has left the book.
+  addedById     String?
+  name          String
+  latitude      Float?
+  longitude     Float?
+  address       String?
+  note          String?
+  createdAt     DateTime    @default(now())
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  addedBy       User?       @relation(fields: [addedById], references: [id], onDelete: SetNull)
+  hearts        WishHeart[]
+
+  @@index([coupleSpaceId, createdAt])
+  @@index([addedById])
+}
+
+// "I want to go there." It belongs to that person alone and leaves the book with them.
+model WishHeart {
+  wishId String
+  userId String
+  wish   Wish   @relation(fields: [wishId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([wishId, userId])
+  @@index([userId])
 }
 
 // ---- Trip planner (M12) ----

@@ -24,6 +24,8 @@ import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem 
 import { excerpt, foundIn, hasWords, sidesFound } from "@/features/search/text";
 import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
+import { sharedFirst } from "@/features/wishes/order";
+import { MAX_WISHES, type WishDTO, type WishProblem } from "@/features/wishes/types";
 
 export type TripRec = {
   id: string;
@@ -55,6 +57,7 @@ export type PlanItemRec = Omit<PlanItemDTO, "place"> & { placeId: string | null;
 export type PackingItemRec = PackingItemDTO & { createdAt: string };
 export type BudgetItemRec = BudgetItemDTO & { createdAt: string };
 export type PaybackRec = PaybackDTO & { tripId: string; createdAt: string };
+export type WishRec = PlaceInput & { id: string; addedById: string; hearts: string[]; createdAt: string };
 
 export type DemoState = {
   version: typeof STATE_VERSION;
@@ -66,12 +69,13 @@ export type DemoState = {
   packing: PackingItemRec[];
   budget: BudgetItemRec[];
   paybacks: PaybackRec[];
+  wishes: WishRec[];
 };
 
-// 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what
+// 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what, the wish list
 export const STATE_VERSION = 5 as const;
 export const emptyState = (): DemoState => ({
-  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [],
+  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [], wishes: [],
 });
 
 /** The two people of the demo's book. The first one is the person who looks at it. */
@@ -179,6 +183,20 @@ export const listPlaces = (s: DemoState): PlaceWithTrip[] =>
     tripTitle: s.trips.find((t) => t.id === p.tripId)?.title ?? "",
   }));
 
+const person = (id: string) => DEMO_PEOPLE.find((p) => p.id === id);
+
+/** First what both want, then the newest, as in the real app. */
+export const listWishes = (s: DemoState): WishDTO[] =>
+  sharedFirst(
+    [...s.wishes].sort(byDesc((w) => `${w.createdAt}|${w.id}`)).map(({ addedById, hearts, id, name, address, note, latitude, longitude }) => ({
+      id, name, address, note, latitude, longitude,
+      addedBy: person(addedById) ?? null,
+      hearts: hearts.flatMap((by) => person(by) ?? []),
+    })),
+  );
+
+export const getWish = (s: DemoState, id: string): WishDTO | null => listWishes(s).find((w) => w.id === id) ?? null;
+
 export const listTags = (s: DemoState): string[] => [...new Set(s.memories.flatMap((m) => m.tags))].sort();
 
 /** The same rules as the real app, but everything on one page: this browser holds no thousands of memories. */
@@ -187,6 +205,7 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
   const onlyMemories = Boolean(tag || mood);
   const trips = sortedTrips(s).filter((t) => !onlyMemories && hasWords([t.title, t.description], words));
   const places = listPlaces(s).filter((p) => !onlyMemories && hasWords([p.name, p.address, p.note], words));
+  const wishes = listWishes(s).filter((w) => !onlyMemories && hasWords([w.name, w.address, w.note], words));
   const memories = listMemories(s)
     .filter((m) => (!tag || m.tags.includes(tag)) && (!mood || m.mood === mood))
     .filter((m) => hasWords([m.title, m.tripTitle, m.content, ...m.tags, ...m.sides.map((side) => side.content)], words))
@@ -194,6 +213,7 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
   return {
     trips: all(trips.map((t) => ({ ...summary(s, t), description: foundIn(t.title, t.description, words) }))),
     places: all(places),
+    wishes: all(wishes),
     memories: { ...all(memories), nextCursor: null, isFirstPage: true },
   };
 }
@@ -460,6 +480,40 @@ export function setCover(s: DemoState, tripId: string, mediaId: string | null): 
   return { ...s, trips: s.trips.map((t) => (t.id === tripId ? { ...t, coverMediaId: mediaId } : t)) };
 }
 
+// ---- the wish list (the same rules as features/wishes/core.ts) ------------------
+
+/** The new state, or why it can not be saved. Whoever writes a wish down wants to go there. */
+export function createWish(s: DemoState, input: PlaceInput, { id, now }: Stamp): DemoState | WishProblem {
+  if (s.wishes.length >= MAX_WISHES) return "wishes.full";
+  const me = DEMO_PEOPLE[0].id;
+  return { ...s, wishes: [...s.wishes, { ...input, id, addedById: me, hearts: [me], createdAt: now }] };
+}
+
+export function updateWish(s: DemoState, id: string, input: PlaceInput): DemoState | WishProblem {
+  if (!s.wishes.some((w) => w.id === id)) return "wishes.gone";
+  return { ...s, wishes: s.wishes.map((w) => (w.id === id ? { ...w, ...input } : w)) };
+}
+
+export function setWishHeart(s: DemoState, id: string, on: boolean): DemoState | WishProblem {
+  const wish = s.wishes.find((w) => w.id === id);
+  if (!wish) return "wishes.gone";
+  const me = DEMO_PEOPLE[0].id;
+  const hearts = [...wish.hearts.filter((by) => by !== me), ...(on ? [me] : [])];
+  return { ...s, wishes: s.wishes.map((w) => (w === wish ? { ...w, hearts } : w)) };
+}
+
+/** The wish becomes a place of the trip, under the same id. */
+export function takeWish(s: DemoState, id: string, tripId: string, now: string): DemoState | WishProblem {
+  if (!s.trips.some((t) => t.id === tripId)) return "wishes.noTrip";
+  const wish = s.wishes.find((w) => w.id === id);
+  if (!wish) return "wishes.gone";
+  const { name, address, note, latitude, longitude } = wish;
+  const place = { id, tripId, name, address, note, latitude, longitude, createdAt: now };
+  return { ...deleteWish(s, id), places: [...s.places, place] };
+}
+
+export const deleteWish = (s: DemoState, id: string): DemoState => ({ ...s, wishes: s.wishes.filter((w) => w.id !== id) });
+
 // ---- the plan for each day (the same rules as features/plan/core.ts) -----------
 
 /** In the order they were added: `arrangePlan` puts them on their days. */
@@ -473,10 +527,12 @@ export function listPlan(s: DemoState, tripId: string): PlanItemDTO[] {
     });
 }
 
-function planProblem(s: DemoState, trip: TripRec, input: PlanItemInput, keptDay: string | null = null): PlanProblem | null {
+/** Gets everything ready for a line, or says why it can not be saved. A wish it names becomes a place of the trip. */
+function forPlan(s: DemoState, trip: TripRec, input: PlanItemInput, now: string, keptDay: string | null = null): DemoState | PlanProblem {
   if (input.day && input.day !== keptDay && !isTripDay(trip, input.day)) return "plan.noSuchDay";
-  if (input.placeId && !s.places.some((p) => p.id === input.placeId && p.tripId === trip.id)) return "plan.noSuchPlace";
-  return null;
+  if (!input.placeId || s.places.some((p) => p.id === input.placeId && p.tripId === trip.id)) return s;
+  const next = takeWish(s, input.placeId, trip.id, now);
+  return typeof next === "string" ? "plan.noSuchPlace" : next;
 }
 
 /** The new state, or why the line can not be saved. */
@@ -484,14 +540,16 @@ export function createPlanItem(s: DemoState, tripId: string, input: PlanItemInpu
   const trip = s.trips.find((t) => t.id === tripId);
   if (!trip) return "errors.notFound";
   if (s.plan.filter((x) => x.tripId === tripId).length >= MAX_PLAN_ITEMS) return "plan.full";
-  return planProblem(s, trip, input) ?? { ...s, plan: [...s.plan, { ...input, id, tripId, createdAt: now }] };
+  const next = forPlan(s, trip, input, now);
+  return typeof next === "string" ? next : { ...next, plan: [...s.plan, { ...input, id, tripId, createdAt: now }] };
 }
 
-export function updatePlanItem(s: DemoState, id: string, input: PlanItemInput): DemoState | PlanProblem {
+export function updatePlanItem(s: DemoState, id: string, input: PlanItemInput, now: string): DemoState | PlanProblem {
   const item = s.plan.find((x) => x.id === id);
   const trip = s.trips.find((t) => t.id === item?.tripId);
   if (!item || !trip) return "errors.notFound";
-  return planProblem(s, trip, input, item.day) ?? { ...s, plan: s.plan.map((x) => (x.id === id ? { ...x, ...input } : x)) };
+  const next = forPlan(s, trip, input, now, item.day);
+  return typeof next === "string" ? next : { ...next, plan: s.plan.map((x) => (x.id === id ? { ...x, ...input } : x)) };
 }
 
 export const deletePlanItem = (s: DemoState, id: string): DemoState => ({ ...s, plan: s.plan.filter((x) => x.id !== id) });
@@ -586,7 +644,7 @@ const isImageUrl = (v: unknown) =>
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
 /** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither
- *  dates of photos nor a second side of a memory, and version 4 did not know who paid. */
+ *  dates of photos nor a second side of a memory, and version 4 did not know who paid and had no wish list. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -602,7 +660,7 @@ function upgraded(raw: object): Partial<DemoState> {
     };
   }
   if (s.version === 4 && isArr(s.budget)) {
-    s = { ...s, version: STATE_VERSION, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [] };
+    s = { ...s, version: STATE_VERSION, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [], wishes: [] };
   }
   return s as Partial<DemoState>;
 }
@@ -617,6 +675,9 @@ export function parseState(raw: unknown): DemoState | null {
   }
   const lists = [s.plan, s.packing, s.budget, s.paybacks];
   if (!lists.every((list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"))) {
+    return null;
+  }
+  if (!isArr(s.wishes) || !s.wishes.every((w) => w && typeof w.id === "string" && typeof w.name === "string" && isArr(w.hearts))) {
     return null;
   }
   const okTrips = s.trips.every((t) => t && typeof t.id === "string" && typeof t.title === "string");

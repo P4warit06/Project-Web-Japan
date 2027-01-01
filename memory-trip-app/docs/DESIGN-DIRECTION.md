@@ -58,6 +58,13 @@ Rules for every form (`components/ui/use-save.ts`, `use-open-form.ts`):
 
 When both dates of a trip move, its plan moves by the same number of days.
 
+## Places and the wish list
+
+Two lists under one title: the places of your trips, and those you want to see. A wish looks like a place, with one thing more. Where other lists have a mark, it has your own heart, to tap on. What the other one wants is said in words: "Added by Sam. You both want to go." One heart, and no doubt whose it is.
+
+- What both want stands on top when the page opens. After that no line moves, or it would jump away under the finger.
+- A wish that went into a trip leaves a sentence in its place, with the way to that trip.
+
 ## Tidying photos
 
 A table full of small prints. Each has a pencil box in its corner; when it is ticked, the white border of the print takes the colour of what is active. A small station of the trip's line on a print means: this one is in a memory. What you can do with the ticked ones stands at the lower edge, near the thumb, and only while something is ticked.

@@ -1,4 +1,4 @@
-// How fast is the app with 600 photos? Makes a book of its own in the LOCAL database and storage,
+// How fast is the app with 600 photos and a full wish list? Makes a book of its own in the LOCAL database and storage,
 // measures, and deletes the book again. Start the production build first (npm run build, npm start).
 //   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
 //   npm run load:check -- --keep             (leaves the book, prints its session cookie)
@@ -18,6 +18,8 @@ import { readTripToSaveFor } from "../features/offline/core";
 import { readBookFor } from "../features/privacy/export-data";
 import { blocksFor } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
+import { listWishesFor } from "../features/wishes/core";
+import { MAX_WISHES } from "../features/wishes/types";
 import { LocalStorage } from "../lib/storage/local";
 import { isOnThisComputer } from "../lib/storage/where";
 
@@ -59,6 +61,10 @@ async function makeBook() {
       );
     }
   }
+  const wishes = Array.from({ length: MAX_WISHES }, (_, i) => ({ id: `${book.id}-wish-${i}`, name: `Wish number ${i + 1}` }));
+  const details = { coupleSpaceId: book.id, addedById: user.id, address: "68 Fukakusa Yabunouchicho, Kyoto", note: "Early in the morning there are few people. ".repeat(5) };
+  await db.wish.createMany({ data: wishes.map((wish) => ({ ...wish, ...details })) });
+  await db.wishHeart.createMany({ data: wishes.map((wish) => ({ wishId: wish.id, userId: user.id })) });
   await db.$executeRaw`ANALYZE "MediaAsset"`;
   return { actor, bigTrip: trips[0] };
 }
@@ -135,6 +141,7 @@ async function main() {
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
     await measure("Its photos, to tidy them", () => getTidyFor(db, coupleSpaceId, bigTrip));
+    await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip));
     await measure("Rows for the download", () => readBookFor(db, actor));
 
@@ -147,6 +154,8 @@ async function main() {
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
     await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);
+    await measurePage("A full wish list", "/places/wishes", cookie);
+    await measurePage("Planning a trip with it", `/trips/${bigTrip}/plan?add`, cookie);
     const copy = await request("POST", `/api/saved-trip/${bigTrip}`, cookie);
     console.log(`That trip for the phone: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
     const zip = await request("POST", `/api/export?block=${(await blocksFor(db, coupleSpaceId))[0]}`, cookie);

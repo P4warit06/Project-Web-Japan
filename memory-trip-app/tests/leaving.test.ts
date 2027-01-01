@@ -15,6 +15,7 @@ import {
   requestBookDeletionFor,
   wasDeclinedFor,
 } from "@/features/privacy/core";
+import { listWishesFor } from "@/features/wishes/core";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 import { makeJpeg } from "./support/images";
 import { TestStorage } from "./support/storage";
@@ -64,6 +65,8 @@ const rowsLeft = async () => {
     db.invite.count({ where: { coupleSpaceId } }),
     db.auditLog.count({ where: { coupleSpaceId } }),
     db.payback.count({ where: { tripId: s.a.trip.id } }),
+    db.wish.count({ where: { coupleSpaceId } }),
+    db.wishHeart.count({ where: { userId: { in: [owner.userId, partner.userId] } } }),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
 };
@@ -86,6 +89,19 @@ describe("leaving", () => {
     expect(await db.trip.count({ where: { coupleSpaceId: owner.coupleSpaceId } })).toBe(1);
     expect(await db.mediaAsset.findMany({ select: { uploadedById: true } })).toEqual([{ uploadedById: null }]);
     expect(await actions()).toEqual([["auth.login", null], ["member.leave", null]]);
+  });
+
+  it("keeps the wishes, without the name and without the hearts of who has left", async () => {
+    const wish = (actor: Actor, name: string) =>
+      db.wish.create({ data: { coupleSpaceId: actor.coupleSpaceId, addedById: actor.userId, name, hearts: { create: [{ userId: owner.userId }, { userId: partner.userId }] } } });
+    await wish(partner, "Teshima");
+    await wish(owner, "Arita");
+    expect(await leaveBookFor(db, partner, STAYS)).toBe("left");
+    const mine = { id: owner.userId, name: "User A" };
+    expect(await listWishesFor(db, owner.coupleSpaceId)).toMatchObject([
+      { name: "Arita", addedBy: mine, hearts: [mine] },
+      { name: "Teshima", addedBy: null, hearts: [mine] },
+    ]);
   });
 
   it("makes the partner the owner when the owner leaves", async () => {

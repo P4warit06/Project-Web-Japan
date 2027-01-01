@@ -18,26 +18,28 @@ export async function resetDb(db: Db) {
   await db.$transaction([db.fileDeletion.deleteMany(), db.lineWebhookEvent.deleteMany(), db.rateLimit.deleteMany()]);
 }
 
-/** Two separate couple spaces, each with one trip, one place and one memory. */
+/** A book with one person, one trip, one place and one memory. */
+export async function seedCouple(db: Db, key: string) {
+  const user = await db.user.create({ data: { displayName: `User ${key}` } });
+  const space = await db.coupleSpace.create({ data: { name: `Space ${key}`, ownerId: user.id } });
+  await db.coupleMember.create({ data: { coupleSpaceId: space.id, userId: user.id, role: "owner" } });
+  const trip = await db.trip.create({ data: { coupleSpaceId: space.id, title: `Trip ${key}` } });
+  const place = await db.place.create({ data: { tripId: trip.id, name: `Place ${key}` } });
+  const memory = await db.memoryEntry.create({
+    data: {
+      tripId: trip.id,
+      title: `Memory ${key}`,
+      content: "text",
+      happenedAt: new Date("2026-03-01T10:00:00Z"),
+      tags: { connectOrCreate: [{ where: { coupleSpaceId_name: { coupleSpaceId: space.id, name: "food" } }, create: { coupleSpaceId: space.id, name: "food" } }] },
+    },
+  });
+  return { user, space, trip, place, memory };
+}
+
+/** Two separate books, so that a test can try to reach from one into the other. */
 export async function seedTwoCouples(db: Db) {
-  const make = async (key: string) => {
-    const user = await db.user.create({ data: { displayName: `User ${key}` } });
-    const space = await db.coupleSpace.create({ data: { name: `Space ${key}`, ownerId: user.id } });
-    await db.coupleMember.create({ data: { coupleSpaceId: space.id, userId: user.id, role: "owner" } });
-    const trip = await db.trip.create({ data: { coupleSpaceId: space.id, title: `Trip ${key}` } });
-    const place = await db.place.create({ data: { tripId: trip.id, name: `Place ${key}` } });
-    const memory = await db.memoryEntry.create({
-      data: {
-        tripId: trip.id,
-        title: `Memory ${key}`,
-        content: "text",
-        happenedAt: new Date("2026-03-01T10:00:00Z"),
-        tags: { connectOrCreate: [{ where: { coupleSpaceId_name: { coupleSpaceId: space.id, name: "food" } }, create: { coupleSpaceId: space.id, name: "food" } }] },
-      },
-    });
-    return { user, space, trip, place, memory };
-  };
-  return { a: await make("A"), b: await make("B") };
+  return { a: await seedCouple(db, "A"), b: await seedCouple(db, "B") };
 }
 
 /** The second person of a book. */

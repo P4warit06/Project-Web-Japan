@@ -3,6 +3,7 @@
 import type { Actor } from "@/features/audit/core";
 import type { Person } from "@/features/auth/types";
 import { toVoices, voicesSelect } from "@/features/memories/core";
+import { toWishDTO, wishSelect } from "@/features/wishes/core";
 import type { Db } from "@/lib/db-client";
 import { safeName } from "./file-names";
 
@@ -16,7 +17,7 @@ export type ExportedBook = Awaited<ReturnType<typeof readBookFor>>;
 export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
   const person = { select: { id: true, displayName: true } } as const;
-  const [book, tripRows, photoRows, chat, allowed] = await db.$transaction(
+  const [book, tripRows, photoRows, wishRows, chat, allowed] = await db.$transaction(
     [
       db.coupleSpace.findUniqueOrThrow({
         where: { id: coupleSpaceId },
@@ -49,6 +50,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
         orderBy: oldestFirst,
         select: { seq: true, tripId: true, memoryEntryId: true, storageKey: true, takenAt: true, createdAt: true, width: true, height: true },
       }),
+      db.wish.findMany({ where: { coupleSpaceId }, orderBy: oldestFirst, select: wishSelect }),
       db.chatSession.findUnique({
         where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
         select: { memoryEnabled: true, messages: { orderBy: { seq: "asc" }, select: { role: true, content: true, createdAt: true } } },
@@ -93,6 +95,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     me: people.find((person) => person.id === userId)?.displayName ?? "",
     trips,
     photos: trips.flatMap((trip) => trip.photos),
+    wishes: wishRows.map(toWishDTO),
     chat: chat?.messages ?? [],
     chatbot: {
       mayUseMemories: chat?.memoryEnabled ?? true, // the default in schema.prisma

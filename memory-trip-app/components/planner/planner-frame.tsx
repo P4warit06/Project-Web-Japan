@@ -1,6 +1,6 @@
 import type { TFunction } from "@/lib/i18n";
 import { PageHeader } from "@/components/ui/page-header";
-import { PlannerTabs } from "./planner-tabs";
+import { PageTabs } from "@/components/ui/page-tabs";
 
 /** The head of the three planner pages: back to the trip, the title, and the way to the other two. */
 export function PlannerFrame({
@@ -16,7 +16,7 @@ export function PlannerFrame({
   return (
     <>
       <PageHeader title={t("planner.title")} back={{ href: base, label: trip.title }}>
-        <PlannerTabs
+        <PageTabs
           label={t("planner.title")}
           tabs={[
             { href: `${base}/plan`, label: t("planner.days") },
