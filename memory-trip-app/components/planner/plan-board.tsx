@@ -119,7 +119,7 @@ export function PlanBoard({
 
   const noteText = note && (
     <div className={timetable}>
-      <p id={NOTE_ID} tabIndex={-1} className="col-start-3 py-2 text-[0.9375rem] text-soft [overflow-wrap:anywhere]">
+      <p id={NOTE_ID} tabIndex={-1} className="col-start-3 py-2 text-[0.9375rem] text-soft">
         {note.text}
       </p>
     </div>

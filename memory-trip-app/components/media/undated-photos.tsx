@@ -68,7 +68,7 @@ export function UndatedPhotos({
           <form {...form} className="flex flex-col gap-4 pt-2 pb-1 text-base">
             <fieldset>
               <legend className="mb-1.5">{t("media.day.which")}</legend>
-              <ul className="grid max-h-[50dvh] grid-cols-4 gap-2 overflow-y-auto p-1 sm:grid-cols-6 md:grid-cols-8">
+              <ul className="tick-grid max-h-[50dvh] gap-2 overflow-y-auto p-1 [--most:4] sm:[--most:6] md:[--most:8]">
                 {photos.map((photo, i) => (
                   <li key={photo.id} className="relative aspect-square">
                     <label className="block h-full w-full cursor-pointer">

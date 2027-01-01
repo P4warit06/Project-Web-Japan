@@ -38,6 +38,7 @@ Paper `#F4F4F1`, band `#E6E6E2`, ink `#17171A`, night `#27282B`, deep purple `#8
 - Content no longer rises into view on scroll (a generic effect on every section). Motion that stays: the one-time typing hero, the sliding top-bar pill, photo prints settling and lifting, swaying cranes.
 - Motion (typing, drifting letters, floating cursors, caret blink) only runs when the system does not ask for reduced motion.
 - Fonts are self-hosted (Next.js font loading in the app, Fontsource in the demo); doodles are inline SVG (no requests).
+- Letters twice as large on a screen 320 px wide: no page, question or form is wider than the screen, and nothing hides what you look at. So whatever stands side by side must be able to go below each other, and no width is fixed without a way out.
 
 ## Chat
 

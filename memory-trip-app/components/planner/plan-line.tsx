@@ -3,8 +3,10 @@ import type { TFunction } from "@/lib/i18n";
 import { formatClock, mapsHref } from "@/components/format";
 import { ExternalIcon, PlusIcon } from "@/components/ui/icons";
 
-/** The plan is set like a timetable: the time, the line of the trip with its stops, and what happens there. */
-export const timetable = "grid grid-cols-[2.75rem_1.5rem_minmax(0,1fr)] gap-x-2.5 sm:grid-cols-[3.25rem_1.5rem_minmax(0,1fr)]";
+/** The plan is set like a timetable: the time, the line of the trip with its stops, and what happens there. Long words
+ *  break, or with very large letters they would make the page wider than the screen. */
+export const timetable =
+  "grid grid-cols-[2.75rem_1.5rem_minmax(0,1fr)] gap-x-2.5 [overflow-wrap:anywhere] sm:grid-cols-[3.25rem_1.5rem_minmax(0,1fr)]";
 
 /** One stop. The title is the link that opens the line, and all of the stop can be tapped. */
 export function PlanLine({
@@ -18,7 +20,7 @@ export function PlanLine({
 }) {
   return (
     <div className={`${timetable} group relative min-h-11 py-2`}>
-      <span className="pt-px text-right leading-[1.6] font-semibold tabular-nums">
+      <span className="pt-px text-right leading-[1.6] font-semibold whitespace-nowrap tabular-nums">
         {item.startsAt !== null && formatClock(item.startsAt)}
       </span>
       <span
@@ -31,7 +33,7 @@ export function PlanLine({
           id={`line-${item.id}`}
           href={`?edit=${item.id}`}
           onClick={onOpen}
-          className="voice text-lg leading-[1.5] font-semibold [overflow-wrap:anywhere] group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0 after:content-['']"
+          className="voice text-lg leading-[1.5] font-semibold group-hover:underline group-hover:underline-offset-4 after:absolute after:inset-0 after:content-['']"
         >
           {item.title}
         </a>
@@ -41,7 +43,7 @@ export function PlanLine({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`${item.place.name}, ${t("places.openMap")}`}
-            className="relative z-10 -mb-1.5 flex min-h-11 w-fit items-center gap-1.5 text-[0.9375rem] leading-snug text-accent underline underline-offset-2 [overflow-wrap:anywhere]"
+            className="relative z-10 -mb-1.5 flex min-h-11 w-fit items-center gap-1.5 text-[0.9375rem] leading-snug text-accent underline underline-offset-2"
           >
             {item.place.name}
             <ExternalIcon className="h-4 w-4 shrink-0" />

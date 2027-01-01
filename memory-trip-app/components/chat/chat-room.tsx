@@ -222,7 +222,7 @@ export function ChatRoom({
         )}
         {/* A function as `action` also covers a tap before the page has fully loaded: React keeps it
             and runs it later, so the message can never end up in the page address. */}
-        <form action={(form) => void send(String(form.get("content") ?? ""))} className="flex items-end gap-3">
+        <form action={(form) => void send(String(form.get("content") ?? ""))} className="flex flex-wrap items-end gap-3">
           <label htmlFor="chat-content" className="sr-only">
             {t("chat.input")}
           </label>
@@ -243,9 +243,9 @@ export function ChatRoom({
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();
             }}
-            className="control chat-input"
+            className="control chat-input min-w-0 flex-[1_1_9rem]"
           />
-          <button type="submit" className={buttonClass("primary", "shrink-0")} aria-disabled={pending !== null}>
+          <button type="submit" className={buttonClass("primary", "ml-auto shrink-0")} aria-disabled={pending !== null}>
             {t("chat.send")}
           </button>
         </form>

@@ -161,7 +161,7 @@ export function TidyPhotos({
                 <span className="tabular-nums">{count}</span>
                 <span className="text-accent max-sm:sr-only">{t("tidy.clear")}</span>
               </button>
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {QUESTIONS.map((own) => (
                   <button
                     key={own}
@@ -239,7 +239,7 @@ function Day({
           {t(allTicked ? "media.day.tickNone" : "media.day.tickAll")}
         </button>
       </div>
-      <ul className="grid grid-cols-4 gap-1.5 pt-0.5 sm:grid-cols-6 sm:gap-2">{children}</ul>
+      <ul className="tick-grid gap-1.5 pt-0.5 [--most:4] sm:gap-2 sm:[--most:6]">{children}</ul>
     </section>
   );
 }

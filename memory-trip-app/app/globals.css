@@ -319,7 +319,8 @@ h3 {
     display: block;
     width: 100%;
     min-height: 2.875rem;
-    padding: 0.5rem 0.875rem;
+    /* Less at the sides with very large letters, or a date would not fit on a small phone. */
+    padding: 0.5rem min(0.875rem, 4.4vw);
     background: var(--surface);
     color: var(--ink);
     border: 1.5px solid var(--rule);
@@ -487,6 +488,13 @@ h3 {
     .skeleton {
       animation: breathe 1.6s ease-in-out infinite;
     }
+  }
+
+  /* Photos to tick, at most `--most` in a row. With large letters the boxes grow too: then there are fewer in a row, or
+     the boxes would hide the photos. */
+  .tick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(3.75rem, 100% / var(--most) - 0.5rem), 1fr));
   }
 
   /* A photo to tick. Ticked: the white of its print takes the colour of what is active. */

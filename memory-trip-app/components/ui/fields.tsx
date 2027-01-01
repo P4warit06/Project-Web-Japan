@@ -14,6 +14,17 @@ type FieldShell = {
   error?: string;
 };
 
+/** Behind the name of a field. The space is for two: the line can break there, and a screen reader says two words. */
+export function Optional() {
+  const t = useT();
+  return (
+    <>
+      {" "}
+      <span className="font-normal text-soft">{t("form.optional")}</span>
+    </>
+  );
+}
+
 function Shell({
   name,
   label,
@@ -22,12 +33,11 @@ function Shell({
   error,
   children,
 }: FieldShell & { children: React.ReactNode }) {
-  const t = useT();
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={name} className="font-medium">
         {label}
-        {optional && <span className="ml-2 font-normal text-soft">{t("form.optional")}</span>}
+        {optional && <Optional />}
       </label>
       {hint && (
         <p id={`${name}-hint`} className="text-sm text-soft">

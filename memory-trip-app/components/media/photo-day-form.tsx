@@ -43,7 +43,7 @@ export function PhotoDayForm({ id, takenAt, today, action }: { id: string; taken
               autoFocus
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "day-error day-hint" : "day-hint"}
-              className="control !w-auto min-w-44"
+              className="control !w-auto min-w-[min(11rem,100%)]"
             />
             <SubmitButton label={t("media.day.save")} pendingLabel={t("common.saving")} pending={pending} />
             <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>

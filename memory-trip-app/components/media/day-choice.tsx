@@ -46,7 +46,7 @@ export function DayChoice({ trip, today }: { trip: Pick<TripHead, "startDate" | 
           value={anotherDay}
           onChange={(e) => setAnotherDay(e.target.value)}
           aria-label={t("media.day.field")}
-          className="control mt-2 !w-auto min-w-44"
+          className="control mt-2 !w-auto min-w-[min(11rem,100%)]"
         />
       )}
     </fieldset>

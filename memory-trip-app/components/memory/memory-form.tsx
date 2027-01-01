@@ -6,7 +6,7 @@ import { MOODS, type MemoryDTO } from "@/features/memories/types";
 import { useT } from "@/components/i18n/locale-provider";
 import { toDateTimeInput } from "@/components/format";
 import { buttonClass } from "@/components/ui/button";
-import { FormFrame, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
+import { FormFrame, Optional, SelectField, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useSave, type SaveAction } from "@/components/ui/use-save";
 
@@ -107,7 +107,7 @@ export function MemoryForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 font-medium">
           {t("memories.field.mood")}
-          <span className="ml-2 font-normal text-soft">{t("form.optional")}</span>
+          <Optional />
         </legend>
         <div className="flex flex-wrap gap-2">
           {[null, ...MOODS].map((m) => (
