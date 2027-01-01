@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, newIdField, requiredText, wasField } from "@/features/common/form";
+import { idField, newIdField, optionalId, requiredText, wasField } from "@/features/common/form";
 import { parseAmount } from "./money";
 import { BUDGET_CATEGORIES, CURRENCIES, MAX_BUDGET_NAME, type Currency } from "./types";
 
@@ -20,6 +20,8 @@ const fields = {
   currency: z.enum(CURRENCIES),
   planned: amountText,
   spent: amountText,
+  paidById: optionalId,
+  paidForId: optionalId,
 };
 type Typed = { currency: Currency; planned?: string; spent?: string };
 
@@ -38,6 +40,15 @@ export const updateSchema = z
   .object({ id: idField, was: wasField(z.object(fields).transform(readAmounts)), ...fields })
   .transform(readAmounts);
 export const deleteSchema = z.object({ id: idField });
+
+/** `last`: see `addPaybackFor`. */
+export const paybackSchema = z
+  .object({ tripId: idField, newId: newIdField, last: optionalId, fromId: idField, currency: z.enum(CURRENCIES), amount: requiredText(40) })
+  .transform((typed, ctx) => {
+    const amount = readAmount(typed.amount, typed.currency, "amount", ctx);
+    if (amount === 0) ctx.addIssue({ code: "custom", path: ["amount"], message: "errors.required" });
+    return { ...typed, amount: amount ?? 0 };
+  });
 
 const MIN_RATE = 100; // 1 baht
 const MAX_RATE = 100_000; // 1,000 baht

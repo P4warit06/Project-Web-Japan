@@ -30,6 +30,9 @@ model User {
   aiMemories     AiMemory[]
   auditLogs      AuditLog[]
   packing        PackingItem[]
+  paid           BudgetItem[]   @relation("PaidBy")
+  paidForThem    BudgetItem[]   @relation("PaidFor")
+  paybacks       Payback[]
   memories       MemoryEntry[]
   memorySides    MemorySide[]
 }
@@ -110,6 +113,7 @@ model Trip {
   plan            PlanItem[]
   packing         PackingItem[]
   budget          BudgetItem[]
+  paybacks        Payback[]
 
   @@index([coupleSpaceId, startDate])
 }
@@ -180,10 +184,37 @@ model BudgetItem {
   currency  String
   planned   Int?
   spent     Int?
+  // Who paid, and for whom it was: one of the two people of the book. Null: both, or the person has left.
+  // When somebody leaves, leaveBookFor clears both on every line, or a new partner would seem to owe money.
+  paidById  String?
+  paidForId String?
   createdAt DateTime @default(now())
   trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  paidBy    User?    @relation("PaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  paidFor   User?    @relation("PaidFor", fields: [paidForId], references: [id], onDelete: SetNull)
 
   @@index([tripId])
+  @@index([paidById])
+  @@index([paidForId])
+}
+
+// Money that one of the two has given back to the other for a trip. It is not spent, it only lowers what is owed.
+// All of them are deleted when somebody leaves the book.
+model Payback {
+  id        String   @id @default(cuid())
+  tripId    String
+  // Who gave it. It went to the other person of the book.
+  fromId    String
+  // "JPY" | "THB". Validated with zod.
+  currency  String
+  // Yen, or satang: more than 0.
+  amount    Int
+  createdAt DateTime @default(now())
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  from      User     @relation(fields: [fromId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@index([fromId])
 }
 
 model MemoryEntry {

@@ -1,6 +1,6 @@
 // The three text files in the ZIP. Every field is named here one by one, so ids and storage keys
 // stay out.
-import { formatClock, formatDate, formatDateTime, formatMoney, formatTripEnds } from "@/components/format";
+import { formatClock, formatDate, formatDateTime, formatMoney, formatTripEnds, whoPaid } from "@/components/format";
 import { BUDGET_CATEGORIES, type Currency } from "@/features/budget/types";
 import { FULL_MAX_SIDE } from "@/features/media/image";
 import { MOODS } from "@/features/memories/types";
@@ -29,7 +29,7 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
     exportedAt: exportedAt.toISOString(),
     book: book.name,
     people: book.people,
-    trips: book.trips.map(({ title, description, startDate, endDate, places, plan, packing, budget, satangPer100Yen, memories, photos }) => ({
+    trips: book.trips.map(({ title, description, startDate, endDate, places, plan, packing, budget, paybacks, satangPer100Yen, memories, photos }) => ({
       title,
       description,
       startDate: day(startDate),
@@ -45,9 +45,11 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
       packing: packing.map((item) => ({ name: item.name, carriedBy: item.carrier?.displayName ?? null, packed: item.packed })),
       budget: {
         bahtPer100Yen: inUnits(satangPer100Yen, "THB"),
-        items: budget.map(({ name, category, currency, planned, spent }) => ({
+        items: budget.map(({ name, category, currency, planned, spent, by, paidFor }) => ({
           name, category, currency, planned: inUnits(planned, currency), spent: inUnits(spent, currency),
+          paidBy: by?.name ?? null, paidFor: paidFor?.name ?? null,
         })),
+        paybacks: paybacks.map(({ from, to, currency, amount }) => ({ from, to, currency, amount: inUnits(amount, currency) })),
       },
       memories: memories.map((memory) => ({
         title: memory.title,
@@ -114,16 +116,21 @@ function plannerTexts(trip: ExportedTrip, { t, locale }: Language): string[] {
   const packing = trip.packing.map((item) =>
     `- ${joined([item.name, item.carrier?.displayName, item.packed && t("packing.packed")], ", ")}`,
   );
+  const inMoney = (amount: number, currency: string) => formatMoney(amount, currency as Currency, locale);
   const budget = trip.budget.map((item) => {
-    const money = (amount: number) => formatMoney(amount, item.currency as Currency, locale);
+    const money = (amount: number) => inMoney(amount, item.currency);
     const category = BUDGET_CATEGORIES.find((known) => known === item.category);
     return `- ${joined([
       item.name,
       category && t(`budget.category.${category}`),
       item.planned !== null && `${t("budget.planned")} ${money(item.planned)}`,
       item.spent !== null && `${t("budget.spent")} ${money(item.spent)}`,
+      whoPaid(t, item),
     ], ", ")}`;
   });
+  for (const { from, to, currency, amount } of trip.paybacks) {
+    budget.push(`- ${t("budget.payback.gave", { from, to, amount: inMoney(amount, currency) })}`);
+  }
   if (budget.length > 0 && trip.satangPer100Yen !== null) {
     budget.push(`- ${t("budget.rate", { baht: formatMoney(trip.satangPer100Yen, "THB", locale) })}`);
   }

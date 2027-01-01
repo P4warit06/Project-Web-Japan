@@ -4,6 +4,7 @@
 // Years are Gregorian (th-TH-u-ca-gregory) so photos, phones and LINE all agree.
 import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
+import type { Person } from "@/features/auth/types";
 import type { Currency } from "@/features/budget/types";
 
 function tag(locale: Locale): string {
@@ -120,6 +121,19 @@ export function formatMoney(amount: number, currency: Currency, locale: Locale):
     currencyDisplay: "narrowSymbol",
     minimumFractionDigits: isBaht && amount % 100 !== 0 ? 2 : 0,
   }).format(isBaht ? amount / 100 : amount);
+}
+
+/** "Alex paid for Sam", "Alex pays", "For Sam". Null: both for both, which goes without saying. */
+export function whoPaid(
+  t: TFunction,
+  { by, paidFor, spent }: { by?: Person | null; paidFor?: Person | null; spent: number | null },
+): string | null {
+  if (!by) return paidFor ? t("budget.who.for", { name: paidFor.name }) : null;
+  if (by.id === paidFor?.id) return t("budget.who.own", { name: by.name });
+  const isPaid = spent !== null;
+  return paidFor
+    ? t(isPaid ? "budget.who.paidFor" : "budget.who.paysFor", { name: by.name, other: paidFor.name })
+    : t(isPaid ? "budget.who.paid" : "budget.who.pays", { name: by.name });
 }
 
 type CountKind = "trips" | "places" | "memories" | "photos" | "yearsAgo";

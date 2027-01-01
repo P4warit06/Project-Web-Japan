@@ -63,6 +63,7 @@ const rowsLeft = async () => {
     db.chatSession.count({ where: { coupleSpaceId } }),
     db.invite.count({ where: { coupleSpaceId } }),
     db.auditLog.count({ where: { coupleSpaceId } }),
+    db.payback.count({ where: { tripId: s.a.trip.id } }),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
 };
@@ -146,6 +147,7 @@ describe("leaving", () => {
 describe("deleting the book needs both", () => {
   it("one asks, the other agrees: everything is gone, for both, and only in this book", async () => {
     await Promise.all([chat(owner, "a"), chat(partner, "b"), upload(owner), upload(partner)]);
+    await db.payback.create({ data: { tripId: s.a.trip.id, fromId: partner.userId, currency: "JPY", amount: 1 } });
     await upload(stranger, s.b.trip.id);
     await requestBookDeletionFor(db, owner);
     expect((await getBookStateFor(db, owner)).deletionRequest).toMatchObject({ mine: true });

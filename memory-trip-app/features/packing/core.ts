@@ -2,6 +2,7 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
+import { areInBook, peopleOf } from "@/features/auth/members";
 import { onlyChanges } from "@/features/common/form-values";
 import { MAX_PACKING_ITEMS, type PackingListDTO, type PackingProblem } from "./types";
 
@@ -11,18 +12,14 @@ const itemSelect = { id: true, tripId: true, name: true, carrierId: true, packed
 
 /** Null if the trip is not in this couple space. */
 export async function getPackingListFor(db: Db, coupleSpaceId: string, tripId: string): Promise<PackingListDTO | null> {
-  const [trip, members] = await Promise.all([
+  const [trip, people] = await Promise.all([
     db.trip.findFirst({
       where: { id: tripId, coupleSpaceId },
       select: { packing: { select: itemSelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
     }),
-    db.coupleMember.findMany({
-      where: { coupleSpaceId },
-      orderBy: { role: "asc" },
-      select: { user: { select: { id: true, displayName: true } } },
-    }),
+    peopleOf(db, coupleSpaceId),
   ]);
-  return trip && { items: trip.packing, people: members.map(({ user }) => ({ id: user.id, name: user.displayName })) };
+  return trip && { items: trip.packing, people };
 }
 
 /** `newId`: see `createPlaceFor`. */
@@ -36,7 +33,7 @@ export async function addPackingItemsFor(
     if (newId && (await tx.packingItem.count({ where: { id: `${newId}-0`, trip: { coupleSpaceId } } })) > 0) return "added";
     const count = await countItems(tx, coupleSpaceId, tripId);
     if (count === null) return "notFound";
-    if (!(await isInBook(tx, coupleSpaceId, carrierId))) return "noPerson";
+    if (!(await areInBook(tx, coupleSpaceId, [carrierId]))) return "noPerson";
     if (count + names.length > MAX_PACKING_ITEMS) return "full";
     await writeDown(tx, tripId, names, carrierId, newId);
     return "added";
@@ -81,7 +78,7 @@ export async function updatePackingItemFor(
     await holdBook(tx, coupleSpaceId);
     if (!(await tx.packingItem.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { id: true } }))) return "notFound";
     const changes = onlyChanges(input, was);
-    if (changes.carrierId && !(await isInBook(tx, coupleSpaceId, changes.carrierId))) return "noPerson";
+    if (!(await areInBook(tx, coupleSpaceId, [changes.carrierId]))) return "noPerson";
     await tx.packingItem.update({ where: { id }, data: changes, select: { id: true } });
     return "saved";
   });
@@ -100,11 +97,6 @@ async function countItems(tx: Tx, coupleSpaceId: string, tripId: string): Promis
     select: { _count: { select: { packing: true } } },
   });
   return trip && trip._count.packing;
-}
-
-/** Null means both, so there is nobody to look for. */
-async function isInBook(tx: Tx, coupleSpaceId: string, userId: string | null): Promise<boolean> {
-  return userId === null || (await tx.coupleMember.count({ where: { coupleSpaceId, userId } })) > 0;
 }
 
 /** Rows made at once would share their time, and the list is sorted by it: each gets its own millisecond. */

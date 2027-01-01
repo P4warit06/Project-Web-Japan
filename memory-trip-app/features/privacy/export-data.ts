@@ -1,6 +1,7 @@
 // What a person can take along: everything that belongs to both, and what belongs to them alone.
 // The partner's chat and chatbot permissions are never read here, and nothing says that they exist.
 import type { Actor } from "@/features/audit/core";
+import type { Person } from "@/features/auth/types";
 import { toVoices, voicesSelect } from "@/features/memories/core";
 import type { Db } from "@/lib/db-client";
 import { safeName } from "./file-names";
@@ -14,6 +15,7 @@ export type ExportedBook = Awaited<ReturnType<typeof readBookFor>>;
  *  the order in which the trips were made. A new title gives a second copy, never a lost photo. */
 export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+  const person = { select: { id: true, displayName: true } } as const;
   const [book, tripRows, photoRows, chat, allowed] = await db.$transaction(
     [
       db.coupleSpace.findUniqueOrThrow({
@@ -31,7 +33,11 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
             select: { day: true, startsAt: true, title: true, note: true, place: { select: { name: true } } },
           },
           packing: { orderBy: oldestFirst, select: { name: true, packed: true, carrier: { select: { displayName: true } } } },
-          budget: { orderBy: oldestFirst, select: { name: true, category: true, currency: true, planned: true, spent: true } },
+          budget: {
+            orderBy: oldestFirst,
+            select: { name: true, category: true, currency: true, planned: true, spent: true, paidBy: person, paidFor: person },
+          },
+          paybacks: { orderBy: oldestFirst, select: { from: person, currency: true, amount: true } },
           memories: {
             orderBy: [{ happenedAt: "asc" }, { id: "asc" }],
             select: { id: true, title: true, content: true, happenedAt: true, mood: true, tags: { select: { name: true }, orderBy: { name: "asc" } }, ...voicesSelect },
@@ -55,6 +61,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     { isolationLevel: "RepeatableRead" },
   );
 
+  const people = book.members.map((member) => member.user);
   const photosByTrip = Map.groupBy(photoRows, (photo) => photo.tripId);
   const oldestTripFirst = tripRows.toSorted((a, b) => +a.createdAt - +b.createdAt || (a.id < b.id ? -1 : 1));
   const trips = tripRows.map((trip) => {
@@ -71,10 +78,15 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
       ...toVoices(memory),
       photoFiles: photos.filter((photo) => photo.memoryEntryId === memory.id).map((photo) => photo.file),
     }));
-    return { ...trip, memories, photos };
+    const budget = trip.budget.map(({ paidBy, paidFor, ...line }) => ({ ...line, by: toPerson(paidBy), paidFor: toPerson(paidFor) }));
+    const paybacks = trip.paybacks.map(({ from, ...payback }) => ({
+      ...payback,
+      from: from.displayName,
+      to: people.find((person) => person.id !== from.id)?.displayName ?? "",
+    }));
+    return { ...trip, budget, paybacks, memories, photos };
   });
 
-  const people = book.members.map((member) => member.user);
   return {
     name: book.name,
     people: people.map((person) => person.displayName),
@@ -88,6 +100,8 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     },
   };
 }
+
+const toPerson = (row: { id: string; displayName: string } | null): Person | null => row && { id: row.id, name: row.displayName };
 
 /** "2026-12-23 17.13.57.123" (UTC, as in data.json). Photos of the same millisecond also get their number. */
 function momentAdded(rows: { createdAt: Date; seq: number }[], i: number): string {

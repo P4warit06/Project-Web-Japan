@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import type { Person } from "@/features/auth/types";
 import { splitNames } from "@/features/packing/names";
-import type { Carrier } from "@/features/packing/types";
 import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
-import { PackingWho } from "./packing-who";
+import { PersonField } from "./person-field";
 import { firstError, useSave, type SaveAction } from "@/components/ui/use-save";
 
 const typedIn = (form: FormData) => String(form.get("names") ?? "");
@@ -20,7 +20,7 @@ export function PackingAdd({
   input,
 }: {
   tripId: string;
-  people: Carrier[];
+  people: Person[];
   action: SaveAction;
   /** Shows the new lines at once, until the server has answered. */
   onAdd: (names: string[], carrierId: string | null) => void;
@@ -94,7 +94,7 @@ export function PackingAdd({
           {added}
         </p>
       </div>
-      <PackingWho people={people} />
+      <PersonField name="carrierId" label={t("packing.who")} people={people} />
     </form>
   );
 }

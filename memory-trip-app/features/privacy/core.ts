@@ -77,6 +77,7 @@ export async function leaveBookFor(
     }
 
     if (choice.deleteMyPhotos) await deletePhotoRows(tx, { coupleSpaceId, uploadedById: userId });
+    await forgetWhoPaid(tx, coupleSpaceId);
     // Chat, chatbot permissions, LINE link and membership go with the person (database cascade).
     await tx.user.delete({ where: { id: userId } });
     await tx.coupleMember.update({ where: { userId: partnerId }, data: { role: "owner" } });
@@ -86,6 +87,16 @@ export async function leaveBookFor(
     await recordAudit(tx, { coupleSpaceId, userId: null, action: "member.leave" });
     return "left";
   }, PATIENT);
+}
+
+/** Who paid what stands between these two people. Whoever joins later must not seem to owe money for it. */
+async function forgetWhoPaid(tx: Tx, coupleSpaceId: string): Promise<void> {
+  const inBook = { trip: { coupleSpaceId } };
+  await tx.payback.deleteMany({ where: inBook });
+  await tx.budgetItem.updateMany({
+    where: { ...inBook, OR: [{ paidById: { not: null } }, { paidForId: { not: null } }] },
+    data: { paidById: null, paidForId: null },
+  });
 }
 
 /** Asks the partner to agree to deleting the book. Nothing is deleted yet. Of two requests at the

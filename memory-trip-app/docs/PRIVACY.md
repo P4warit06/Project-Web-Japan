@@ -18,7 +18,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
 | Name and LINE user ID of somebody who has entered your invite code and waits for your "yes". Deleted with a "no" or a new code; after 7 days the request no longer counts and goes with the next invite | Database at Neon |
 | Trips, places, tags, memories and who wrote them, and what the other one adds to a memory | Database |
-| Plans for your trips: what to do on which day, the packing list and who takes what, the budget | Database |
+| Plans for your trips: what to do on which day, the packing list and who takes what, the budget, who of you paid for what, and money that one of you gave back | Database |
 | Your chat, and which memories the bot may use | Database |
 | When you were told that messages go to an AI company, and for each message whether you knew it | Database |
 | A person who has entered your invite code: LINE user ID and name, until you say yes or no, 7 days at most | Database |
@@ -99,8 +99,8 @@ Your partner's chat is not in it. Your own chat is, so delete `data.json` before
 
 *Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
 
-- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, and your side of the memories your partner wrote.
-- **Stays with your partner:** all trips, plans, places, memories and photos. The memories you wrote then have no name, and the packing list no longer says what was yours to take. If you want, the photos you added are deleted too.
+- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on.
+- **Stays with your partner:** all trips, plans, places, memories and photos. The memories you wrote then have no name, and the packing list no longer says what was yours to take. The lines of the budgets stay, without names. If you want, the photos you added are deleted too.
 - If you are the only person in the book, the **whole book** is deleted.
 
 The log then still says that someone left, and when, but no longer who. LINE keeps its own list of the apps you have signed in to. You can remove this app there: [how to do it](https://help.line.me/line/smartphone/?contentId=200001131). Messages with the bot inside LINE stay in LINE until you delete them there.

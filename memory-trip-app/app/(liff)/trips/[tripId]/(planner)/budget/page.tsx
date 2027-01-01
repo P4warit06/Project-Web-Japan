@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   addBudgetItemAction,
+  addPaybackAction,
   deleteBudgetItemAction,
+  deletePaybackAction,
   setRateAction,
   updateBudgetItemAction,
 } from "@/features/budget/actions";
@@ -25,7 +27,14 @@ export default async function BudgetPage({ params }: Props) {
     <BudgetView
       tripId={tripId}
       budget={budget}
-      actions={{ add: addBudgetItemAction, update: updateBudgetItemAction, remove: deleteBudgetItemAction, setRate: setRateAction }}
+      actions={{
+        add: addBudgetItemAction,
+        update: updateBudgetItemAction,
+        remove: deleteBudgetItemAction,
+        setRate: setRateAction,
+        addPayback: addPaybackAction,
+        removePayback: deletePaybackAction,
+      }}
       t={t}
       locale={locale}
     />

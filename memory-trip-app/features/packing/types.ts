@@ -1,3 +1,5 @@
+import type { Person } from "@/features/auth/types";
+
 // One line of the packing list, as pages and the demo use it.
 export type PackingItemDTO = {
   id: string;
@@ -8,14 +10,11 @@ export type PackingItemDTO = {
   packed: boolean;
 };
 
-/** Somebody who can carry something. */
-export type Carrier = { id: string; name: string };
-
 export type PackingListDTO = {
   /** In the order they were written down. */
   items: PackingItemDTO[];
   /** The one or two people of the book, the owner first. */
-  people: Carrier[];
+  people: Person[];
 };
 
 export const MAX_PACKING_ITEMS = 200;

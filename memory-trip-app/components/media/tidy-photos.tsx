@@ -171,7 +171,7 @@ export function TidyPhotos({
                     className={buttonClass(own === "delete" ? "quiet-danger" : "secondary", "min-w-11 !px-2.5 sm:!px-4")}
                     onClick={() => setQuestion(own)}
                   >
-                    {t(`tidy.${own}`)}
+                    {t(own === "delete" ? "common.delete" : `tidy.${own}`)}
                   </button>
                 ))}
               </div>

@@ -51,6 +51,9 @@ function describedBy(name: string, hint?: string, error?: string) {
 export function TextField(
   props: FieldShell & {
     defaultValue?: string;
+    /** Instead of `defaultValue`, together with `onChange`: the form keeps what is typed itself. */
+    value?: string;
+    onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     type?: "text" | "date" | "time" | "datetime-local" | "number";
     min?: string;
     max?: string;
@@ -126,6 +129,51 @@ export function SelectField(
   );
 }
 
+/** One of a few things, each a chip to tap on. */
+export function ChipField({
+  name,
+  label,
+  hint,
+  error,
+  options,
+  defaultValue,
+  value,
+  onPick,
+}: Omit<FieldShell, "optional"> & {
+  options: { value: string; label: string }[];
+  /** Not one of the options: nothing is chosen yet. */
+  defaultValue?: string;
+  /** Instead of `defaultValue`, together with `onPick`: the form keeps what is chosen itself. */
+  value?: string;
+  onPick?: (value: string) => void;
+}) {
+  const choice = (own: string) =>
+    onPick ? { checked: own === value, onChange: () => onPick(own) } : { defaultChecked: own === defaultValue };
+  return (
+    <fieldset role="radiogroup" aria-invalid={error ? true : undefined} aria-describedby={describedBy(name, hint, error)}>
+      <legend className="mb-1.5 font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label key={option.value} className="relative max-w-full">
+            <input type="radio" name={name} value={option.value} {...choice(option.value)} className="chip-input sr-only" />
+            <span className="chip [overflow-wrap:anywhere]">{option.label}</span>
+          </label>
+        ))}
+      </div>
+      {hint && (
+        <p id={`${name}-hint`} className="mt-1.5 text-[0.9375rem] text-soft">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${name}-error`} className="mt-1.5 text-sm font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /** <form> wrapper: shows the whole-form error and moves focus to the first invalid field. */
 export function FormFrame({
   action,
@@ -151,8 +199,8 @@ export function FormFrame({
   const hasError = Boolean(state.formError) || Object.keys(state.fieldErrors ?? {}).length > 0;
   useEffect(() => {
     if (!hasError) return;
-    const bad = ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    bad?.focus();
+    // A group of chips cannot have the focus itself, its first chip can.
+    ref.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not(fieldset), fieldset[aria-invalid="true"] input')?.focus();
   }, [hasError, state]);
   const message = state.formError ? tryTranslate(t, state.formError) : unsaved && t("form.unsaved");
   return (

@@ -2,6 +2,7 @@
 // These tests also guard the demo's promise: sample data is valid, and the same
 // "can't reach another trip's things" rules hold as in the real app.
 import { describe, expect, it } from "vitest";
+import { owedIn } from "@/features/budget/owed";
 import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
@@ -262,7 +263,8 @@ describe("the packing list and the budget", () => {
   const s = createSeed();
   const pack = (state: d.DemoState, names: string[], carrierId: string | null = null, tripId = "kyoto") =>
     d.addPackingItems(state, { tripId, names, carrierId }, stamp("new"));
-  const money = { name: "Hotel", category: "stay", currency: "JPY", planned: 100, spent: null } as const;
+  const money = { name: "Hotel", category: "stay", currency: "JPY", planned: 100, spent: null, paidById: null, paidForId: null } as const;
+  const back = { fromId: "sam", currency: "JPY", amount: 20 } as const;
 
   it("adds, changes and deletes one line and leaves the others alone", () => {
     const added = pack(s, ["a", "b"], "sam") as d.DemoState;
@@ -277,6 +279,17 @@ describe("the packing list and the budget", () => {
     expect(d.deleteBudgetItem(spent, "m").budget).toEqual(s.budget);
   });
 
+  it("knows who paid, and money that was given back", () => {
+    const paid = d.addBudgetItem(s, "kyoto", { ...money, spent: 90, paidById: "alex" }, stamp("m")) as d.DemoState;
+    const returned = d.addPayback(paid, "kyoto", back, stamp("b")) as d.DemoState;
+    const owed = (state: d.DemoState) => owedIn(d.getBudget(state, "kyoto")!)?.open.map(({ from, to, amount }) => [from.name, to.name, amount]);
+    expect([owed(s), owed(paid), owed(returned), owed(d.deletePayback(returned, "b"))]).toEqual([undefined, [["Sam", "Alex", 45]], [["Sam", "Alex", 25]], [["Sam", "Alex", 45]]]);
+    // The sample trip shows all of it: yen one way, baht the other, and one sum with the rate.
+    const sample = owedIn(d.getBudget(s, "tokyo")!)!;
+    expect(sample.open.map(({ from, amount, currency }) => [from.name, amount, currency])).toEqual([["Sam", 3_588_25, "THB"]]);
+    expect(sample.madeOf.map(({ from, amount, currency }) => [from.name, amount, currency])).toEqual([["Alex", 28_800, "JPY"], ["Sam", 9_780_25, "THB"]]);
+  });
+
   it("has the real app's rules: 200 lines, people of the book, a first list only for an empty one", () => {
     const names = Array.from({ length: 200 }, (_, i) => `n${i}`);
     const full = pack(s, names) as d.DemoState;
@@ -289,12 +302,17 @@ describe("the packing list and the budget", () => {
     const line = d.addBudgetItem(s, "kyoto", money, stamp("m")) as d.DemoState;
     const many = { ...s, budget: Array.from({ length: 200 }, (_, i) => ({ ...line.budget.at(-1)!, id: `m${i}` })) };
     expect(d.addBudgetItem(many, "kyoto", money, stamp("m"))).toBe("full");
+    const named = { ...money, paidForId: "stranger" };
+    expect([d.addBudgetItem(s, "kyoto", named, stamp("m")), d.updateBudgetItem(s, "money-1", named)]).toEqual(["noPerson", "noPerson"]);
+    expect(d.addPayback(s, "kyoto", { ...back, fromId: "stranger" }, stamp("b"))).toBe("noPerson");
+    const paidOften = { ...s, paybacks: Array.from({ length: 100 }, (_, i) => ({ ...back, id: `b${i}`, tripId: "kyoto", createdAt: "" })) };
+    expect(d.addPayback(paidOften, "kyoto", back, stamp("b"))).toBe("paybacksFull");
   });
 
   it("says when the trip or the line is not there", () => {
     expect([d.getPackingList(s, "nope"), d.getBudget(s, "nope")]).toEqual([null, null]);
     expect([pack(s, ["a"], null, "nope"), d.addStarterList(s, "nope", ["a"], stamp("x")), d.updatePackingItem(s, "nope", { packed: true })]).toEqual(Array(3).fill("notFound"));
-    expect([d.addBudgetItem(s, "nope", money, stamp("x")), d.updateBudgetItem(s, "nope", money), d.setRate(s, "nope", 1)]).toEqual(Array(3).fill("notFound"));
+    expect([d.addBudgetItem(s, "nope", money, stamp("x")), d.updateBudgetItem(s, "nope", money), d.setRate(s, "nope", 1), d.addPayback(s, "nope", back, stamp("x"))]).toEqual(Array(4).fill("notFound"));
   });
 
   it("keeps the rate with the trip, and deletes both lists with it", () => {
@@ -302,7 +320,7 @@ describe("the packing list and the budget", () => {
     expect(d.getBudget(next, "tokyo")!.satangPer100Yen).toBe(2300);
     expect(d.getBudget(d.setRate(next, "tokyo", null) as d.DemoState, "tokyo")!.satangPer100Yen).toBeNull();
     const without = d.deleteTrip(s, "tokyo") as d.DemoState;
-    expect([without.packing, without.budget]).toEqual([[], []]);
+    expect([without.packing, without.budget, without.paybacks]).toEqual([[], [], []]);
   });
 });
 
@@ -402,13 +420,24 @@ describe("loading saved data", () => {
   });
 
   it("keeps what was written before there was a planner, with an empty one", () => {
-    const { plan, packing, budget, ...rest } = createSeed();
-    expect([plan.length, packing.length, budget.length].every((n) => n > 0)).toBe(true);
+    const { plan, packing, budget, paybacks, ...rest } = createSeed();
+    expect([plan.length, packing.length, budget.length, paybacks.length].every((n) => n > 0)).toBe(true);
     const trips = rest.trips.map(({ satangPer100Yen, ...trip }) => (satangPer100Yen === undefined ? trip : { ...trip, title: "Mine" }));
     const old = d.parseState(JSON.parse(JSON.stringify({ ...rest, trips, version: 2 })));
-    expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], memories: rest.memories.map((m) => ({ ...m, authorId: null, sides: [] })) });
+    expect(old).toMatchObject({ version: d.STATE_VERSION, plan: [], packing: [], budget: [], paybacks: [], memories: rest.memories.map((m) => ({ ...m, authorId: null, sides: [] })) });
     expect(old!.trips[0]).toMatchObject({ title: "Mine", satangPer100Yen: null });
     expect(d.parseState({ version: 2 })).toBeNull();
+  });
+
+  it("keeps a budget from before it knew who paid: then both did", () => {
+    const { paybacks, ...rest } = createSeed();
+    expect(paybacks).not.toEqual([]);
+    const budget = rest.budget.map(({ paidById, paidForId, ...line }) => (paidById === undefined && paidForId === undefined ? line : { ...line }));
+    expect(budget[0]).not.toHaveProperty("paidById");
+    const now = d.parseState(JSON.parse(JSON.stringify({ ...rest, budget, version: 4 })))!;
+    expect(now).toMatchObject({ version: d.STATE_VERSION, paybacks: [], trips: rest.trips });
+    expect(now.budget).toEqual(budget.map((line) => ({ ...line, paidById: null, paidForId: null })));
+    expect(owedIn(d.getBudget(now, "tokyo")!)).toBeNull();
   });
 
   it("keeps photos from before they had a date: those of a memory get its day, the others stay without one", () => {

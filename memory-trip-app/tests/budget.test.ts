@@ -183,7 +183,7 @@ describe("in the database", () => {
   it("holds 200 lines, also when both add at the same moment", async () => {
     const row = { tripId, name: "n", category: "food", currency: "JPY", planned: 1 };
     await db.budgetItem.createMany({ data: Array.from({ length: MAX_BUDGET_ITEMS - 2 }, () => row) });
-    const input: BudgetItemInput = { name: "n", category: "food", currency: "JPY", planned: 1, spent: null };
+    const input: BudgetItemInput = { name: "n", category: "food", currency: "JPY", planned: 1, spent: null, paidById: null, paidForId: null };
     const results = await Promise.all([db, second, db, second, db].map((client) => addBudgetItemFor(client, book, tripId, input)));
     expect(results.sort()).toEqual(["added", "added", "full", "full", "full"]);
     expect(await lines()).toHaveLength(MAX_BUDGET_ITEMS);

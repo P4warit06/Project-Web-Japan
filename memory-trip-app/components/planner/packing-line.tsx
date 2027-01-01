@@ -1,14 +1,15 @@
 "use client";
 
 import { useId, useRef } from "react";
-import { MAX_PACKING_NAME, type Carrier, type PackingItemDTO } from "@/features/packing/types";
+import type { Person } from "@/features/auth/types";
+import { MAX_PACKING_NAME, type PackingItemDTO } from "@/features/packing/types";
 import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { FormFrame, TextField, useFieldError } from "@/components/ui/fields";
 import { DeleteLine } from "./delete-line";
 import { PackingTick } from "./packing-tick";
-import { PackingWho } from "./packing-who";
+import { PersonField } from "./person-field";
 import { firstError, useSave, type SaveAction } from "@/components/ui/use-save";
 
 export type PackingLineActions = { setPacked: SaveAction; update: SaveAction; remove: SaveAction };
@@ -17,7 +18,7 @@ type Props = {
   item: PackingItemDTO;
   /** Its place in the list; no two boxes in a row are drawn alike. */
   index: number;
-  people: Carrier[];
+  people: Person[];
   actions: PackingLineActions;
 };
 
@@ -131,7 +132,7 @@ function LineEditor({
       <FormFrame {...update.form} state={update.state} was={was} keep unsaved={unsaved}>
         <input type="hidden" name="id" value={item.id} />
         <TextField name="name" label={t("packing.field.name")} defaultValue={item.name} maxLength={MAX_PACKING_NAME} error={err("name")} />
-        <PackingWho people={people} carrierId={item.carrierId} />
+        <PersonField name="carrierId" label={t("packing.who")} people={people} personId={item.carrierId} />
         <div className="flex flex-wrap gap-3">
           <button type="submit" className={buttonClass("primary")} aria-disabled={update.pending}>
             {update.pending ? t("common.saving") : t("packing.save")}

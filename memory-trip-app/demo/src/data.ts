@@ -1,7 +1,15 @@
 // The demo's whole "database": plain data plus pure functions. No React, no browser APIs,
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
-import { MAX_BUDGET_ITEMS, type BudgetDTO, type BudgetItemDTO } from "@/features/budget/types";
+import type { Person } from "@/features/auth/types";
+import {
+  MAX_BUDGET_ITEMS,
+  MAX_PAYBACKS,
+  type BudgetDTO,
+  type BudgetItemDTO,
+  type BudgetProblem,
+  type PaybackDTO,
+} from "@/features/budget/types";
 import { toBook } from "@/features/book/layout";
 import type { TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
@@ -9,7 +17,7 @@ import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import { byNewest, byOldest } from "@/features/media/taken-at";
 import type { MediaDTO, MediaWithTrip, StillToTidy, TidyDTO } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
-import { MAX_PACKING_ITEMS, type Carrier, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
+import { MAX_PACKING_ITEMS, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
 import { addDays, isTripDay, movedBy } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem } from "@/features/plan/types";
@@ -46,6 +54,7 @@ export type MediaRec = MediaDTO;
 export type PlanItemRec = Omit<PlanItemDTO, "place"> & { placeId: string | null; createdAt: string };
 export type PackingItemRec = PackingItemDTO & { createdAt: string };
 export type BudgetItemRec = BudgetItemDTO & { createdAt: string };
+export type PaybackRec = PaybackDTO & { tripId: string; createdAt: string };
 
 export type DemoState = {
   version: typeof STATE_VERSION;
@@ -56,15 +65,17 @@ export type DemoState = {
   plan: PlanItemRec[];
   packing: PackingItemRec[];
   budget: BudgetItemRec[];
+  paybacks: PaybackRec[];
 };
 
-export const STATE_VERSION = 4 as const; // 3: the trip planner, 4: photos have a date, memories an author and a second side
+// 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what
+export const STATE_VERSION = 5 as const;
 export const emptyState = (): DemoState => ({
-  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [],
+  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [],
 });
 
 /** The two people of the demo's book. The first one is the person who looks at it. */
-export const DEMO_PEOPLE: Carrier[] = [{ id: "alex", name: "Alex" }, { id: "sam", name: "Sam" }];
+export const DEMO_PEOPLE: Person[] = [{ id: "alex", name: "Alex" }, { id: "sam", name: "Sam" }];
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -218,7 +229,14 @@ export function getPackingList(s: DemoState, tripId: string): PackingListDTO | n
 
 export function getBudget(s: DemoState, tripId: string): BudgetDTO | null {
   const trip = s.trips.find((t) => t.id === tripId);
-  return trip ? { items: s.budget.filter((x) => x.tripId === tripId), satangPer100Yen: trip.satangPer100Yen } : null;
+  if (!trip) return null;
+  const inTrip = (x: { tripId: string }) => x.tripId === tripId;
+  return {
+    items: s.budget.filter(inTrip),
+    paybacks: s.paybacks.filter(inTrip),
+    satangPer100Yen: trip.satangPer100Yen,
+    people: DEMO_PEOPLE,
+  };
 }
 
 /** The memories near today in earlier years: what the real app asks its database for. */
@@ -307,6 +325,7 @@ export function deleteTrip(s: DemoState, id: string): DemoState {
     plan: s.plan.filter((x) => x.tripId !== id),
     packing: s.packing.filter((x) => x.tripId !== id),
     budget: s.budget.filter((x) => x.tripId !== id),
+    paybacks: s.paybacks.filter((x) => x.tripId !== id),
   };
 }
 
@@ -479,7 +498,7 @@ export const deletePlanItem = (s: DemoState, id: string): DemoState => ({ ...s, 
 
 // ---- the packing list and the budget (the same rules as features/packing/core.ts and features/budget/core.ts) ----
 
-const isInBook = (carrierId: string | null) => carrierId === null || DEMO_PEOPLE.some((person) => person.id === carrierId);
+const isInBook = (personId: string | null) => personId === null || DEMO_PEOPLE.some((person) => person.id === personId);
 
 export function addPackingItems(
   s: DemoState,
@@ -520,19 +539,36 @@ export function addBudgetItem(
   tripId: string,
   input: BudgetItemInput,
   { id, now }: Stamp,
-): DemoState | "notFound" | "full" {
+): DemoState | BudgetProblem {
   const budget = getBudget(s, tripId);
   if (!budget) return "notFound";
+  if (!isInBook(input.paidById) || !isInBook(input.paidForId)) return "noPerson";
   if (budget.items.length >= MAX_BUDGET_ITEMS) return "full";
   return { ...s, budget: [...s.budget, { id, tripId, createdAt: now, ...input }] };
 }
 
-export function updateBudgetItem(s: DemoState, id: string, input: BudgetItemInput): DemoState | "notFound" {
+export function updateBudgetItem(s: DemoState, id: string, input: BudgetItemInput): DemoState | BudgetProblem {
   if (!s.budget.some((x) => x.id === id)) return "notFound";
+  if (!isInBook(input.paidById) || !isInBook(input.paidForId)) return "noPerson";
   return { ...s, budget: s.budget.map((x) => (x.id === id ? { ...x, ...input } : x)) };
 }
 
 export const deleteBudgetItem = (s: DemoState, id: string): DemoState => ({ ...s, budget: s.budget.filter((x) => x.id !== id) });
+
+export function addPayback(
+  s: DemoState,
+  tripId: string,
+  input: Omit<PaybackDTO, "id">,
+  { id, now }: Stamp,
+): DemoState | BudgetProblem {
+  const budget = getBudget(s, tripId);
+  if (!budget) return "notFound";
+  if (!isInBook(input.fromId)) return "noPerson";
+  if (budget.paybacks.length >= MAX_PAYBACKS) return "paybacksFull";
+  return { ...s, paybacks: [...s.paybacks, { id, tripId, createdAt: now, ...input }] };
+}
+
+export const deletePayback = (s: DemoState, id: string): DemoState => ({ ...s, paybacks: s.paybacks.filter((x) => x.id !== id) });
 
 /** `satangPer100Yen` null: no rate any more. */
 export function setRate(s: DemoState, tripId: string, satangPer100Yen: number | null): DemoState | "notFound" {
@@ -550,7 +586,7 @@ const isImageUrl = (v: unknown) =>
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
 /** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither
- *  dates of photos nor a second side of a memory. */
+ *  dates of photos nor a second side of a memory, and version 4 did not know who paid. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -560,10 +596,13 @@ function upgraded(raw: object): Partial<DemoState> {
     const { media, memories } = s;
     s = {
       ...s,
-      version: STATE_VERSION,
+      version: 4,
       memories: memories.map((m) => ({ ...m, authorId: null, sides: [] })),
       media: media.map((m) => ({ ...m, takenAt: dayOfMemory(memories.find((x) => x.id === m.memoryId)) })),
     };
+  }
+  if (s.version === 4 && isArr(s.budget)) {
+    s = { ...s, version: STATE_VERSION, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [] };
   }
   return s as Partial<DemoState>;
 }
@@ -576,7 +615,7 @@ export function parseState(raw: unknown): DemoState | null {
   if (s.version !== STATE_VERSION || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) {
     return null;
   }
-  const lists = [s.plan, s.packing, s.budget];
+  const lists = [s.plan, s.packing, s.budget, s.paybacks];
   if (!lists.every((list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"))) {
     return null;
   }

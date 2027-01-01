@@ -68,6 +68,13 @@ export const idField = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
+/** An id, or null for an empty field. For a person, null means both of them. Whether the id belongs to this book is
+ *  checked in core.ts. */
+export const optionalId = z
+  .union([z.literal(""), idField])
+  .optional()
+  .transform((id) => id || null);
+
 /** What a switch should become, not "the other way round": a double tap then does no harm. */
 export const switchField = z.enum(["true", "false"]).transform((v) => v === "true");
 

@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import type { Person } from "@/features/auth/types";
 import { sumsOf } from "@/features/budget/sums";
 import { BUDGET_CATEGORIES, CURRENCIES, type BudgetCategory, type BudgetItemDTO } from "@/features/budget/types";
-import { formatMoney } from "@/components/format";
+import { formatMoney, whoPaid } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
@@ -17,7 +18,17 @@ const NEW = "new"; // no line has this id
 export type BudgetLineActions = { add: SaveAction; update: SaveAction; remove: SaveAction };
 
 /** The lines, sorted into their categories, and the form for one of them at a time. */
-export function BudgetLines({ tripId, items, actions }: { tripId: string; items: BudgetItemDTO[]; actions: BudgetLineActions }) {
+export function BudgetLines({
+  tripId,
+  items,
+  people,
+  actions,
+}: {
+  tripId: string;
+  items: BudgetItemDTO[];
+  people: Person[];
+  actions: BudgetLineActions;
+}) {
   const t = useT();
   const { list, open, unsaved, show, switchTo } = useOpenForm<string>();
   /** What has just happened, for people who cannot see it. */
@@ -64,6 +75,7 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
           <BudgetForm
             action={actions.add}
             target={{ name: "tripId", value: tripId }}
+            people={people}
             unsaved={unsaved}
             onSaved={(name) => onGone(t("budget.added", { name }))}
             onCancel={
@@ -100,6 +112,7 @@ export function BudgetLines({ tripId, items, actions }: { tripId: string; items:
                       <Line
                         key={item.id}
                         item={item}
+                        people={people}
                         actions={actions}
                         hintId={hintId}
                         isOpen={open === item.id}
@@ -154,6 +167,7 @@ function CategoryRow({ category, items }: { category: BudgetCategory; items: Bud
 
 function Line({
   item,
+  people,
   actions,
   hintId,
   isOpen,
@@ -164,6 +178,7 @@ function Line({
   onDeleted,
 }: {
   item: BudgetItemDTO;
+  people: Person[];
   actions: BudgetLineActions;
   /** The sentence that says what a tap on the name does. */
   hintId: string;
@@ -183,6 +198,8 @@ function Line({
     onClose();
   };
   const money = (amount: number | null) => amount !== null && formatMoney(amount, item.currency, locale);
+  const personWith = (id: string | null) => people.find((person) => person.id === id);
+  const who = whoPaid(t, { by: personWith(item.paidById), paidFor: personWith(item.paidForId), spent: item.spent });
   return (
     <>
       <tr className="border-t border-rule">
@@ -194,9 +211,12 @@ function Line({
             aria-controls={isOpen ? editorId : undefined}
             aria-describedby={hintId}
             onClick={() => onOpen(!isOpen)}
-            className="voice min-h-11 w-full cursor-pointer py-1.5 text-left text-lg leading-snug underline decoration-rule underline-offset-4 [overflow-wrap:anywhere] hover:decoration-ink"
+            className="group min-h-11 w-full cursor-pointer py-1.5 text-left [overflow-wrap:anywhere]"
           >
-            {item.name}
+            <span className="voice text-lg leading-snug underline decoration-rule underline-offset-4 group-hover:decoration-ink">
+              {item.name}
+            </span>
+            {who && <span className="block pt-0.5 text-[0.9375rem] leading-snug text-soft">{who}</span>}
           </button>
         </th>
         <td className={amountClass} data-label={t("budget.column.planned")}>{money(item.planned)}</td>
@@ -210,6 +230,7 @@ function Line({
                 action={actions.update}
                 target={{ name: "id", value: item.id }}
                 item={item}
+                people={people}
                 unsaved={unsaved}
                 onSaved={(newName) => {
                   onSaved(newName);

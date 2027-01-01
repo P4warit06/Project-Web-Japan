@@ -69,7 +69,7 @@ describe("what is in the ZIP", () => {
     expect(data.trips).toEqual([{
       title: "Kyoto / Nara", description: null, startDate: "2026-04-01", endDate: "2026-04-05",
       places: [{ name: "Place A", address: null, note: null, latitude: null, longitude: null }],
-      plan: [], packing: [], budget: { bahtPer100Yen: null, items: [] },
+      plan: [], packing: [], budget: { bahtPer100Yen: null, items: [], paybacks: [] },
       memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], writtenBy: null, sides: [], photos: [photos[0]] }],
       photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
     }]);
@@ -90,9 +90,12 @@ describe("what is in the ZIP", () => {
     await db.packingItem.createMany({ data: [{ tripId, name: "Passport", packed: true }, { tripId, name: "Camera", carrierId: partner.id }] });
     await db.budgetItem.createMany({
       data: [
-        { tripId, name: "Hotel", category: "stay", currency: "JPY", planned: 24000 },
-        { tripId, name: "Flight", category: "travel", currency: "THB", planned: 1_250_050, spent: 1_199_900 },
+        { tripId, name: "Hotel", category: "stay", currency: "JPY", planned: 24000, paidForId: partner.id },
+        { tripId, name: "Flight", category: "travel", currency: "THB", planned: 1_250_050, spent: 1_199_900, paidById: s.a.user.id },
       ],
+    });
+    await db.payback.createMany({
+      data: [{ tripId, fromId: partner.id, currency: "THB", amount: 500_050 }, { tripId, fromId: s.a.user.id, currency: "JPY", amount: 300 }],
     });
     const files = openZip(await bytes());
     const trip = JSON.parse(files.get("data.json")!.toString()).trips[0];
@@ -105,14 +108,22 @@ describe("what is in the ZIP", () => {
     expect(trip.budget).toEqual({
       bahtPer100Yen: 21.45,
       items: [
-        { name: "Hotel", category: "stay", currency: "JPY", planned: 24000, spent: null },
-        { name: "Flight", category: "travel", currency: "THB", planned: 12500.5, spent: 11999 },
+        { name: "Hotel", category: "stay", currency: "JPY", planned: 24000, spent: null, paidBy: null, paidFor: "Sam" },
+        { name: "Flight", category: "travel", currency: "THB", planned: 12500.5, spent: 11999, paidBy: "User A", paidFor: null },
       ],
+      paybacks: [{ from: "Sam", to: "User A", currency: "THB", amount: 5000.5 }, { from: "User A", to: "Sam", currency: "JPY", amount: 300 }],
     });
     const text = files.get("memories.txt")!.toString();
     expect(text).toContain("Day by day\n- 1 Apr 2026 19:05: Ramen, Place A, cash only\n- 1 Apr 2026: Walk\n- No day yet: Buy a rail pass");
     expect(text).toContain("Packing\n- Passport, packed\n- Camera, Sam");
-    expect(text).toContain("Budget\n- Hotel, Hotels, planned ¥24,000\n- Flight, Getting there and around, planned ฿12,500.50, spent ฿11,999\n- 100 yen = ฿21.45");
+    expect(text).toContain([
+      "Budget",
+      "- Hotel, Hotels, planned ¥24,000, For Sam",
+      "- Flight, Getting there and around, planned ฿12,500.50, spent ฿11,999, User A paid",
+      "- Sam gave User A ฿5,000.50",
+      "- User A gave Sam ¥300",
+      "- 100 yen = ฿21.45",
+    ].join("\n"));
   });
 
   it("is written in the person's language, readable as Thai everywhere", async () => {

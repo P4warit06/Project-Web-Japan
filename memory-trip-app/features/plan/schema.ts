@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, newIdField, optionalText, parseFloatingDate, requiredText, wasField } from "@/features/common/form";
+import { idField, newIdField, optionalId, optionalText, parseFloatingDate, requiredText, wasField } from "@/features/common/form";
 
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -30,10 +30,7 @@ const base = z.object({
       }
       return Number(clock[1]) * 60 + Number(clock[2]);
     }),
-  placeId: z
-    .union([z.literal(""), idField])
-    .optional()
-    .transform((v) => v || null),
+  placeId: optionalId,
 });
 
 export const createPlanItemSchema = base.extend({ tripId: idField, newId: newIdField });

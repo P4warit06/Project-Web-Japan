@@ -1,13 +1,14 @@
 // Form handlers of the demo. Same contract as the real Server Actions (features/*/actions.ts)
 // and the SAME validation (the real zod schemas), but they write to the browser store.
 import * as budgetForms from "@/features/budget/schema";
+import { BUDGET_PROBLEMS, type BudgetProblem } from "@/features/budget/types";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema } from "@/features/media/schema";
 import type { TidyFormState } from "@/features/media/types";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, heartSchema, sideSchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
-import { PACKING_PROBLEMS, STARTER_KEYS } from "@/features/packing/types";
+import { PACKING_PROBLEMS, STARTER_KEYS, type PackingProblem } from "@/features/packing/types";
 import { createPlaceSchema, deleteSchema as deletePlaceSchema, updatePlaceSchema } from "@/features/places/schema";
 import { createPlanItemSchema, deleteSchema as deletePlanItemSchema, updatePlanItemSchema } from "@/features/plan/schema";
 import type { PlanFormState } from "@/features/plan/types";
@@ -215,16 +216,15 @@ export async function deletePhotosAction(_prev: TidyFormState, formData: FormDat
 
 // ---- the packing list and the budget: they save and stay on the page ----
 
-const PROBLEMS = { ...PACKING_PROBLEMS, budgetFull: "errors.budgetFull" };
-
-function save(next: data.DemoState | keyof typeof PROBLEMS): FormState {
-  if (typeof next === "string") return { ok: false, formError: PROBLEMS[next] };
-  return demoStore.commit(next) ? { ok: true } : full();
-}
+const saved = (next: data.DemoState): FormState => (demoStore.commit(next) ? { ok: true } : full());
+const savePacking = (next: data.DemoState | PackingProblem): FormState =>
+  typeof next === "string" ? { ok: false, formError: PACKING_PROBLEMS[next] } : saved(next);
+const saveBudget = (next: data.DemoState | BudgetProblem): FormState =>
+  typeof next === "string" ? { ok: false, formError: BUDGET_PROBLEMS[next] } : saved(next);
 
 export async function addPackingItemsAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(packingForms.addSchema, formData);
-  return parsed.ok ? save(data.addPackingItems(demoStore.get(), parsed.data, stamp())) : parsed.state;
+  return parsed.ok ? savePacking(data.addPackingItems(demoStore.get(), parsed.data, stamp())) : parsed.state;
 }
 
 export async function addStarterListAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -232,53 +232,64 @@ export async function addStarterListAction(_prev: FormState, formData: FormData)
   if (!parsed.ok) return parsed.state;
   const t = createT(localeStore.get());
   const names = STARTER_KEYS.map((key) => t(`packing.starter.${key}`));
-  return save(data.addStarterList(demoStore.get(), parsed.data.tripId, names, stamp()));
+  return savePacking(data.addStarterList(demoStore.get(), parsed.data.tripId, names, stamp()));
 }
 
 export async function setPackedAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(packingForms.packedSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { id, packed } = parsed.data;
-  return save(data.updatePackingItem(demoStore.get(), id, { packed }));
+  return savePacking(data.updatePackingItem(demoStore.get(), id, { packed }));
 }
 
 export async function updatePackingItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(packingForms.updateSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { id, ...input } = parsed.data;
-  return save(data.updatePackingItem(demoStore.get(), id, input));
+  return savePacking(data.updatePackingItem(demoStore.get(), id, input));
 }
 
 export async function deletePackingItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(packingForms.deleteSchema, formData);
-  return parsed.ok ? save(data.deletePackingItem(demoStore.get(), parsed.data.id)) : parsed.state;
+  return parsed.ok ? savePacking(data.deletePackingItem(demoStore.get(), parsed.data.id)) : parsed.state;
 }
 
 export async function addBudgetItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(budgetForms.addSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { tripId, ...input } = parsed.data;
-  const next = data.addBudgetItem(demoStore.get(), tripId, input, stamp());
-  return save(next === "full" ? "budgetFull" : next);
+  return saveBudget(data.addBudgetItem(demoStore.get(), tripId, input, stamp()));
 }
 
 export async function updateBudgetItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(budgetForms.updateSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { id, ...input } = parsed.data;
-  return save(data.updateBudgetItem(demoStore.get(), id, input));
+  return saveBudget(data.updateBudgetItem(demoStore.get(), id, input));
 }
 
 export async function deleteBudgetItemAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(budgetForms.deleteSchema, formData);
-  return parsed.ok ? save(data.deleteBudgetItem(demoStore.get(), parsed.data.id)) : parsed.state;
+  return parsed.ok ? saveBudget(data.deleteBudgetItem(demoStore.get(), parsed.data.id)) : parsed.state;
 }
 
 export async function setRateAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(budgetForms.rateSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { tripId, rate } = parsed.data;
-  return save(data.setRate(demoStore.get(), tripId, rate));
+  return saveBudget(data.setRate(demoStore.get(), tripId, rate));
+}
+
+export async function addPaybackAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(budgetForms.paybackSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, fromId, currency, amount } = parsed.data;
+  return saveBudget(data.addPayback(demoStore.get(), tripId, { fromId, currency, amount }, stamp()));
+}
+
+export async function deletePaybackAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(budgetForms.deleteSchema, formData);
+  return parsed.ok ? saveBudget(data.deletePayback(demoStore.get(), parsed.data.id)) : parsed.state;
 }
 
 export async function clearChatAction(): Promise<void> {

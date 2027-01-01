@@ -8,6 +8,7 @@ import {
   type MediaRec,
   type MemoryRec,
   type PackingItemRec,
+  type PaybackRec,
   type PlaceRec,
   type PlanItemRec,
   type TripRec,
@@ -199,14 +200,17 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     { id: "pack-7", tripId: "tokyo", name: "ร่มพับ", carrierId: null, packed: false, createdAt: at("2026-04-21T20:06") },
   ];
 
+  const shared = { paidById: null, paidForId: null };
   const budget: BudgetItemRec[] = [
-    { id: "money-1", tripId: "tokyo", name: "ตั๋วเครื่องบินไปกลับ", category: "travel", currency: "THB", planned: 24_000_00, spent: 22_780_00, createdAt: at("2026-04-22T20:00") },
-    { id: "money-2", tripId: "tokyo", name: "รถไฟในโตเกียว", category: "travel", currency: "JPY", planned: 8_000, spent: null, createdAt: at("2026-04-22T20:01") },
-    { id: "money-3", tripId: "tokyo", name: "โรงแรมที่อาซากุสะ 4 คืน", category: "stay", currency: "JPY", planned: 60_000, spent: 57_600, createdAt: at("2026-04-22T20:02") },
-    { id: "money-4", tripId: "tokyo", name: "มื้อเย็นและขนมทุกวัน", category: "food", currency: "JPY", planned: 40_000, spent: null, createdAt: at("2026-04-22T20:03") },
-    { id: "money-5", tripId: "tokyo", name: "ขึ้นชิบุยะสกาย", category: "fun", currency: "JPY", planned: 5_000, spent: null, createdAt: at("2026-04-22T20:04") },
-    { id: "money-6", tripId: "tokyo", name: "ประกันเดินทาง", category: "other", currency: "THB", planned: null, spent: 780_50, createdAt: at("2026-04-22T20:05") },
+    { ...shared, id: "money-1", tripId: "tokyo", name: "ตั๋วเครื่องบินไปกลับ", category: "travel", currency: "THB", planned: 24_000_00, spent: 22_780_00, paidById: "alex", createdAt: at("2026-04-22T20:00") },
+    { ...shared, id: "money-2", tripId: "tokyo", name: "รถไฟในโตเกียว", category: "travel", currency: "JPY", planned: 8_000, spent: null, createdAt: at("2026-04-22T20:01") },
+    { ...shared, id: "money-3", tripId: "tokyo", name: "โรงแรมที่อาซากุสะ 4 คืน", category: "stay", currency: "JPY", planned: 60_000, spent: 57_600, paidById: "sam", createdAt: at("2026-04-22T20:02") },
+    { ...shared, id: "money-4", tripId: "tokyo", name: "มื้อเย็นและขนมทุกวัน", category: "food", currency: "JPY", planned: 40_000, spent: null, createdAt: at("2026-04-22T20:03") },
+    { ...shared, id: "money-5", tripId: "tokyo", name: "ขึ้นชิบุยะสกาย", category: "fun", currency: "JPY", planned: 5_000, spent: null, paidById: "sam", createdAt: at("2026-04-22T20:04") },
+    { ...shared, id: "money-6", tripId: "tokyo", name: "ประกันเดินทาง", category: "other", currency: "THB", planned: null, spent: 780_50, paidById: "alex", createdAt: at("2026-04-22T20:05") },
   ];
-
-  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget };
+  const paybacks: PaybackRec[] = [
+    { id: "back-1", tripId: "tokyo", fromId: "sam", currency: "THB", amount: 2_000_00, createdAt: at("2026-04-25T09:00") },
+  ];
+  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks };
 }

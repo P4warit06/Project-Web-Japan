@@ -368,7 +368,7 @@ Chosen by you on 1 January 2027: tidy many photos, who paid what, a wish list, l
 
 Order: M17, M18, M19, M20. No part needs another one, so you can stop after any of them. M17 comes first, because you will need it right after your first big upload.
 
-Each part brings its own [migration](https://www.prisma.io/docs/orm/prisma-migrate), which only adds, so nothing existing changes: none for M17; `BudgetItem.paidById`, `BudgetItem.forId` and the table `Payback` for M18; `Wish` and `WishHeart` for M19; `Letter` for M20. Each part is finished only when its data is also in the download, the backup, the page for leaving, and [`PRIVACY.md`](PRIVACY.md). As everywhere, the server takes the book and the person from the session and checks every id that a browser sends ([why](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)).
+Each part brings its own [migration](https://www.prisma.io/docs/orm/prisma-migrate), which only adds, so nothing existing changes: none for M17; `BudgetItem.paidById`, `BudgetItem.paidForId` and the table `Payback` for M18; `Wish` and `WishHeart` for M19; `Letter` for M20. Each part is finished only when its data is also in the download, the backup, the page for leaving, and [`PRIVACY.md`](PRIVACY.md). As everywhere, the server takes the book and the person from the session and checks every id that a browser sends ([why](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)).
 
 ### M17 — Tidy many photos
 Today a photo can join a memory only while it is uploaded, only photos without a date can get their day together, and deleting goes one by one.
@@ -382,11 +382,11 @@ Today a photo can join a memory only while it is uploaded, only photos without a
 - **Verify:** an id of another book or another trip changes nothing; two people tidying at the same moment lose nothing; a cover photo that is deleted leaves a trip without a cover, not a broken one; 500 photos stay quick on a slow phone; all of it works with a keyboard and a screen reader.
 
 ### M18 — Who paid what
-- [ ] **18.1** A line of the budget can say who paid (both, or one of you) and for whom it was (both, or one of you). "Both" is what every line says until you change it, so old lines owe nothing. Alone in the book, you do not see any of this.
-- [ ] **18.2** Under the sums: "Sam owes Alex ¥12,500". Only what was really spent counts. For both means half each. Yen and baht stand separately, and as one sum in baht once you have typed in your rate.
-- [ ] **18.3** "Paid back": an amount, its currency and who gave it. It lowers what is owed and is not counted as spent. Each one can be deleted again.
-- [ ] **18.4** When somebody leaves the book, the names go from all lines and the paybacks are deleted. Otherwise a new partner would owe money for a trip they were not on.
-- Rounding: everything is added up exactly and rounded once, at the end, as in the sums of today.
+- [x] **18.1** A line of the budget can say who paid (both, or one of you) and for whom it was (both, or one of you). "Both" is what every line says until you change it, so old lines owe nothing. Alone in the book, you do not see any of this, and a couple that never names anybody does not either.
+- [x] **18.2** Under the sums: "Sam owes Alex ¥12,500". Only what was really spent counts. For both means half each. Yen and baht stand separately, and as one sum in baht once you have typed in your rate.
+- [x] **18.3** "Paid back": an amount, its currency and who gave it. It lowers what is owed and is not counted as spent. Each one can be deleted again. The form is filled in with what is owed. If something new has been written down since you opened the page, the app asks you to look first, so that the same money is not in there twice.
+- [x] **18.4** When somebody leaves the book, the names go from all lines and the paybacks are deleted. Otherwise a new partner would owe money for a trip they were not on.
+- Rounding: everything is added up exactly and rounded at the end, as in the sums of today. Only half a yen is dropped and not rounded up. Otherwise ¥50.5 would be shown as ¥51, and after you have given back ¥51 your partner would seem to owe you ¥1.
 - Not in it: paying (the app moves no money and knows no bank), other shares than half, a sum over several trips, because each trip has its own rate.
 - **Verify:** sums checked by hand, also with odd yen, both directions and paybacks that are too high; nobody outside the book can be named as the one who paid; two people writing at once lose nothing.
 

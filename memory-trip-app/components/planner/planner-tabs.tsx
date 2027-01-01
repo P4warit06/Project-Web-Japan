@@ -8,11 +8,11 @@ export function PlannerTabs({ label, tabs }: { label: string; tabs: { href: stri
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="mt-4 border-b border-rule">
-      <ul className="grid grid-cols-[repeat(3,auto)] sm:flex">
+      <ul className="flex flex-wrap">
         {tabs.map((tab) => {
           const active = pathname === tab.href;
           return (
-            <li key={tab.href}>
+            <li key={tab.href} className="grow sm:grow-0">
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}

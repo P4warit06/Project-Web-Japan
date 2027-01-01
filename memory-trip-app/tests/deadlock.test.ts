@@ -2,6 +2,7 @@
 // second waits; nobody gets a "deadlock detected" and an error page.
 import { afterAll, describe, expect, it } from "vitest";
 import { allowMemoryFor } from "@/features/ai-memory/core";
+import { addBudgetItemFor, addPaybackFor } from "@/features/budget/core";
 import { createMediaFor, deleteMediaFor, setTripCoverFor } from "@/features/media/core";
 import { MediaError } from "@/features/media/errors";
 import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor } from "@/features/media/tidy";
@@ -42,6 +43,7 @@ const ticked = (b: Book) => {
 };
 const words = { title: "t", content: "c", happenedAt: new Date(), mood: null, tags: ["new", "food"] };
 const place = { name: "p", address: null, note: null, latitude: null, longitude: null };
+const meal = { name: "n", category: "food", currency: "JPY", planned: null, spent: 1 } as const;
 const file = await makeJpeg(8, 8);
 const nowhere = { put: async () => {}, get: async () => null, delete: async () => {} };
 const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
@@ -63,6 +65,9 @@ const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "puts all photos into the memory": (b, by = second) => putIntoMemoryFor(by, b.coupleSpaceId, ticked(b), b.memory.id),
   "writes a memory with all photos": (b, by = second) => writeMemoryWithFor(by, b.sam, ticked(b), words),
   "deletes all photos": (b, by = second) => deletePhotosFor(by, b.sam, ticked(b)),
+  "writes down who paid": (b, by = second) => addBudgetItemFor(by, b.coupleSpaceId, b.trip.id, { ...meal, paidById: b.alex.userId, paidForId: b.sam.userId }),
+  "writes down money given back": (b, by = second) =>
+    addPaybackFor(by, b.coupleSpaceId, b.trip.id, { fromId: b.sam.userId, currency: "JPY", amount: 1 }, { last: null }),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>
   r.status === "rejected" && /deadlock|40P01|P2034/i.test(`${(r.reason as { code?: string }).code} ${r.reason}`);
