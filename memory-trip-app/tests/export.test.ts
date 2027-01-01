@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatLongDay } from "@/components/format";
 import type { CurrentUser } from "@/features/auth/dal";
 import { createMediaFor } from "@/features/media/core";
 import { createMemoryFor } from "@/features/memories/core";
@@ -147,6 +148,36 @@ describe("what is in the ZIP", () => {
     expect(text).not.toContain("Not ours");
   });
 
+  it("holds the letters I wrote and those I have opened, also in a file of their own", async () => {
+    const letter = (authorId: string | null, recipientId: string | null, content: string, day: string, opened = false) =>
+      db.letter.create({
+        data: {
+          coupleSpaceId: s.a.space.id, authorId, recipientId, content, writtenOn: new Date("2026-12-31"), opensOn: new Date(day),
+          opensAt: new Date(day), openedAt: opened ? new Date(day) : null,
+        },
+      });
+    await letter(user!.id, partner.id, "Wait for it.", "2099-02-14");
+    await letter(partner.id, user!.id, "Happy birthday!\nYours", "2027-01-05", true);
+    await letter(user!.id, null, "You had left.", "2027-01-06");
+    const files = openZip(await bytes());
+    expect([...files.keys()]).toEqual(["data.json", "memories.txt", "letters.txt", "README.txt"]);
+    const sent = { from: "User A", writtenOn: "2026-12-31", opened: false };
+    expect(JSON.parse(files.get("data.json")!.toString()).onlyYours.letters).toEqual([
+      { from: "Sam", to: "User A", writtenOn: "2026-12-31", opensOn: "2027-01-05", opened: true, text: "Happy birthday!\nYours" },
+      { ...sent, to: null, opensOn: "2027-01-06", text: "You had left." },
+      { ...sent, to: "Sam", opensOn: "2099-02-14", text: "Wait for it." },
+    ]);
+    const line = "=".repeat(40);
+    const day = (iso: string) => formatLongDay(iso, "en");
+    const written = `Written on ${day("2026-12-31")}`;
+    expect(files.get("letters.txt")!.toString()).toBe(`\uFEFF${[
+      `${line}\nA letter from Sam\n${written}\nFor ${day("2027-01-05")}`, "Happy birthday!\nYours",
+      `${line}\nA letter that nobody will open\n${written}\nFor ${day("2027-01-06")}`, "You had left.",
+      `${line}\nA letter to Sam\n${written}\nOpens on ${day("2099-02-14")}`, "Wait for it.",
+    ].join("\n\n")}\n`);
+    for (const shared of ["memories.txt", "README.txt"]) expect(files.get(shared)!.toString()).not.toMatch(/Wait for it|Happy birthday/);
+  });
+
   it("is written in the person's language, readable as Thai everywhere", async () => {
     deps.getLocale = async () => "th";
     const readme = openZip(await bytes()).get("README.txt")!;
@@ -175,8 +206,12 @@ describe("what is in the ZIP", () => {
 });
 
 describe("SECURITY: what must never be in the ZIP", () => {
-  it("nothing of the partner's chat and permissions, not even that they exist", async () => {
+  it("nothing of the partner's chat, permissions and closed letters, not even that they exist", async () => {
     await Promise.all([chat(user!.id, "my own words"), chat(partner.id, "SECRET of the partner")]);
+    const day = new Date("2020-01-01"); // it could be opened long since
+    await db.letter.create({
+      data: { coupleSpaceId: s.a.space.id, authorId: partner.id, recipientId: user!.id, content: "SECRET letter", writtenOn: day, opensOn: day, opensAt: day },
+    });
     const secret = (await createMemoryFor(db, { coupleSpaceId: s.a.space.id, userId: user!.id }, s.a.trip.id, { title: "Allowed by Sam", content: "c", happenedAt: new Date(0), mood: null, tags: [] }))!;
     await db.aiMemory.createMany({ data: [{ userId: partner.id, memoryEntryId: secret }, { userId: user!.id, memoryEntryId: s.a.memory.id }] });
     const mine = openZip(await bytes());
@@ -184,9 +219,10 @@ describe("SECURITY: what must never be in the ZIP", () => {
     expect(JSON.parse(mine.get("data.json")!.toString()).onlyYours).toMatchObject({
       chat: [{ from: "you", text: "my own words" }],
       chatbot: { mayUseMemories: false, memories: [{ trip: "Trip A", title: "Memory A" }] },
+      letters: [],
     });
 
-    // Apart from the time, the ZIP is the same whether or not the partner has a chat and permissions.
+    // Apart from the time, the ZIP is the same whether or not the partner has any of it.
     const texts = async () => {
       const files = openZip(await bytes());
       return [...files].map(([name, content]) => name + content.toString().replace(/"exportedAt": .*/, ""));
@@ -194,6 +230,7 @@ describe("SECURITY: what must never be in the ZIP", () => {
     const before = await texts();
     await db.chatSession.deleteMany({ where: { userId: partner.id } });
     await db.aiMemory.deleteMany({ where: { userId: partner.id } });
+    await db.letter.deleteMany();
     expect(await texts()).toEqual(before);
   });
 

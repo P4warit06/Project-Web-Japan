@@ -6,6 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
 import type { Person } from "@/features/auth/types";
 import type { Currency } from "@/features/budget/types";
+import type { LetterHead } from "@/features/letters/types";
 import type { WishDTO } from "@/features/wishes/types";
 
 function tag(locale: Locale): string {
@@ -63,6 +64,11 @@ export function formatMonth(iso: string, locale: Locale): string {
   return fmt(iso, locale, { month: "long", year: "numeric" });
 }
 
+/** "Feb", "ก.พ." */
+export function formatShortMonth(iso: string, locale: Locale): string {
+  return fmt(iso, locale, { month: "short" });
+}
+
 export function monthKey(iso: string): string {
   return iso.slice(0, 7);
 }
@@ -105,6 +111,11 @@ export function lineStyle(tripId: string): React.CSSProperties {
 /** A day of the plan: "Sat 3 Apr", or "Sat, 3 Apr 2027" where the year is not clear from the page. */
 export function formatDay(day: string, locale: Locale, withYear = false): string {
   return fmt(day, locale, { weekday: "short", day: "numeric", month: "short", ...(withYear && { year: "numeric" }) });
+}
+
+/** A day in full: "Sunday 14 February 2027". */
+export function formatLongDay(day: string, locale: Locale): string {
+  return fmt(day, locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 /** 570 -> "09:30": minutes after midnight, as in the plan of a trip. */
@@ -150,6 +161,18 @@ export function whoWants(
     by && t("wishes.by", { name: by.name }),
     other && (me.wants ? t("wishes.both") : t("wishes.wants", { name: other.name })),
   ].filter(Boolean).join(" ");
+}
+
+/** "A letter to Sam", "A letter from Alex". */
+export function letterTitle(t: TFunction, { isMine, other }: Pick<LetterHead, "isMine" | "other">): string {
+  if (other === null) return t(isMine ? "letters.toNobody" : "letters.toMe");
+  return t(isMine ? "letters.to" : "letters.from", { name: other });
+}
+
+/** "Opens on Sunday 14 February 2027", or only "For …" once the day has come, or if nobody will ever open it. */
+export function letterDay(t: TFunction, { day, isReady, isOpened, other }: LetterHead, locale: Locale): string {
+  const isStillClosed = !isReady && !isOpened && other !== null;
+  return t(isStillClosed ? "letters.opensOn" : "letters.forDay", { day: formatLongDay(day, locale) });
 }
 
 type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo";

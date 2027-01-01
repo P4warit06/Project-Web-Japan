@@ -1,6 +1,7 @@
 // The chat's safety rule. A miss here is the worst bug this app can have, so the examples are
 // written the way people really type: no spaces, extra letters, capitals, curly quotes.
 import { describe, expect, it } from "vitest";
+import { MAX_LETTER_LENGTH } from "@/features/letters/types";
 import { crisisReply, detectCrisis } from "@/lib/security/crisis";
 import { HELPLINES, helplinesIn } from "@/lib/security/helplines";
 import { LOCALES } from "@/lib/i18n/config";
@@ -51,8 +52,9 @@ describe("detectCrisis", () => {
     expect(detectCrisis("he hit me and I want to die")).toBe("self_harm");
   });
 
-  it("stays fast on the longest allowed message", () => {
-    const nasty = ["he ", "my boyfriend has been just always ", "don't want to ", "อยาก", " "].map((s) => s.repeat(2000).slice(0, 2000));
+  it("stays fast on the longest allowed letter", () => {
+    const nasty = ["he ", "my boyfriend has been just always ", "don't want to ", "อยาก", "ตาย ", " "]
+      .map((s) => s.repeat(MAX_LETTER_LENGTH).slice(0, MAX_LETTER_LENGTH));
     const start = performance.now();
     for (const text of nasty) detectCrisis(text);
     expect(performance.now() - start).toBeLessThan(500);
@@ -78,6 +80,16 @@ describe("crisisReply", () => {
     expect(line).toContain("LINE");
     expect(line).not.toMatch(/[{}]|undefined/);
     expect(phonesIn(line)).toEqual(phonesIn(app));
+  });
+
+  it.each(LOCALES)("says in a letter that it is saved and that nobody was told, with the same numbers (%s)", (locale) => {
+    for (const kind of ["self_harm", "danger"] as const) {
+      const [chat, letter] = [crisisReply(kind, locale), crisisReply(kind, locale, "letter")];
+      expect(letter).toMatch(locale === "th" ? /บันทึกจดหมายแล้ว และไม่ได้บอกใคร/ : /Your letter is saved, and nobody else has been told\./);
+      expect(chat).not.toMatch(/letter|จดหมาย/i);
+      expect(letter).not.toMatch(/[{}]|undefined|chat|แชท/i);
+      expect(phonesIn(letter)).toEqual(phonesIn(chat));
+    }
   });
 
   it("offers several numbers in both languages", () => {

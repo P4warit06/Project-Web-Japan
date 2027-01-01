@@ -1,41 +1,6 @@
 import type { ChatMessageDTO } from "@/features/chat/types";
-import { helplinesIn, type Helpline } from "@/lib/security/helplines";
 import type { TFunction } from "@/lib/i18n";
-import { buttonClass } from "@/components/ui/button";
-
-function CallButton({ line, main, t }: { line: Helpline; main?: boolean; t: TFunction }) {
-  return (
-    <a href={`tel:${line.phone}`} className={buttonClass(main ? "primary" : "secondary")}>
-      {t("chat.safety.call", { phone: line.phone, line: t(`chat.line.${line.key}`) })}
-    </a>
-  );
-}
-
-/** The fixed safety message, set apart from the bot's lines. The most important number comes
- *  before the text, so on a small phone it is on screen without scrolling. */
-function SafetyCard({ content, t }: { content: string; t: TFunction }) {
-  const [first, ...rest] = helplinesIn(content);
-  return (
-    <li className="rounded-[var(--radius-sheet)] border-2 border-accent bg-surface p-5">
-      <p className="text-lg font-semibold">{t("chat.safety.title")}</p>
-      {first && (
-        <p className="mt-2 mb-4">
-          <CallButton line={first} main t={t} />
-        </p>
-      )}
-      <p className="user-text">{content}</p>
-      {rest.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {rest.map((line) => (
-            <li key={line.key}>
-              <CallButton line={line} t={t} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
+import { SafetyCard } from "@/components/safety/safety-card";
 
 function MyLine({ content, t }: { content: string; t: TFunction }) {
   return (
@@ -73,7 +38,13 @@ export function ChatMessages({
   return (
     <ol className="flex flex-col gap-5">
       {messages.map(({ id, role, content }) => {
-        if (role === "system") return <SafetyCard key={id} content={content} t={t} />;
+        if (role === "system") {
+          return (
+            <li key={id}>
+              <SafetyCard content={content} t={t} />
+            </li>
+          );
+        }
         return role === "user" ? <MyLine key={id} content={content} t={t} /> : <BotLine key={id} content={content} t={t} />;
       })}
       {writing && <BotLine content={writing} unfinished t={t} />}

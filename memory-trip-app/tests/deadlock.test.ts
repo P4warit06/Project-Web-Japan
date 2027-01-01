@@ -3,6 +3,8 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { allowMemoryFor } from "@/features/ai-memory/core";
 import { addBudgetItemFor, addPaybackFor } from "@/features/budget/core";
+import { addDays } from "@/features/dashboard/days";
+import { createLetterFor, deleteLetterFor, openLetterFor } from "@/features/letters/core";
 import { createMediaFor, deleteMediaFor, setTripCoverFor } from "@/features/media/core";
 import { MediaError } from "@/features/media/errors";
 import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor } from "@/features/media/tidy";
@@ -13,6 +15,7 @@ import { deleteTripFor } from "@/features/trips/core";
 import { createPlanItemFor } from "@/features/plan/core";
 import { createWishFor, deleteWishFor, setWishHeartFor, takeWishFor, updateWishFor } from "@/features/wishes/core";
 import { createPrismaClient, type Db } from "@/lib/db-client";
+import { todayIn } from "@/lib/time-zone";
 import { addPartner, resetDb, seedCouple, testDb } from "./support/db";
 import { makeJpeg } from "./support/images";
 
@@ -45,7 +48,11 @@ async function book() {
     })),
   });
   const wish = await db.wish.create({ data: { coupleSpaceId, addedById: alex.userId, name: "w", hearts: { create: { userId: alex.userId } } } });
-  return { ...a, coupleSpaceId, alex, sam, wish, photo: photoOf(coupleSpaceId, 0) };
+  const day = new Date("2020-01-01");
+  const letter = await db.letter.create({
+    data: { coupleSpaceId, authorId: alex.userId, recipientId: sam.userId, content: "l", writtenOn: day, opensOn: day, opensAt: day },
+  });
+  return { ...a, coupleSpaceId, alex, sam, wish, letter, photo: photoOf(coupleSpaceId, 0) };
 }
 type Book = Awaited<ReturnType<typeof book>>;
 
@@ -57,6 +64,7 @@ const ticked = (b: Book) => {
 const words = { title: "t", content: "c", happenedAt: new Date(), mood: null, tags: ["new", "food"] };
 const place = { name: "p", address: null, note: null, latitude: null, longitude: null };
 const meal = { name: "n", category: "food", currency: "JPY", planned: null, spent: 1 } as const;
+const forTomorrow = { content: "l", day: addDays(todayIn("UTC"), 1) };
 const file = await makeJpeg(8, 8);
 const nowhere = { put: async () => {}, get: async () => null, delete: async () => {} };
 const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
@@ -88,6 +96,9 @@ const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "deletes the wish": (b, by = second) => deleteWishFor(by, b.coupleSpaceId, b.wish.id),
   "names the wish in the plan": (b, by = second) =>
     createPlanItemFor(by, b.coupleSpaceId, b.trip.id, { title: "t", note: null, day: null, startsAt: null, placeId: b.wish.id }),
+  "writes a letter": (b, by = second) => createLetterFor(by, b.sam, b.alex.userId, forTomorrow, { timeZone: "UTC" }),
+  "opens the letter": (b, by = second) => openLetterFor(by, b.sam, b.letter.id),
+  "takes the letter back": (b, by = second) => deleteLetterFor(by, b.alex, b.letter.id),
 };
 const isDeadlock = (r: PromiseSettledResult<unknown>) =>
   r.status === "rejected" && /deadlock|40P01|P2034/i.test(`${(r.reason as { code?: string }).code} ${r.reason}`);

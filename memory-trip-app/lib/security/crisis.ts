@@ -10,8 +10,8 @@ import { createT } from "@/lib/i18n";
 import { HELPLINES } from "./helplines";
 
 export type CrisisKind = "self_harm" | "danger";
-/** Where the person is writing. How to remove the chat from the phone differs. */
-export type ChatPlace = "app" | "line";
+/** Where the person is writing. How to remove it from the phone differs, and a letter was written to somebody else. */
+export type ChatPlace = "app" | "line" | "letter";
 
 /** One spelling for matching: full-width letters, curly quotes, hidden characters and capitals removed. */
 function normalize(text: string): string {
@@ -138,6 +138,6 @@ export function detectCrisis(text: string): CrisisKind | null {
 /** The fixed answer. Plain text with the numbers inside, so it also works where there are no buttons (LINE). */
 export function crisisReply(kind: CrisisKind, locale: Locale, place: ChatPlace = "app"): string {
   const t = createT(locale);
-  if (kind === "self_harm") return t("chat.safety.selfHarm", HELPLINES);
+  if (kind === "self_harm") return t("chat.safety.selfHarm", { ...HELPLINES, told: t(`chat.safety.told.${place === "letter" ? "letter" : "chat"}`) });
   return t("chat.safety.danger", { ...HELPLINES, hide: t(`chat.safety.hide.${place}`) });
 }

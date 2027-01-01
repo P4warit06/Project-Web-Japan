@@ -47,6 +47,16 @@ const upload = async (actor: Actor, tripId = s.a.trip.id) =>
   createMediaFor(db, storage, actor, { tripId, memoryId: null, file: await makeJpeg(64, 48) });
 const chat = (actor: Actor, content: string) =>
   db.chatSession.create({ data: { ...actor, messages: { create: { role: "user", content } } } });
+/** One that waits and one that was opened, in both directions. */
+const fourLetters = () => {
+  const day = new Date("2020-01-01");
+  const both = [[owner, partner], [partner, owner]] as const;
+  return db.letter.createMany({
+    data: both.flatMap(([from, to]) => [null, day].map((openedAt) => ({
+      coupleSpaceId: from.coupleSpaceId, authorId: from.userId, recipientId: to.userId, content: "c", writtenOn: day, opensOn: day, opensAt: day, openedAt,
+    }))),
+  });
+};
 const members = () => db.coupleMember.findMany({ where: { coupleSpaceId: owner.coupleSpaceId }, select: { userId: true, role: true } });
 const actions = async () => (await db.auditLog.findMany({ orderBy: { createdAt: "asc" } })).map((line) => [line.action, line.userId]);
 const bookOf = (actor: Actor) => db.coupleSpace.findUnique({ where: { id: actor.coupleSpaceId } });
@@ -67,6 +77,7 @@ const rowsLeft = async () => {
     db.payback.count({ where: { tripId: s.a.trip.id } }),
     db.wish.count({ where: { coupleSpaceId } }),
     db.wishHeart.count({ where: { userId: { in: [owner.userId, partner.userId] } } }),
+    db.letter.count({ where: { coupleSpaceId } }),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
 };
@@ -119,7 +130,7 @@ describe("leaving", () => {
   });
 
   it("deletes the whole book when nobody else is there, and nothing of another book", async () => {
-    await upload(owner);
+    await Promise.all([upload(owner), fourLetters()]);
     await leaveBookFor(db, partner, STAYS);
     const other = await upload(stranger, s.b.trip.id);
     expect(await leaveBookFor(db, owner, ALONE)).toBe("book-deleted");
@@ -162,7 +173,7 @@ describe("leaving", () => {
 
 describe("deleting the book needs both", () => {
   it("one asks, the other agrees: everything is gone, for both, and only in this book", async () => {
-    await Promise.all([chat(owner, "a"), chat(partner, "b"), upload(owner), upload(partner)]);
+    await Promise.all([chat(owner, "a"), chat(partner, "b"), upload(owner), upload(partner), fourLetters()]);
     await db.payback.create({ data: { tripId: s.a.trip.id, fromId: partner.userId, currency: "JPY", amount: 1 } });
     await upload(stranger, s.b.trip.id);
     await requestBookDeletionFor(db, owner);
@@ -294,6 +305,7 @@ describe("deleting the book needs both", () => {
 describe("SECURITY: someone who is not in the book changes nothing in it", () => {
   it("not even with its id", async () => {
     const intruder = { coupleSpaceId: owner.coupleSpaceId, userId: stranger.userId };
+    await fourLetters();
     await requestBookDeletionFor(db, intruder);
     expect((await bookOf(owner))?.deletionRequestedById).toBeNull();
     await requestBookDeletionFor(db, owner);
@@ -303,5 +315,6 @@ describe("SECURITY: someone who is not in the book changes nothing in it", () =>
     expect(await leaveBookFor(db, intruder, { alone: false, deleteMyPhotos: true })).toBe("left"); // of nothing
     expect(await members()).toHaveLength(2);
     expect(await db.user.count({ where: { id: stranger.userId } })).toBe(1);
+    expect(await db.letter.count()).toBe(4);
   });
 });

@@ -1,7 +1,9 @@
 // What a person can take along: everything that belongs to both, and what belongs to them alone.
-// The partner's chat and chatbot permissions are never read here, and nothing says that they exist.
+// The partner's chat and chatbot permissions are never read here, and nothing says that they exist. The same goes for
+// a letter that waits for this person: it is not theirs yet.
 import type { Actor } from "@/features/audit/core";
 import type { Person } from "@/features/auth/types";
+import { letterSelect, readableBy, toLetterDTO } from "@/features/letters/core";
 import { toVoices, voicesSelect } from "@/features/memories/core";
 import { toWishDTO, wishSelect } from "@/features/wishes/core";
 import type { Db } from "@/lib/db-client";
@@ -17,7 +19,7 @@ export type ExportedBook = Awaited<ReturnType<typeof readBookFor>>;
 export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
   const person = { select: { id: true, displayName: true } } as const;
-  const [book, tripRows, photoRows, wishRows, chat, allowed] = await db.$transaction(
+  const [book, tripRows, photoRows, wishRows, letterRows, chat, allowed] = await db.$transaction(
     [
       db.coupleSpace.findUniqueOrThrow({
         where: { id: coupleSpaceId },
@@ -51,6 +53,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
         select: { seq: true, tripId: true, memoryEntryId: true, storageKey: true, takenAt: true, createdAt: true, width: true, height: true },
       }),
       db.wish.findMany({ where: { coupleSpaceId }, orderBy: oldestFirst, select: wishSelect }),
+      db.letter.findMany({ where: { coupleSpaceId, ...readableBy(userId) }, orderBy: [{ opensOn: "asc" }, { id: "asc" }], select: letterSelect }),
       db.chatSession.findUnique({
         where: { coupleSpaceId_userId: { coupleSpaceId, userId } },
         select: { memoryEnabled: true, messages: { orderBy: { seq: "asc" }, select: { role: true, content: true, createdAt: true } } },
@@ -96,6 +99,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     trips,
     photos: trips.flatMap((trip) => trip.photos),
     wishes: wishRows.map(toWishDTO),
+    letters: letterRows.map((row) => toLetterDTO(row, userId)),
     chat: chat?.messages ?? [],
     chatbot: {
       mayUseMemories: chat?.memoryEnabled ?? true, // the default in schema.prisma

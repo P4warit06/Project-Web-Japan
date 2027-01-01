@@ -3,15 +3,19 @@ import Link from "next/link";
 import { getCurrentUser } from "@/features/auth/dal";
 import { getDashboard } from "@/features/dashboard/service";
 import { getBookPeople } from "@/features/invite/service";
+import { openLetterAction } from "@/features/letters/actions";
+import { getNextLetter } from "@/features/letters/service";
 import { getBookState } from "@/features/privacy/service";
 import { getT } from "@/lib/i18n/server";
 import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
+import { LetterForYou } from "@/components/home/letter-for-you";
 import { MemoryDaySection } from "@/components/home/memory-day";
 import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
+import { RefreshOnReturn } from "@/components/ui/refresh-on-return";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { DeletionNotice } from "@/components/privacy/deletion-notice";
 import { SearchLink } from "@/components/search/search-link";
@@ -26,18 +30,20 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function DashboardPage() {
   // Everything at once: a notice that asked for itself would start only when the rest is there.
-  const [{ t, locale }, user, data, people, book] = await Promise.all([
+  const [{ t, locale }, user, data, people, book, letter] = await Promise.all([
     getT(),
     getCurrentUser(),
     getDashboard(),
     getBookPeople(),
     getBookState(),
+    getNextLetter(),
   ]);
   const addMemoryHref = data.memoryTripId ? `/memories/new?trip=${encodeURIComponent(data.memoryTripId)}` : "/trips/new";
   const isEmpty = data.counts.trips === 0;
 
   return (
     <>
+      <RefreshOnReturn />
       <PartnerNotice people={people} t={t} />
       <DeletionNotice book={book} t={t} />
       <div>
@@ -67,7 +73,8 @@ export default async function DashboardPage() {
                 memories: countLabel(t, locale, "memories", data.counts.memories),
               })}
         </p>
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+        {/* Two by two on a phone. With very large letters one below the other, so that no word breaks. */}
+        <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(9.5rem,100%),1fr))] gap-3 sm:flex">
           {!isEmpty && (
             <LinkButton href="/trips/new" variant="secondary">
               {t("trips.new")}
@@ -76,10 +83,14 @@ export default async function DashboardPage() {
           <LinkButton href="/chat" variant="secondary">
             {t("chat.open")}
           </LinkButton>
+          <LinkButton href="/letters" variant="secondary">
+            {t("letters.title")}
+          </LinkButton>
           {!isEmpty && <SearchLink t={t} />}
         </div>
       </header>
 
+      {letter && <LetterForYou letter={letter} t={t} locale={locale} open={openLetterAction} />}
       {isEmpty ? (
         <EmptyState
           title={t("trips.empty.title")}
@@ -91,7 +102,7 @@ export default async function DashboardPage() {
           {data.tripDays && <TripCountdown trip={data.tripDays} t={t} />}
           {data.memoryDay && <MemoryDaySection day={data.memoryDay} t={t} locale={locale} />}
           <section aria-labelledby="latest-trips">
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3">
               <h2 id="latest-trips" className="text-lg font-semibold">
                 {t("dashboard.latestTrips")}
               </h2>
@@ -102,7 +113,7 @@ export default async function DashboardPage() {
             <TripRouteList trips={data.latestTrips} t={t} locale={locale} />
           </section>
           <section aria-labelledby="recent-memories">
-            <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3">
               <h2 id="recent-memories" className="text-lg font-semibold">
                 {t("dashboard.recentMemories")}
               </h2>

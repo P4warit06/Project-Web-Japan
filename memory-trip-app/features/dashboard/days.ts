@@ -9,11 +9,12 @@ const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (day: string, days: number) => dayOf(Date.parse(day) + days * DAY);
 export const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY;
 
-/** The same day in an earlier year. 29 February becomes 1 March in a year that does not have it. */
-export function yearsEarlier(day: string, years: number): string {
+/** The same day in another year. 29 February becomes 1 March in a year that does not have it. */
+export function addYears(day: string, years: number): string {
   const [y, m, d] = day.split("-").map(Number);
-  return dayOf(Date.UTC(y - years, m - 1, d));
+  return dayOf(Date.UTC(y + years, m - 1, d));
 }
+export const yearsEarlier = (day: string, years: number) => addYears(day, -years);
 
 // ---- memories of earlier years ------------------------------------------------
 

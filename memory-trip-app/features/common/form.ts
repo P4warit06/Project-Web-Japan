@@ -117,6 +117,13 @@ export function parseFloatingDate(value: string): Date | null {
   return ok ? date : null;
 }
 
+/** A day as a date field sends it: "YYYY-MM-DD". It stays text. */
+export const requiredDay = z
+  .string()
+  .trim()
+  .min(1)
+  .refine((v) => v.length === 10 && parseFloatingDate(v) !== null, "errors.invalid");
+
 export const requiredDate = z
   .string()
   .trim()

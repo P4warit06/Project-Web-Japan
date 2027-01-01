@@ -37,6 +37,8 @@ model User {
   memorySides    MemorySide[]
   wishes         Wish[]
   wishHearts     WishHeart[]
+  lettersFrom    Letter[]       @relation("LettersFrom")
+  lettersTo      Letter[]       @relation("LettersTo")
 }
 
 model CoupleSpace {
@@ -56,6 +58,7 @@ model CoupleSpace {
   invites               Invite[]
   auditLogs             AuditLog[]
   wishes                Wish[]
+  letters               Letter[]
 }
 
 model CoupleMember {
@@ -341,6 +344,33 @@ model MediaAsset {
 model FileDeletion {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+// A letter from one of the two to the other, for a day still to come (M20). Until it is opened it belongs to the one
+// who wrote it, and its words are read from here for nobody else (features/letters/core.ts). Once opened, it belongs
+// to the one who got it. It is private like the chat, so nothing about it is in the audit log.
+model Letter {
+  id            String      @id @default(cuid())
+  coupleSpaceId String
+  // Null after that person has left the book. Only letters that were opened stay then.
+  authorId      String?
+  // Null after that person has left the book. Then it never opens, not for a new partner either.
+  recipientId   String?
+  content       String
+  // The date of the letter and the day it is for, both as midnight UTC like Trip.startDate. This is what people read.
+  writtenOn     DateTime
+  opensOn       DateTime
+  // The moment when that day begins where the writer was. Only this one decides, by the clock of the server. A CHECK
+  // in the migration makes sure that openedAt is never earlier.
+  opensAt       DateTime
+  openedAt      DateTime?
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  author        User?       @relation("LettersFrom", fields: [authorId], references: [id], onDelete: SetNull)
+  recipient     User?       @relation("LettersTo", fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([coupleSpaceId])
+  @@index([authorId, opensAt])
+  @@index([recipientId, opensAt])
 }
 
 // The chat between ONE person and the bot. It belongs to that person, not to the couple:

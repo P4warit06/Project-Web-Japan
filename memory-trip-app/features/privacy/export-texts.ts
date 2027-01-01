@@ -1,6 +1,6 @@
-// The three text files in the ZIP. Every field is named here one by one, so ids and storage keys
+// The text files in the ZIP. Every field is named here one by one, so ids and storage keys
 // stay out.
-import { formatClock, formatDate, formatDateTime, formatMoney, formatTripEnds, whoPaid } from "@/components/format";
+import { formatClock, formatDate, formatDateTime, formatLongDay, formatMoney, formatTripEnds, letterDay, letterTitle, whoPaid } from "@/components/format";
 import { BUDGET_CATEGORIES, type Currency } from "@/features/budget/types";
 import { FULL_MAX_SIDE } from "@/features/media/image";
 import { MOODS } from "@/features/memories/types";
@@ -75,6 +75,11 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
     onlyYours: {
       chat: book.chat.map(({ role, content, createdAt }) => ({ from: speaker[role] ?? role, text: content, at: createdAt.toISOString() })),
       chatbot: book.chatbot,
+      letters: book.letters.map(({ isMine, other, writtenOn, day: opensOn, isOpened, content }) => ({
+        from: isMine ? book.me : other,
+        to: isMine ? other : book.me,
+        writtenOn, opensOn, opened: isOpened, text: content,
+      })),
     },
   };
   return JSON.stringify(data, null, 2);
@@ -84,6 +89,15 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
 export function memoriesText(book: ExportedBook, language: Language): string {
   const trips = book.trips.map((trip) => tripText(trip, language));
   return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips, wishesText(book, language)])}\n`;
+}
+
+/** The letters this person wrote or has opened. In a file of their own, because memories.txt is for both. */
+export function lettersText({ letters }: ExportedBook, { t, locale }: Language): string {
+  const texts = letters.map((letter) => {
+    const dates = [t("letters.writtenOn", { day: formatLongDay(letter.writtenOn, locale) }), letterDay(t, letter, locale)];
+    return joined([titled(letterTitle(t, letter), dates.join("\n")), letter.content]);
+  });
+  return `${UTF8_MARK}${joined(texts)}\n`;
 }
 
 const titled = (title: string, details?: string) => joined(["=".repeat(40), title, details], "\n");

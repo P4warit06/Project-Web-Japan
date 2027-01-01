@@ -6,6 +6,7 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { deletePhotoRows } from "@/features/media/files";
+import { deleteLettersOf } from "@/features/letters/core";
 import type { Db } from "@/lib/db-client";
 import { holdBookAlone } from "@/lib/db-lock";
 import type { BookState, PhotoTotals } from "./types";
@@ -78,6 +79,7 @@ export async function leaveBookFor(
 
     if (choice.deleteMyPhotos) await deletePhotoRows(tx, { coupleSpaceId, uploadedById: userId });
     await forgetWhoPaid(tx, coupleSpaceId);
+    await deleteLettersOf(tx, { coupleSpaceId, userId });
     // Chat, chatbot permissions, LINE link and membership go with the person (database cascade).
     await tx.user.delete({ where: { id: userId } });
     await tx.coupleMember.update({ where: { userId: partnerId }, data: { role: "owner" } });

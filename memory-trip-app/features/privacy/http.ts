@@ -14,7 +14,7 @@ import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
 import { readBookFor, type ExportedBook } from "./export-data";
 import { blockOf, blocksFor, PHOTOS_PER_PART, type Part } from "./export-parts";
-import { dataJson, memoriesText, readmeText } from "./export-texts";
+import { dataJson, lettersText, memoriesText, readmeText } from "./export-texts";
 import { dataPage } from "./types";
 
 export type ExportDeps = {
@@ -77,6 +77,7 @@ async function* zipFiles(book: ExportedBook, photos: ExportedBook["photos"], abo
   const language = { t: createT(locale), locale };
   yield { name: "data.json", lastModified, input: dataJson(book, lastModified) };
   yield { name: "memories.txt", lastModified, input: memoriesText(book, language) };
+  if (book.letters.length > 0) yield { name: "letters.txt", lastModified, input: lettersText(book, language) };
 
   const missing: string[] = [];
   for (const photo of photos) {
