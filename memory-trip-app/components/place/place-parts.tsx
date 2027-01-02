@@ -1,14 +1,13 @@
-// What a place of a trip and a wish look like alike.
+// What a place of a trip, a wish and a booking look like alike.
 import Link from "next/link";
 import type { PlaceDetails } from "@/features/places/types";
 import type { TFunction } from "@/lib/i18n";
 import { mapsHref } from "@/components/format";
 import { ExternalIcon } from "@/components/ui/icons";
-
-type Props = { place: PlaceDetails; t: TFunction };
+import { LineHead } from "@/components/ui/line-head";
 
 /** What is written below the name. */
-export function PlaceText({ place }: Pick<Props, "place">) {
+export function PlaceText({ place }: { place: Pick<PlaceDetails, "address" | "note"> }) {
   return (
     <>
       {place.address && <p className="text-[0.9375rem] text-soft [overflow-wrap:anywhere]">{place.address}</p>}
@@ -17,7 +16,7 @@ export function PlaceText({ place }: Pick<Props, "place">) {
   );
 }
 
-export function MapLink({ place, t }: Props) {
+export function MapLink({ place, t }: { place: Parameters<typeof mapsHref>[0]; t: TFunction }) {
   return (
     <a
       href={mapsHref(place)}
@@ -31,32 +30,6 @@ export function MapLink({ place, t }: Props) {
   );
 }
 
-/** The name, and the way to change it. Where large text leaves no room next to the name, the link goes below it. */
-export function PlaceHead({
-  place,
-  t,
-  headingLevel,
-  editHref,
-  children,
-}: Props & { headingLevel: 2 | 3; editHref: string; children?: React.ReactNode }) {
-  const Heading = `h${headingLevel}` as "h2" | "h3";
-  return (
-    <div className="flex flex-wrap items-start gap-x-3">
-      <div className="min-w-0 flex-[1_1_8rem]">
-        <Heading className="voice text-lg leading-[1.4] font-semibold [overflow-wrap:anywhere]">{place.name}</Heading>
-        {children}
-      </div>
-      <Link
-        href={editHref}
-        className="-mt-1 -mr-2 inline-flex min-h-11 shrink-0 items-center rounded px-3 text-accent hover:bg-surface-2"
-        aria-label={`${t("common.edit")}: ${place.name}`}
-      >
-        {t("common.edit")}
-      </Link>
-    </div>
-  );
-}
-
 /** One line of a list. */
 export function PlaceRow({
   place,
@@ -64,7 +37,9 @@ export function PlaceRow({
   headingLevel,
   belongsTo,
   editHref,
-}: Props & {
+}: {
+  place: PlaceDetails;
+  t: TFunction;
   headingLevel: 2 | 3;
   /** Where it is from, if the page does not say so. */
   belongsTo?: { href: string; label: string };
@@ -72,7 +47,7 @@ export function PlaceRow({
 }) {
   return (
     <li className="border-b border-rule py-4">
-      <PlaceHead place={place} t={t} headingLevel={headingLevel} editHref={editHref}>
+      <LineHead name={place.name} t={t} headingLevel={headingLevel} editHref={editHref}>
         {belongsTo && (
           <Link
             href={belongsTo.href}
@@ -81,7 +56,7 @@ export function PlaceRow({
             {belongsTo.label}
           </Link>
         )}
-      </PlaceHead>
+      </LineHead>
       <PlaceText place={place} />
       <div className="-mb-2 mt-1">
         <MapLink place={place} t={t} />

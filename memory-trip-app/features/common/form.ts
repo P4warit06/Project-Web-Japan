@@ -14,7 +14,7 @@ function issueKey(issue: z.core.$ZodIssue): string {
   }
   if (issue.code === "too_big") return "errors.tooLong";
   if (issue.code === "too_small") return "errors.required";
-  if (issue.code === "invalid_type" && issue.input === undefined) {
+  if ((issue.code === "invalid_type" || issue.code === "invalid_value") && issue.input === undefined) {
     return "errors.required";
   }
   return "errors.invalid";

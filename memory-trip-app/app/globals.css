@@ -2,7 +2,7 @@
 
 /* ------------------------------------------------------------------
    Memory Trip tokens. Light is default; dark follows the system. Paper is always light: what gets
-   printed, and the preview of the trip book.
+   printed, the preview of the trip book, and a ticket for a scanner.
    "Line" colours are for graphics only (rails, rings), one per trip.
 ------------------------------------------------------------------- */
 /* Palette, after the look of ellipsus.com (see docs/DESIGN-DIRECTION.md): warm off-white paper,
@@ -10,7 +10,8 @@
    big display text and the two cursors, deep for links and focus so it stays readable.
    Photos are printed on white with the orange date imprint of a film camera. */
 :root,
-.book {
+.book,
+dialog.ticket {
   --paper: #f4f4f1;
   --surface: #fbfbf9;
   --surface-2: #e6e6e2; /* the light grey band */
@@ -579,6 +580,24 @@ h3 {
       border-radius: var(--radius-sheet);
       padding-bottom: 1.5rem;
     }
+  }
+
+  /* ---------- A ticket for a scanner: the whole screen, white ---------- */
+  dialog.ticket {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #fff;
+    color: var(--ink);
+    color-scheme: light;
+  }
+  dialog.ticket[open] {
+    display: flex;
+    flex-direction: column;
   }
 }
 

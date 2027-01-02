@@ -5,6 +5,7 @@ import { Routes, type Route } from "./router";
 import { demoText } from "./strings";
 import { NotFound, useView } from "./view";
 import { BinPage } from "./pages/bin";
+import { BookingsPage, EditBookingPage, NewBookingPage } from "./pages/bookings";
 import { BudgetPage } from "./pages/budget";
 import { BookPage } from "./pages/book";
 import { ChatPage } from "./pages/chat";
@@ -28,6 +29,9 @@ const routes: Route[] = [
   { path: "/trips/:tripId/edit", render: (p) => <EditTripPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/photos", render: (p) => <TidyPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/plan", render: (p) => <PlanPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/bookings", render: (p) => <BookingsPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/bookings/new", render: (p) => <NewBookingPage tripId={p.tripId} /> },
+  { path: "/trips/:tripId/bookings/:bookingId/edit", render: (p) => <EditBookingPage tripId={p.tripId} bookingId={p.bookingId} /> },
   { path: "/trips/:tripId/packing", render: (p) => <PackingPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/budget", render: (p) => <BudgetPage tripId={p.tripId} /> },
   { path: "/trips/:tripId/book", render: (p) => <BookPage tripId={p.tripId} /> },

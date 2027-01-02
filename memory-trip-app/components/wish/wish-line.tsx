@@ -5,8 +5,9 @@ import type { WishDTO } from "@/features/wishes/types";
 import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { whoWants } from "@/components/format";
-import { MapLink, PlaceHead, PlaceText } from "@/components/place/place-parts";
+import { MapLink, PlaceText } from "@/components/place/place-parts";
 import { HeartIcon } from "@/components/ui/icons";
+import { LineHead } from "@/components/ui/line-head";
 import { firstError, useRefocus, useSave } from "@/components/ui/use-save";
 import { TakeForm, type TripChoice } from "./take-form";
 import type { WishActions } from "./wish-list";
@@ -64,7 +65,7 @@ export function WishLine({
         </button>
       </form>
       <div className="min-w-0">
-        <PlaceHead place={wish} t={t} headingLevel={2} editHref={`/places/wishes/${wish.id}/edit`} />
+        <LineHead name={wish.name} t={t} headingLevel={2} editHref={`/places/wishes/${wish.id}/edit`} />
         <PlaceText place={wish} />
         {who && <p className="mt-1 text-[0.9375rem] text-soft [overflow-wrap:anywhere]">{who}</p>}
         {error && (

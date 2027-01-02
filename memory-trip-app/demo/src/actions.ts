@@ -3,6 +3,8 @@
 import { emptySchema, entrySchema } from "@/features/bin/schema";
 import { BIN_PROBLEMS, type BinProblem, type BringBackState } from "@/features/bin/types";
 import { withBinned } from "@/features/bin/urls";
+import { createBookingSchema, idSchema as bookingIdSchema, updateBookingSchema } from "@/features/bookings/schema";
+import { bookingHref, bookingsHref } from "@/features/bookings/urls";
 import * as budgetForms from "@/features/budget/schema";
 import { BUDGET_PROBLEMS, type BudgetProblem } from "@/features/budget/types";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
@@ -151,6 +153,31 @@ export async function deleteMemoryAction(formData: FormData): Promise<void> {
   const s = stamp();
   const deleted = parsed.ok ? bin.deleteMemory(demoStore.get(), parsed.data.id, s) : null;
   finishDeletion(deleted?.state ?? null, s, deleted ? `/trips/${deleted.tripId}` : "/trips");
+}
+
+export async function createBookingAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(createBookingSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { tripId, ...input } = parsed.data;
+  const s = stamp();
+  const next = data.createBooking(demoStore.get(), tripId, input, s);
+  if (typeof next === "string") return { ok: false, formError: next, values: rawFormValues(formData) };
+  return finish(next, bookingHref(tripId, s.id));
+}
+
+export async function updateBookingAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(updateBookingSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { id, ...input } = parsed.data;
+  const result = data.updateBooking(demoStore.get(), id, input);
+  return finish(result?.state ?? null, bookingHref(result?.tripId ?? "", id));
+}
+
+export async function deleteBookingAction(formData: FormData): Promise<void> {
+  const parsed = parseForm(bookingIdSchema, formData);
+  const s = stamp();
+  const deleted = parsed.ok ? bin.deleteBooking(demoStore.get(), parsed.data.id, s) : null;
+  finishDeletion(deleted?.state ?? null, s, deleted ? bookingsHref(deleted.tripId) : "/trips");
 }
 
 /** Saves the plan without leaving the page. `next` may also be the reason why a line can not be saved. */

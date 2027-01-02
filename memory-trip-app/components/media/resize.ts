@@ -1,8 +1,8 @@
-// Browser-side photo shrinking. Runs before upload so every request stays far below the
+// Browser-side shrinking of photos and pictures of tickets. Runs before upload so every request stays far below the
 // 4 MB server limit (Vercel rejects larger bodies). Re-encoding through a canvas also drops
 // EXIF metadata such as GPS location. Pure client code: never import from a Server Component.
+import { longestSide, type PictureKind } from "@/features/media/size";
 
-export const MAX_SIDE = 2048;
 export const TARGET_BYTES = 2.5 * 1024 * 1024;
 const QUALITIES = [0.85, 0.75, 0.65, 0.55];
 
@@ -59,14 +59,14 @@ export function canvasOf({ source, width, height }: Picture, maxSide: number): H
   return canvas;
 }
 
-export async function shrinkPhoto(file: File): Promise<ShrinkResult> {
+export async function shrinkPicture(file: File, kind: PictureKind): Promise<ShrinkResult> {
   if (file.type && !file.type.startsWith("image/")) return { ok: false, error: "errors.unsupportedImage" };
   const drawable = await decode(file);
   if (!drawable || drawable.width === 0 || drawable.height === 0) {
     return { ok: false, error: "errors.unsupportedImage" };
   }
   try {
-    const canvas = canvasOf(drawable, MAX_SIDE);
+    const canvas = canvasOf(drawable, longestSide(kind, drawable.width, drawable.height));
     if (!canvas) return { ok: false, error: "errors.unsupportedImage" };
     for (const q of QUALITIES) {
       const blob = await toJpeg(canvas, q);
