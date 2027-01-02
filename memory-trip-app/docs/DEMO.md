@@ -13,6 +13,7 @@ Address: `https://<your-github-user>.github.io/Project-Web-Japan/` (for this rep
 | Data | sample trips, kept in **your browser** (localStorage) | database |
 | Photos | nine real CC0 photos of Japan attractions from Wikimedia Commons, shipped as small JPEG files (credits: `demo/public/photos/CREDITS.md`); your uploads are shrunk and kept in the browser (about 20 fit) | re-encoded, stored in R2, private |
 | Chat | the same rule-based bot and safety message, running in the browser; history kept in localStorage | same rules on the server, history in the database |
+| Bin | yes, for 30 days, in your browser. If the browser is full, a deletion makes room instead | yes, in the database and R2 |
 | Letters for later | **none** (nobody is there to open one) | yes |
 | Login, couple isolation, rate limits | **none** (nothing to protect: no server, no real data) | yes |
 
@@ -22,7 +23,7 @@ Do not put real personal photos or secrets in the demo. The page is public, and 
 
 ## How it works
 
-- `demo/` is a small Vite app. Its vite config swaps two Next.js imports (`next/link`, `next/navigation`) for tiny stand-ins, so the real components run unchanged.
+- `demo/` is a small Vite app. Its vite config swaps two Next.js imports (`next/link`, `next/navigation`) for tiny stand-ins, so the real components run unchanged. A file that needs the server (the database, `server-only`, Node.js) does not get in: the build stops and names it.
 - Pages use the URL hash (`#/trips/abc`) because GitHub Pages cannot rewrite paths ([hashchange](https://developer.mozilla.org/docs/Web/API/Window/hashchange_event)).
 - `demo/src/data.ts` is the "database" (pure functions, tested in `tests/demo-data.test.ts`); `demo/src/store.ts` saves it to localStorage; `demo/src/fake-api.ts` answers the uploader's `POST /api/media` and the chat's `POST /api/chat/messages` inside the browser.
 - Security: a Content-Security-Policy meta tag (own scripts only, no network requests), `no-referrer`, `noindex`, fonts self-hosted, saved data validated on load, internal-only navigation targets.

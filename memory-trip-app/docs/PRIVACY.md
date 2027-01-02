@@ -1,6 +1,6 @@
 # Your data
 
-For the two people who use this book. It says what is stored, who can see it, how long it stays, and how you get it out or delete it. Checked in December 2026.
+For the two people who use this book. It says what is stored, who can see it, how long it stays, and how you get it out or delete it. Checked in January 2027.
 
 ## In short
 
@@ -10,7 +10,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 - A **letter** to your partner opens on the day you choose, and not before. Until your partner opens it, the app shows its words to you alone.
 - You can download everything, and you can leave at any time without asking.
 - The whole book is deleted only if both of you agree, or when the last person leaves.
-- Deleted means deleted. There is no trash folder.
+- A trip, a memory or a photo that one of you deletes lies in the **bin** for 30 days. Both of you can bring it back, or delete it for good. Everything else is gone at once.
 
 ## What is stored, and where
 
@@ -21,6 +21,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Trips, places, tags, memories and who wrote them, and what the other one adds to a memory | Database |
 | Plans for your trips: what to do on which day, the packing list and who takes what, the budget, who of you paid for what, and money that one of you gave back | Database |
 | Your wish list: the places, who wrote them down, and who of you wants to go there | Database |
+| The bin: trips, memories and photos that one of you has deleted in the last 30 days, with everything that was in them. Not who deleted them | Database, and the photos in the file storage |
 | Your letters: the words, from whom and to whom, the day you wrote it, the day it opens, and when it was opened | Database |
 | Your chat, and which memories the bot may use | Database |
 | When you were told that messages go to an AI company, and for each message whether you knew it | Database |
@@ -38,7 +39,7 @@ There are no ads, and the app has no tracking or statistics about you.
 
 ## Who can see what
 
-**Your partner** sees everything that belongs to both of you. Your partner does not see your chat or what you allow the bot to use, and the app does not show anyone the log. Of a letter that waits, your partner sees your name and the day, and nothing else.
+**Your partner** sees everything that belongs to both of you, also what you put into the bin. Your partner does not see your chat or what you allow the bot to use, and the app does not show anyone the log. Of a letter that waits, your partner sees your name and the day, and nothing else.
 
 **Whoever runs the app** (the person with the passwords for the database and the file storage) could read everything, including both chats and the letters that nobody has opened yet. The app cannot prevent that. The data is encrypted on the disks of [Neon](https://neon.com/docs/security/compliance) and [Cloudflare](https://developers.cloudflare.com/r2/reference/data-security/), but that protects against a stolen disk, not against someone who has the password. If one of you runs the app, talk about it.
 
@@ -56,7 +57,8 @@ There are no ads, and the app has no tracking or statistics about you.
 
 | What | How long |
 |---|---|
-| Trips, plans, places, wishes, memories, photos, letters, chat | Until you delete them |
+| Plans, places, wishes, letters, chat | Until you delete them |
+| Trips, memories, photos | Until you delete them, and then 30 days in the bin, unless one of you deletes them for good there |
 | The log | One year |
 | An invite code, and who has entered it | Until it is used or cancelled, about 7 days at most |
 | Error messages of the app at Vercel. They are written so that they hold no names, texts or photos | [One hour](https://vercel.com/docs/logs/runtime) on the free plan |
@@ -67,9 +69,20 @@ There are no ads, and the app has no tracking or statistics about you.
 
 It answers "who deleted this trip, and when?". It holds the time, the person, the kind of event, and the internal number of the thing. It never holds a title, a text, a file name or an IP address.
 
-These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo (one line for each photo, also when you delete many at once), downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list, a budget or the wish list are not in it, and neither are hearts, what you write as your side, or anything about a letter.
+These events are in it: signing in, making an invite, joining, leaving, deleting a trip, place, memory or photo (one line for each photo, also when you delete many at once), bringing something back from the bin or deleting it for good there, downloading everything, asking to delete the book, and ending that request. Changes to a plan, a packing list, a budget or the wish list are not in it, and neither are hearts, what you write as your side, or anything about a letter.
 
 Two things are **left out on purpose**: clearing your chat, and changing what the bot may use. Nobody should have to explain a line like "chat cleared, 22:31". For the same reason no page of the app shows the log. The app only looks up in it what concerns you both, to tell you that your partner wants to keep the book or has left it. Everything else can only be read by someone with the password for the database.
+
+## The bin
+
+*Settings → Your data → Bin.* After a wrong "yes" nothing is lost: the page that opens next has the button "Bring back", and the bin has it for 30 days.
+
+- **In it:** a trip with everything in it, a memory with the words and hearts of both (its photos stay in the trip), and photos. What was deleted together comes back together.
+- **Not in it:** a place, a wish, a line of the plan, the packing list or the budget, your chat, and letters. They are gone at once. Chat and letters belong to one of you alone, and nobody should find them in a bin.
+- **It comes back just as it was**, at the same address. Only one thing does not: what the chatbot may use. Everybody allows that again for themselves.
+- Both of you see the same bin, and both can bring things back or delete them for good. It does not say who deleted something.
+- While something is in the bin, no other page shows it: not the search, the chatbot, the trip book, a trip you save on your phone or the download.
+- **After 30 days it is gone for good**, by the clock of the server. "Delete for good" and "Empty the bin" do that at once, and nobody can undo it.
 
 ## Letters for later
 
@@ -103,7 +116,7 @@ Two things are **left out on purpose**: clearing your chat, and changing what th
 - `data.json`: the same for computer programs, and **your own** chat and bot settings
 - `README.txt`: how it is arranged, and which photos could not be found, if any
 
-Your partner's chat is not in it, and neither is a letter to you that you have not opened yet. Your own chat and your letters are, so delete `data.json` and `letters.txt` before you give the folder to anyone.
+What lies in the bin is not in it: bring it back first if you want it. Your partner's chat is not in it, and neither is a letter to you that you have not opened yet. Your own chat and your letters are, so delete `data.json` and `letters.txt` before you give the folder to anyone.
 
 - A book with more than 500 photos comes in parts. Download all of them and unpack them into the same folder. If one of you changes something in between, a photo can be in there twice, but none is missing.
 - You can download everything five times an hour.
@@ -114,8 +127,8 @@ Your partner's chat is not in it, and neither is a letter to you that you have n
 
 *Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
 
-- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on the wish list, the letters you have opened, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on.
-- **Stays with your partner:** all trips, plans, places, wishes, memories and photos. The memories and wishes you wrote then have no name, and the packing list no longer says what was yours to take. The lines of the budgets stay, without names, and so do the letters of yours that your partner has opened. A letter to you that you have not opened stays with the one who wrote it. It never opens, also not for somebody who joins the book later. If you want, the photos you added are deleted too.
+- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on the wish list, the letters you have opened, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on. All of this is taken out of the bin too.
+- **Stays with your partner:** all trips, plans, places, wishes, memories and photos, and the bin for the rest of its days. The memories and wishes you wrote then have no name, and the packing list no longer says what was yours to take. The lines of the budgets stay, without names, and so do the letters of yours that your partner has opened. A letter to you that you have not opened stays with the one who wrote it. It never opens, also not for somebody who joins the book later. If you want, the photos you added are deleted too: at once and for good, also those in the bin.
 - If you are the only person in the book, the **whole book** is deleted.
 
 The log then still says that someone left, and when, but no longer who. LINE keeps its own list of the apps you have signed in to. You can remove this app there: [how to do it](https://help.line.me/line/smartphone/?contentId=200001131). Messages with the bot inside LINE stay in LINE until you delete them there.
@@ -127,11 +140,13 @@ This needs both of you.
 1. One of you asks: *Settings → Your data → Leave or delete the book*.
 2. The other one sees the question on the home page and can keep the book or agree. There is no time limit, and no answer means that nothing is deleted.
 3. Until then, the one who asked can take it back. If the other one keeps the book, *Settings* says so for seven days.
-4. If the other one agrees, everything is deleted at once: trips, plans, places, wishes, memories, photos, letters, the log, both chats and both accounts.
+4. If the other one agrees, everything is deleted at once: trips, plans, places, wishes, memories, photos, letters, the bin, the log, both chats and both accounts. None of it goes into the bin.
 
 ## What can remain for a while after a deletion
 
-- **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files. It tries again after the next deletion and once a day, also when nobody is left in the book. The person who runs the app has to switch the daily run on ([`CRON_SECRET`](DEPLOY.md#3-vercel-project)), and can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
+This is about what is gone for good: deleted in the bin, 30 days old, or never in a bin at all.
+
+- **Photo files** are deleted right after the entry in the database. If the file storage does not answer at that moment, the app remembers the files. It tries again after the next deletion and once a day, also when nobody is left in the book. The daily run also deletes what has been in the bin for 30 days. The person who runs the app has to switch the daily run on ([`CRON_SECRET`](DEPLOY.md#3-vercel-project)), and can also start it by hand: `npm run files:cleanup -- --env-file <file with the settings>`. Once deleted, a file [cannot be brought back](https://developers.cloudflare.com/r2/reference/consistency/).
 - **The database** at Neon can be set back to an earlier moment for up to [6 hours](https://neon.com/docs/postgres/backup-restore/history-window) on the free plan (longer on a paid plan). After that, deleted entries are gone there too.
 - **Your browser** can keep photos you have looked at for up to a day. Logging out tells it to throw them away ([how](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data)); clearing the browser data does so in any case.
 - **A trip saved on a phone** is a copy, see [above](#a-trip-saved-on-your-phone).

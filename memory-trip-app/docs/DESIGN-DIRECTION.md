@@ -74,6 +74,14 @@ A table full of small prints. Each has a pencil box in its corner; when it is ti
 - With a keyboard, Enter goes from a photo straight to the buttons, and Escape back to the same photo. Nobody has to walk past 500 photos.
 - What has the focus never hides behind the name of the day or the bar.
 
+## The bin
+
+No picture of a bin anywhere. What you deleted lies there as you would find it in a box: a few prints on top of each other, a little askew, and next to them the name and the days that are left. The prints help to recognise a thing, the words say what it is.
+
+- The way back is the first thing on the page that opens after a deletion, as plain as "Deleted" would be: "In the bin: 12 photos." and a button.
+- Who brings something back stays where they are. A sentence takes the place of the line, so that nothing jumps away under the finger, and "Show" leads to the thing itself.
+- Red is only for what nobody can undo.
+
 ## Letters
 
 A letter has no picture of an envelope, no seal and no paper. It has a postmark with the day it is for. Dashed while it waits, in the active colour on the day you can open it, a plain line once it is open. Below it your words on the bare page, in Taviraj, with room between the lines.
