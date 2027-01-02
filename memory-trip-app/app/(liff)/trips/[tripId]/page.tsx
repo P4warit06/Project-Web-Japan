@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { countBookings } from "@/features/bookings/service";
 import { setPhotoDayAction } from "@/features/media/actions";
 import { deleteTripAction } from "@/features/trips/actions";
 import { getTrip } from "@/features/trips/service";
@@ -35,7 +36,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TripPage({ params, searchParams }: Props) {
   const [{ tripId }, { binned }] = await Promise.all([params, searchParams]);
-  const [{ t, locale }, trip, wishes, today] = await Promise.all([getT(), getTrip(tripId), countWishes(), getToday()]);
+  const [{ t, locale }, trip, wishes, bookings, today] = await Promise.all([
+    getT(),
+    getTrip(tripId),
+    countWishes(),
+    countBookings(tripId),
+    getToday(),
+  ]);
   if (!trip) notFound();
 
   const cover = trip.coverThumbUrl ? trip.media.find((m) => m.thumbUrl === trip.coverThumbUrl) : undefined;
@@ -168,7 +175,7 @@ export default async function TripPage({ params, searchParams }: Props) {
           {t("saved.title")}
         </h2>
         <p className="mb-4 max-w-[36rem] text-soft">{t("saved.hint")}</p>
-        <SavedTrip tripId={trip.id} />
+        <SavedTrip tripId={trip.id} hasBookings={bookings > 0} />
       </section>
 
       <div className="flex flex-col gap-3 border-t border-rule pt-6 sm:flex-row">

@@ -158,7 +158,7 @@ async function main() {
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("A full letter box", () => listLettersFor(db, actor));
     await measure("The next letter, for the home page", () => nextLetterFor(db, actor));
-    await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip));
+    await measure("Rows for the trip on the phone", () => readTripToSaveFor(db, coupleSpaceId, bigTrip, { withBookings: true }));
     await measure("Rows for the download", () => readBookFor(db, actor));
 
     console.log(`\nWhole pages from ${SERVER}:`);

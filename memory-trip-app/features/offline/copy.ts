@@ -1,6 +1,6 @@
 // The saved trip in this browser: keep it, look at it, wipe it. For Client Components only.
 import type { MessageKey } from "@/lib/i18n";
-import { COPY_CACHE, COPY_END, COPY_HEADER, COPY_PATH, isTooOld, unpackCopy, type SavedCopy } from "./types";
+import { COPY_CACHE, COPY_END, COPY_HEADER, COPY_PATH, isTooOld, unpackCopy, WITH_BOOKINGS, type SavedCopy } from "./types";
 
 /** The browser inside LINE has no page to open without internet, even where it could keep one. */
 export const canKeepCopy = (): boolean => "serviceWorker" in navigator && "caches" in window && !/\bLine\//.test(navigator.userAgent);
@@ -41,13 +41,13 @@ async function hasCopy(): Promise<boolean> {
 export type KeepResult = { copy: SavedCopy } | { error: MessageKey };
 
 /** Takes the place of the copy that was there. If anything fails, that one stays. */
-export async function keepCopy(tripId: string): Promise<KeepResult> {
+export async function keepCopy(tripId: string, withBookings = false): Promise<KeepResult> {
   try {
-    const answer = await fetch(`/api/saved-trip/${encodeURIComponent(tripId)}`, { method: "POST" });
+    const answer = await fetch(`/api/saved-trip/${encodeURIComponent(tripId)}?${WITH_BOOKINGS}=${withBookings}`, { method: "POST" });
     const header = answer.headers.get(COPY_HEADER);
     if (!answer.ok || !header) return { error: ((await answer.json()) as { error: MessageKey }).error };
-    const page = await answer.text();
-    if (!page.endsWith(COPY_END)) return { error: "saved.failed" };
+    const page = await answer.blob(); // not as text: with tickets in it that can take a lot of a phone's memory
+    if ((await page.slice(-COPY_END.length).text()) !== COPY_END) return { error: "saved.failed" };
 
     await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
     const cache = await caches.open(COPY_CACHE);

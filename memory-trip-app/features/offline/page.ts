@@ -1,40 +1,60 @@
 // The saved copy of a trip: one HTML page that needs nothing else, no script, no other file, no internet.
-import { countLabel, formatClock, formatDateTime, formatDay, formatTripEnds, tripColorIndex } from "@/components/format";
+import {
+  bookingEnds,
+  bookingKind,
+  countLabel,
+  formatClock,
+  formatDateTime,
+  formatDay,
+  formatTripEnds,
+  stopLabel,
+  tripColorIndex,
+} from "@/components/format";
+import { stopsOf, type Stop } from "@/features/bookings/days";
+import type { BookingDTO } from "@/features/bookings/types";
 import { byDay, byOldest } from "@/features/media/taken-at";
 import type { MediaDTO } from "@/features/media/types";
 import type { MemoryDTO } from "@/features/memories/types";
 import type { PackingListDTO } from "@/features/packing/types";
 import type { PlaceDTO } from "@/features/places/types";
-import { arrangePlan } from "@/features/plan/days";
+import { arrangePlan, tripSpan } from "@/features/plan/days";
 import type { PlanItemDTO } from "@/features/plan/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
-import type { TripToSave } from "./core";
+import type { PictureFile, TripToSave } from "./core";
 import { html, type Html } from "./html";
 import { PAGE_STYLE } from "./style";
 import { COPY_END } from "./types";
 
 export type PageDeps = {
-  /** The small file of a photo, or null if it is gone. */
-  readPhoto: (key: string) => Promise<Buffer | null>;
+  /** The file of a picture, or null if it is gone. */
+  readFile: (key: string) => Promise<Buffer | null>;
   t: TFunction;
   locale: Locale;
   /** For the reader: day and time at which the copy was made. */
   savedAt: string;
 };
 
-/** How many photos are fetched at the same time. One after the other, 200 of them would take too long. */
+/** How many pictures are fetched at the same time. One after the other, 200 of them would take too long. */
 const AT_ONCE = 8;
 
 type Section = { id: string; title: string; body: () => AsyncGenerator<Html> };
 
-/** In pieces, so that the photos of a trip are never all in memory. */
-export async function* savedPage({ trip, plan, packing, files }: TripToSave, { readPhoto, t, locale, savedAt }: PageDeps): AsyncGenerator<string> {
+/** In pieces, so that the pictures of a trip are never all in memory. */
+export async function* savedPage(
+  { trip, plan, packing, bookings, photos: photoFiles, tickets: ticketFiles }: TripToSave,
+  { readFile, t, locale, savedAt }: PageDeps,
+): AsyncGenerator<string> {
   const shown = new Set(trip.memories.map((memory) => memory.id));
   const ofMemory = (id: string) => trip.media.filter((photo) => photo.memoryId === id).sort(byOldest);
   const loose = trip.media.filter((photo) => !photo.memoryId || !shown.has(photo.memoryId)).sort(byOldest);
+  const booked = bookings ?? [];
+  const ticketsIn = booked.flatMap((booking) => booking.tickets).filter(({ id }) => ticketFiles.has(id));
+  const photosIn = [...trip.memories.flatMap(({ id }) => ofMemory(id)), ...loose];
   // In the order in which the page needs them.
-  const pictures = readAhead([...trip.memories.flatMap(({ id }) => ofMemory(id)), ...loose], (photo) => picture(photo, files, readPhoto));
+  const pictures = readAhead([...ticketsIn.map(({ id }) => ticketFiles.get(id)), ...photosIn.map(({ id }) => photoFiles.get(id))], (file) =>
+    picture(file, readFile),
+  );
 
   async function* photos(list: MediaDTO[], title: string): AsyncGenerator<Html> {
     if (list.length === 0) return;
@@ -46,8 +66,24 @@ export async function* savedPage({ trip, plan, packing, files }: TripToSave, { r
     yield html`</ul>`;
   }
 
+  async function* bookingLines(): AsyncGenerator<Html> {
+    if (ticketsIn.length > 0) yield html`<p class="soft small">${t("bookings.ticket.bright")}</p>`;
+    for (const booking of booked) {
+      yield html`<article class="booking" id="${anchorOf(booking)}">${bookingText(booking, t, locale)}`;
+      for (const [i, { id, width, height }] of booking.tickets.entries()) {
+        const src = ticketFiles.has(id) && (await pictures.next()).value;
+        yield src
+          ? html`<img class="ticket" src="${src}" width="${width}" height="${height}" alt="${t("bookings.ticket.alt", { title: booking.title, n: i + 1 })}" decoding="async">`
+          : html`<p class="soft small">${t("saved.page.noPicture")}</p>`;
+      }
+      yield html`</article>`;
+    }
+  }
+
+  const planned = [...(tripSpan(trip) ? stopsOf(booked) : []), ...plan];
   const sections: Section[] = [
-    { id: "plan", title: t("planner.days"), body: () => once(planLines(trip, plan, t, locale)), has: plan.length },
+    { id: "plan", title: t("planner.days"), body: () => once(planLines(trip, planned, t, locale)), has: planned.length },
+    { id: "bookings", title: t("planner.bookings"), body: bookingLines, has: booked.length },
     { id: "packing", title: t("planner.packing"), body: () => once(packingLines(packing, t)), has: packing.items.length },
     { id: "places", title: t("trips.places"), body: () => once(placeLines(trip.places)), has: trip.places.length },
     {
@@ -77,7 +113,8 @@ export async function* savedPage({ trip, plan, packing, files }: TripToSave, { r
     },
   ].filter((section) => section.has > 0);
 
-  const isCut = trip.memoryCount > trip.memories.length || files.size > trip.media.length;
+  const isCut = trip.memoryCount > trip.memories.length || photoFiles.size > trip.media.length;
+  const withoutRoom = booked.filter((booking) => booking.tickets.some(({ id }) => !ticketFiles.has(id)));
   const { from, to } = formatTripEnds(trip.startDate, trip.endDate, locale);
   yield html`<!doctype html>
 <html lang="${locale}" class="line-${tripColorIndex(trip.id)}">
@@ -91,6 +128,8 @@ export async function* savedPage({ trip, plan, packing, files }: TripToSave, { r
 <div class="copy small">
 <p>${t("saved.page.when", { when: savedAt })}</p>
 ${isCut && html`<p>${t("saved.page.cut", { memories: countLabel(t, locale, "memories", trip.memories.length), photos: countLabel(t, locale, "photos", trip.media.length) })}</p>`}
+${!bookings && html`<p>${t("saved.without")}</p>`}
+${withoutRoom.length > 0 && html`<p>${t("saved.page.noRoom", { list: withoutRoom.map(({ title }) => title).join(", ") })}</p>`}
 <a href="/">${t("saved.page.back")}</a>
 </div>
 <header class="route">
@@ -128,24 +167,43 @@ async function* readAhead<T, R>(list: T[], read: (item: T) => Promise<R>): Async
   for (const result of started) yield await result;
 }
 
-async function picture({ id }: MediaDTO, files: TripToSave["files"], readPhoto: PageDeps["readPhoto"]): Promise<string | null> {
-  const file = files.get(id);
-  const data = file && (await readPhoto(file.thumbnailKey));
+async function picture(file: PictureFile | undefined, readFile: PageDeps["readFile"]): Promise<string | null> {
+  const data = file && (await readFile(file.key));
   return data ? `data:${file.mimeType};base64,${data.toString("base64")}` : null;
 }
 
-function planLines(trip: TripToSave["trip"], items: PlanItemDTO[], t: TFunction, locale: Locale): Html {
-  const { days, outside, ideas } = arrangePlan(trip, items, "");
-  const lines = (list: PlanItemDTO[]) => html`<ol class="plan">${list.map(
-    (item) => html`<li><time>${item.startsAt !== null && formatClock(item.startsAt)}</time><div><p class="own">${item.title}</p>${
-      item.place && html`<p>${item.place.name}</p>${item.place.address && html`<p class="soft small">${item.place.address}</p>`}`
-    }${item.note && html`<p class="own soft small">${item.note}</p>`}</div></li>`,
+const anchorOf = ({ id }: BookingDTO) => `booking-${id}`;
+
+const isStop = (line: Stop | PlanItemDTO): line is Stop => "booking" in line;
+
+function planLines(trip: TripToSave["trip"], planned: (Stop | PlanItemDTO)[], t: TFunction, locale: Locale): Html {
+  const { days, outside, ideas } = arrangePlan(trip, planned, "");
+  const what = (line: Stop | PlanItemDTO) =>
+    isStop(line)
+      ? html`<p class="own"><a href="#${anchorOf(line.booking)}">${line.booking.title}</a></p><p class="soft small">${stopLabel(t, line)}</p>`
+      : html`<p class="own">${line.title}</p>${
+          line.place && html`<p>${line.place.name}</p>${line.place.address && html`<p class="soft small">${line.place.address}</p>`}`
+        }${line.note && html`<p class="own soft small">${line.note}</p>`}`;
+  const lines = (list: (Stop | PlanItemDTO)[], withDay = false) => html`<ol class="plan">${list.map(
+    (line) => html`<li><time>${line.startsAt !== null && formatClock(line.startsAt)}</time><div>${
+      withDay && html`<p class="soft small">${formatDay(line.day!, locale, true)}</p>`
+    }${what(line)}</div></li>`,
   )}</ol>`;
-  return html`<div class="route">${days
+  const [booked, others] = [outside.filter(isStop), outside.filter((line) => !isStop(line))];
+  return html`${booked.length > 0 && html`<h3>${t("plan.booked")}</h3>${lines(booked, true)}`}<div class="route">${days
     .filter((day) => day.items.length > 0)
     .map(({ day, number, items: ofDay }) => html`<h3 class="stop">${t("book.day", { n: number })}, ${formatDay(day, locale)}</h3>${lines(ofDay)}`)}</div>${
-    outside.length > 0 && html`<h3>${t("plan.outside")}</h3>${lines(outside)}`
+    others.length > 0 && html`<h3>${t("plan.outside")}</h3>${lines(others, true)}`
   }${ideas.length > 0 && html`<h3>${t("plan.ideas")}</h3>${lines(ideas)}`}`;
+}
+
+function bookingText(booking: BookingDTO, t: TFunction, locale: Locale): Html {
+  const { kind, title, number, address, note } = booking;
+  return html`<h3 class="own title">${title}</h3><p class="soft small">${bookingKind(t, kind)}</p>${bookingEnds(t, booking).map(
+    ({ label, day, time }) => html`<p><span class="soft small">${label}</span> ${formatDay(day, locale, true)} <b>${time}</b></p>`,
+  )}${number && html`<p class="soft small">${t("bookings.field.number")}</p><p class="number">${number}</p>`}${address && html`<p>${address}</p>`}${
+    note && html`<p class="own soft small">${note}</p>`
+  }`;
 }
 
 function packingLines({ items, people }: PackingListDTO, t: TFunction): Html {

@@ -96,9 +96,9 @@ describe("when something begins and ends", () => {
 });
 
 describe("the form", () => {
-  const parse = (fields: Record<string, string>, schema: typeof createBookingSchema | typeof updateBookingSchema = createBookingSchema) => {
+  const parse = (fields: Record<string, string | undefined>, schema: typeof createBookingSchema | typeof updateBookingSchema = createBookingSchema) => {
     const form = new FormData();
-    for (const [name, value] of Object.entries({ tripId: "t1", id: "b1", kind: "flight", title: "To Tokyo", day: "2026-03-01", ...fields })) form.set(name, value);
+    for (const [name, value] of Object.entries({ tripId: "t1", id: "b1", kind: "flight", title: "To Tokyo", day: "2026-03-01", ...fields })) if (value !== undefined) form.set(name, value);
     const result = parseForm<object>(schema, form);
     return result.ok ? result.data : result.state.fieldErrors;
   };
@@ -106,6 +106,7 @@ describe("the form", () => {
   it("needs a kind, a name and a day", () => {
     expect(parse({})).toEqual({ tripId: "t1", kind: "flight", title: "To Tokyo", day: "2026-03-01", ...nothing });
     expect(parse({ title: " ", day: "", kind: "rocket" })).toEqual({ title: "errors.required", day: "errors.required", kind: "errors.invalid" });
+    expect(parse({ kind: undefined })).toEqual({ kind: "errors.required" }); // no chip is tapped: then nothing is sent
   });
 
   it("takes the day and the time of the end, and the rest", () => {

@@ -11,6 +11,9 @@ export const COPY_DAYS = 30;
 /** How the page ends. Without it the answer broke off on the way. */
 export const COPY_END = "</html>\n";
 
+/** In the address that makes the copy: "true" if the bookings shall be in it. */
+export const WITH_BOOKINGS = "bookings";
+
 export type SavedCopy = {
   tripId: string;
   title: string;
@@ -18,10 +21,12 @@ export type SavedCopy = {
   userId: string;
   /** ISO, a real moment. */
   savedAt: string;
+  /** Are the bookings in it, with their numbers and their tickets? */
+  withBookings: boolean;
 };
 
 // Titles can be in Thai, headers can not.
 export const packCopy = (copy: SavedCopy): string => encodeURIComponent(JSON.stringify(copy));
 export const unpackCopy = (header: string): SavedCopy => JSON.parse(decodeURIComponent(header));
 
-export const isTooOld = ({ savedAt }: SavedCopy, now = Date.now()): boolean => !(now - Date.parse(savedAt) < COPY_DAYS * 86_400_000);
+export const isTooOld = ({ savedAt }: Pick<SavedCopy, "savedAt">, now = Date.now()): boolean => !(now - Date.parse(savedAt) < COPY_DAYS * 86_400_000);

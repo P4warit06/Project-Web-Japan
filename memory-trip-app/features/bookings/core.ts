@@ -14,7 +14,7 @@ import { inOrder, whenProblem } from "./days";
 import { MAX_BOOKINGS, MAX_TICKETS, type BookingDTO, type BookingInput, type BookingKind, type BookingProblem, type TicketDTO } from "./types";
 import { ticketThumbUrl, ticketUrl } from "./urls";
 
-const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
+export const oldestFirst = [{ createdAt: "asc" as const }, { id: "asc" as const }];
 
 export const ticketSelect = { id: true, width: true, height: true } satisfies Prisma.TicketSelect;
 
@@ -65,6 +65,9 @@ export async function listBookingsFor(db: Db, coupleSpaceId: string, tripId: str
   const rows = await db.booking.findMany({ where: { tripId, trip: { coupleSpaceId } }, select: bookingSelect, orderBy: oldestFirst });
   return rows.map(toBookingDTO).sort(inOrder);
 }
+
+export const countBookingsFor = (db: Db, coupleSpaceId: string, tripId: string): Promise<number> =>
+  db.booking.count({ where: { tripId, trip: { coupleSpaceId } } });
 
 /** Null if missing OR not in this couple space. */
 export async function getBookingFor(db: Db, coupleSpaceId: string, id: string): Promise<BookingDTO | null> {

@@ -15,7 +15,8 @@ type Status = "queued" | "resizing" | "uploading" | "done" | "failed";
 type Item = { id: number; name: string; status: Status; error?: string };
 
 const ADDRESS: Record<PictureKind, string> = { photo: "/api/media", ticket: "/api/tickets" };
-const CONCURRENCY = 2;
+/** Tickets go one after the other, so that they stay in the order in which they were picked. Photos have a time of their own. */
+const AT_ONCE: Record<PictureKind, number> = { photo: 2, ticket: 1 };
 /** Trying the same file again cannot fix these. */
 const NOT_RETRYABLE = new Set(["errors.unsupportedImage", "errors.fileTooLarge", "errors.ticketsFull"]);
 
@@ -46,8 +47,8 @@ async function upload(address: string, blob: Blob, fields: Record<string, string
   }
 }
 
-/** Multi-select picker: shrinks every picture in the browser, then uploads at most
- *  two at a time, showing per-file progress. Refreshes the page when a batch finishes. */
+/** Multi-select picker: shrinks every picture in the browser, then uploads it, showing per-file progress.
+ *  Refreshes the page when a batch finishes. */
 export function Uploader({
   kind,
   fields,
@@ -119,11 +120,11 @@ export function Uploader({
           if (!files.current.has(id)) succeeded += 1;
         }
       };
-      await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ids.length) }, worker));
+      await Promise.all(Array.from({ length: Math.min(AT_ONCE[kind], ids.length) }, worker));
       setBusy(false);
       if (succeeded > 0) router.refresh();
     },
-    [processOne, router],
+    [processOne, router, kind],
   );
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {

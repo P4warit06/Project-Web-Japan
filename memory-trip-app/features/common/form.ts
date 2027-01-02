@@ -7,17 +7,11 @@ import type { FormState } from "./types";
 
 export { rawFormValues };
 
-/** Maps a zod issue to one of the i18n keys "errors.required|tooLong|invalid". */
-function issueKey(issue: z.core.$ZodIssue): string {
-  if (issue.code === "custom" && issue.message.startsWith("errors.")) {
-    return issue.message;
-  }
+/** Maps a zod issue to one of the i18n keys "errors.required|tooLong|invalid". `value`: what came for the field. */
+function issueKey(issue: z.core.$ZodIssue, value: unknown): string {
+  if (issue.code === "custom" && issue.message.startsWith("errors.")) return issue.message;
   if (issue.code === "too_big") return "errors.tooLong";
-  if (issue.code === "too_small") return "errors.required";
-  if ((issue.code === "invalid_type" || issue.code === "invalid_value") && issue.input === undefined) {
-    return "errors.required";
-  }
-  return "errors.invalid";
+  return issue.code === "too_small" || value === undefined ? "errors.required" : "errors.invalid";
 }
 
 /** `lists`: the fields that can come more than once, such as ticked boxes. The schema gets them as arrays. */
@@ -26,16 +20,17 @@ export function parseForm<T>(
   formData: FormData,
   lists: readonly string[] = [],
 ): { ok: true; data: T } | { ok: false; state: FormState } {
-  const result = schema.safeParse({
+  const input: Record<string, unknown> = {
     ...textValues(formData),
     ...Object.fromEntries(lists.map((name) => [name, formData.getAll(name)])),
-  });
+  };
+  const result = schema.safeParse(input);
   if (result.success) return { ok: true, data: result.data };
 
   const fieldErrors: Record<string, string> = {};
   for (const issue of result.error.issues) {
     const field = String(issue.path[0] ?? "");
-    if (field && !(field in fieldErrors)) fieldErrors[field] = issueKey(issue);
+    if (field && !(field in fieldErrors)) fieldErrors[field] = issueKey(issue, input[field]);
   }
   return {
     ok: false,

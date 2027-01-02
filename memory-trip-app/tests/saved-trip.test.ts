@@ -7,9 +7,12 @@ import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import manifest from "@/app/manifest";
 import type { CurrentUser } from "@/features/auth/dal";
+import { addTicketFor, createBookingFor } from "@/features/bookings/core";
+import type { BookingInput } from "@/features/bookings/types";
 import { createMediaFor } from "@/features/media/core";
 import { changeSideFor, createMemoryFor } from "@/features/memories/core";
 import { guardCopy, keepCopy, readCopy } from "@/features/offline/copy";
+import { MAX_TICKET_BYTES } from "@/features/offline/core";
 import { html } from "@/features/offline/html";
 import { handleSaveTrip, type SaveTripDeps } from "@/features/offline/http";
 import { PAGE_STYLE } from "@/features/offline/style";
@@ -44,9 +47,18 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-const ask = (tripId = s.a.trip.id, origin: string | null = "http://app.test") =>
-  handleSaveTrip(new Request(`http://app.test/api/saved-trip/${tripId}`, { method: "POST", headers: { host: "app.test", ...(origin && { origin }) } }), tripId, deps);
-const pageOf = async (tripId?: string) => (await ask(tripId)).text();
+const ask = (tripId = s.a.trip.id, origin: string | null = "http://app.test", asked = "") =>
+  handleSaveTrip(new Request(`http://app.test/api/saved-trip/${tripId}${asked}`, { method: "POST", headers: { host: "app.test", ...(origin && { origin }) } }), tripId, deps);
+const pageOf = async (tripId?: string, asked?: string) => (await ask(tripId, undefined, asked)).text();
+const textOf = (page: string) => page.replace(/<style>[^]*<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+/** Asks for the bookings as well. */
+const WITH = "?bookings=true";
+const flight: BookingInput = { kind: "flight", title: "To Osaka", day: "2026-04-01", startsAt: 1410, endDay: "2026-04-02", endsAt: 445, number: "QX7T2M", address: "BKK", note: "gate 5" };
+/** Saves a booking with so many pictures of tickets. */
+async function book(input: Partial<BookingInput>, tickets: number) {
+  const { id } = (await createBookingFor(db, s.a.space.id, s.a.trip.id, { ...flight, ...input })) as { id: string };
+  for (let i = 0; i < tickets; i++) await addTicketFor(db, storage, { coupleSpaceId: s.a.space.id, userId: s.a.user.id }, { bookingId: id, file: await makeJpeg(640 + i, 480) });
+}
 const upload = (memoryId: string | null = null) =>
   createMediaFor(db, storage, { coupleSpaceId: s.a.space.id, userId: s.a.user.id }, { tripId: s.a.trip.id, memoryId, file: jpeg });
 
@@ -70,7 +82,7 @@ describe("the saved page", () => {
     expect(unpackCopy(res.headers.get(COPY_HEADER)!)).toMatchObject({ tripId: trip, title: "Kyoto", userId: s.a.user.id });
     const page = await res.text();
     expect(page.startsWith("<!doctype html>") && page.endsWith(COPY_END)).toBe(true);
-    const text = page.replace(/<style>[^]*<\/style>/, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const text = textOf(page);
     for (const part of ["Kyoto", "Slowly", "Day 2, Thu 2 Apr 06:30 Shrine Place A Early!", "Ideas without a day Onsen", "1 of 2 packed Passports , packed Sam Umbrella Sam", "Rain Written by User A Wet shoes Sam&#39;s side ♥ I liked it", "Memory A"]) {
       expect(text).toContain(part);
     }
@@ -101,10 +113,11 @@ describe("the saved page", () => {
     await db.place.update({ where: { id: s.a.place.id }, data: { name: evil, address: evil, note: evil } });
     await createPlanItemFor(db, s.a.space.id, s.a.trip.id, { title: evil, note: evil, day: null, startsAt: null, placeId: s.a.place.id });
     await addPackingItemsFor(db, s.a.space.id, { tripId: s.a.trip.id, names: [evil], carrierId: null });
+    await book({ title: evil, number: evil, address: evil, note: evil }, 1);
     await upload(s.a.memory.id);
-    const page = await pageOf();
+    const page = await pageOf(undefined, WITH);
     expect(page).not.toMatch(/<script|<img src=x|onerror="/);
-    expect(page.match(/&lt;script&gt;alert\(1\)&lt;\/script&gt;/g)!.length).toBeGreaterThan(10);
+    expect(page.match(/&lt;script&gt;alert\(1\)&lt;\/script&gt;/g)!.length).toBeGreaterThan(16);
     expect(html`<p title="${'"<&'}">${null}${false}${0}${[html`<b>${"<"}</b>`]}</p>`.text).toBe('<p title="&quot;&lt;&amp;">0<b>&lt;</b></p>');
   });
 
@@ -127,6 +140,77 @@ describe("the saved page", () => {
     const colours = (css: string, name: string) => [...css.matchAll(new RegExp(`--${name}:\\s*(#\\w+)`, "g"))].map((m) => m[1]);
     for (const name of ["paper", "ink", "soft", "rule", "accent"]) expect(colours(PAGE_STYLE, name)).toEqual(colours(app, name));
     for (let i = 0; i < 6; i++) expect([...PAGE_STYLE.matchAll(new RegExp(`\\.line-${i}\\{--line:(#\\w+)`, "g"))].map((m) => m[1])).toEqual(colours(app, `line-${i}`));
+  });
+});
+
+describe("bookings in the saved page", () => {
+  beforeEach(() => db.trip.update({ where: { id: s.a.trip.id }, data: { title: "Kyoto", startDate: new Date("2026-04-01"), endDate: new Date("2026-04-03") } }));
+  const ticketFiles = async () => (await db.ticket.findMany({ orderBy: { createdAt: "asc" } })).map((ticket) => ticket.storageKey);
+
+  it("SECURITY: nothing of them unless somebody asks for it, and then it says so", async () => {
+    await book({}, 1);
+    await createPlanItemFor(db, s.a.space.id, s.a.trip.id, { title: "Shrine", note: null, day: "2026-04-02", startsAt: 390, placeId: null });
+    for (const asked of ["", "?bookings=false", "?bookings", "?bookings=1"]) {
+      const res = await ask(undefined, undefined, asked);
+      expect(unpackCopy(res.headers.get(COPY_HEADER)!).withBookings).toBe(false);
+      const page = await res.text();
+      expect(page).toContain("Shrine");
+      expect(page).toContain("The bookings and tickets are not in it.");
+      expect(page).not.toMatch(/QX7T2M|To Osaka|gate 5|Departure|<img/);
+    }
+  });
+
+  it("stand in the plan and below it, with number and the ticket in its large size", async () => {
+    await book({ kind: "hotel", title: "Hotel", day: "2026-04-02", startsAt: 900, endDay: "2026-04-05", endsAt: 600, number: null, address: "Gion 1", note: null }, 0);
+    await book({}, 2);
+    await upload();
+    const res = await ask(undefined, undefined, WITH);
+    expect(unpackCopy(res.headers.get(COPY_HEADER)!).withBookings).toBe(true);
+    const page = await res.text();
+    const text = textOf(page);
+    for (const part of [
+      "Bookings outside the trip dates 10:00 Sun, 5 Apr 2026 Hotel Check-out",
+      "Day 1, Wed 1 Apr 23:30 To Osaka Departure",
+      "Day 2, Thu 2 Apr 07:25 To Osaka Arrival 15:00 Hotel Check-in",
+      "To Osaka Flight Departure Wed, 1 Apr 2026 23:30 Arrival Thu, 2 Apr 2026 07:25 Booking number QX7T2M BKK gate 5",
+      "Hotel Hotel Check-in Thu, 2 Apr 2026 15:00 Check-out Sun, 5 Apr 2026 10:00 Gion 1",
+    ]) expect(text).toContain(part);
+    const pictures = [...page.matchAll(/<img[^>]*base64,([^"]+)"[^>]*alt="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    const [first, second] = await Promise.all((await ticketFiles()).map(async (key) => (await storage.get(key))!.toString("base64")));
+    expect(pictures.map(([, alt]) => alt)).toEqual(["Ticket for “To Osaka”, picture 1", "Ticket for “To Osaka”, picture 2", "Kyoto, photo 1"]);
+    expect(pictures.slice(0, 2).map(([data]) => data)).toEqual([first, second]);
+    for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) expect(page).toContain(`id="${id}"`);
+    expect(page).not.toMatch(/not in this copy|No room|are not in it/);
+  });
+
+  it("names the tickets for which there is no room, and takes a smaller one that still fits", async () => {
+    await book({ title: "Huge", day: "2026-04-01" }, 1);
+    await book({ title: "Small", day: "2026-04-02", endDay: "2026-04-03" }, 1);
+    await db.ticket.updateMany({ where: { booking: { title: "Huge" } }, data: { sizeBytes: MAX_TICKET_BYTES + 1 } });
+    await db.ticket.updateMany({ where: { booking: { title: "Small" } }, data: { sizeBytes: MAX_TICKET_BYTES } });
+    const page = await pageOf(undefined, WITH);
+    expect(page).toContain("No room for all pictures of tickets. Missing here: Huge. Open the app");
+    expect(page).toContain("The picture of this ticket is not in this copy.");
+    expect([...page.matchAll(/<img[^>]*alt="([^"]+)"/g)].map((m) => m[1])).toEqual(["Ticket for “Small”, picture 1"]);
+  });
+
+  it("says at its place when the file of a ticket is gone, and keeps the other pictures in order", async () => {
+    await book({}, 2);
+    await upload();
+    await storage.delete((await ticketFiles())[0]);
+    const page = await pageOf(undefined, WITH);
+    expect([...page.matchAll(/<img[^>]*alt="([^"]+)"|(The picture of this ticket)/g)].map((m) => m[1] ?? m[2])).toEqual([
+      "The picture of this ticket", "Ticket for “To Osaka”, picture 2", "Kyoto, photo 1",
+    ]);
+  });
+
+  it("does not speak of them where there are none, nor of those of other trips", async () => {
+    await createBookingFor(db, s.b.space.id, s.b.trip.id, { ...flight, number: "THEIRS" });
+    for (const asked of ["", WITH]) {
+      const res = await ask(undefined, undefined, asked);
+      expect(unpackCopy(res.headers.get(COPY_HEADER)!).withBookings).toBe(false);
+      expect(await res.text()).not.toMatch(/THEIRS|ookings/);
+    }
   });
 });
 
@@ -200,7 +284,7 @@ class FakeCaches {
 }
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
-const copyBy = (userId: string, savedAt = daysAgo(0)) => new Response("COPY", { headers: { [COPY_HEADER]: packCopy({ tripId: "t", title: "ทริป", userId, savedAt }) } });
+const copyBy = (userId: string, savedAt = daysAgo(0)) => new Response("COPY", { headers: { [COPY_HEADER]: packCopy({ tripId: "t", title: "ทริป", userId, savedAt, withBookings: false }) } });
 
 describe("in the browser", () => {
   let store: FakeCaches;
@@ -214,7 +298,10 @@ describe("in the browser", () => {
       userAgent: "test",
       serviceWorker: { register: async () => void (registered = true), ready: Promise.resolve(registration), getRegistration: async () => (registered ? registration : undefined) },
     });
-    vi.stubGlobal("fetch", (path: string) => ask(path.split("/").at(-1)));
+    vi.stubGlobal("fetch", (path: string) => {
+      const { pathname, search } = new URL(path, "http://app.test");
+      return ask(pathname.split("/").at(-1), undefined, search);
+    });
   });
 
   it("keeps the page together with its policy", async () => {
@@ -225,6 +312,15 @@ describe("in the browser", () => {
     expect([...kept.headers.keys()].sort()).toEqual(["content-security-policy", "content-type", "x-content-type-options", COPY_HEADER.toLowerCase()]);
     expect(await kept.text()).toContain("Trip A");
     expect(registered).toBe(true);
+  });
+
+  it("keeps the bookings only if they were asked for", async () => {
+    await book({}, 1);
+    const kept = async () => (await store.match(COPY_PATH, { cacheName: COPY_CACHE }))!.text();
+    expect(await keepCopy(s.a.trip.id, true)).toMatchObject({ copy: { withBookings: true } });
+    expect(await kept()).toContain("QX7T2M");
+    expect(await keepCopy(s.a.trip.id)).toMatchObject({ copy: { withBookings: false } }); // takes them off the phone again
+    expect(await kept()).not.toContain("QX7T2M");
   });
 
   it("keeps the old copy when the new one does not arrive whole", async () => {
@@ -257,7 +353,7 @@ describe("in the browser", () => {
     await (await store.open(COPY_CACHE)).put(COPY_PATH, new Response("whose?"));
     await guardCopy("alex");
     expect(store.all.size).toBe(0);
-    expect(isTooOld({ savedAt: daysAgo(1), tripId: "t", title: "", userId: "" })).toBe(false);
+    expect(isTooOld({ savedAt: daysAgo(1) })).toBe(false);
   });
 
   it("does not say that it is saved when it is not there afterwards", async () => {
