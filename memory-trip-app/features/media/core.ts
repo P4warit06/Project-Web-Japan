@@ -126,6 +126,11 @@ export async function setPhotoHeartsFor(db: Db, { coupleSpaceId, userId }: Actor
   });
 }
 
+/** Those of these photos that are in this couple space, in no order. */
+export async function getSomeMediaFor(db: Db, coupleSpaceId: string, ids: string[]): Promise<MediaWithTrip[]> {
+  return (await db.mediaAsset.findMany({ where: { id: { in: ids }, coupleSpaceId }, select: withTrip })).map(toMediaWithTrip);
+}
+
 export async function getMediaFor(db: Db, coupleSpaceId: string, id: string): Promise<MediaWithTrip | null> {
   const row = await db.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: withTrip });
   return row ? toMediaWithTrip(row) : null;

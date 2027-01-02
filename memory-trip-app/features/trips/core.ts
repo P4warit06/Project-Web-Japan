@@ -115,12 +115,17 @@ export async function getTripFor(
   };
 }
 
+const headSelect = { id: true, title: true, startDate: true, endDate: true } as const;
+
 export async function getTripHeadFor(db: Db, coupleSpaceId: string, tripId: string): Promise<TripHead | null> {
-  const t = await db.trip.findFirst({
-    where: { id: tripId, coupleSpaceId },
-    select: { id: true, title: true, startDate: true, endDate: true },
-  });
+  const t = await db.trip.findFirst({ where: { id: tripId, coupleSpaceId }, select: headSelect });
   return t && { ...t, ...toDates(t) };
+}
+
+/** All trips, in the order of the list. A few bytes for each, so nobody has to turn pages. */
+export async function listTripHeadsFor(db: Db, coupleSpaceId: string): Promise<TripHead[]> {
+  const rows = await db.trip.findMany({ where: { coupleSpaceId }, select: headSelect, orderBy: [...tripOrder] });
+  return rows.map((t) => ({ ...t, ...toDates(t) }));
 }
 
 /** Returns the new id. `newId`: see `createPlaceFor`. */

@@ -62,29 +62,44 @@ export type BookSource = TripHead & {
   counts?: { memories: number; photos: number };
 };
 
+type Story = Pick<BookSource, "startDate" | "endDate" | "memories" | "media">;
+
+const photosOf = ({ media }: Pick<Story, "media">, memoryId: string) => media.filter((photo) => photo.memoryId === memoryId);
+
+/** The photos that the story does not show with a memory. */
+function looseIn({ memories, media }: Pick<Story, "memories" | "media">): MediaDTO[] {
+  const inStory = new Set<string | null>(memories.map((m) => m.id));
+  return media.filter((photo) => !inStory.has(photo.memoryId));
+}
+
+export const coverRow = (cover: MediaDTO): PhotoRow => photoRows([cover], OF_A_MEMORY)[0];
+
+/** Day by day: each memory with its photos, and the other photos of that day without the one on the cover. Photos without
+ *  a date are in no day. */
+export function bookDays(story: Story, cover?: MediaDTO | null): BookDay[] {
+  const { startDate, memories } = story;
+  const others = looseIn(story).filter((photo) => photo.id !== cover?.id);
+  const times = [...memories.map((m) => m.happenedAt), ...others.flatMap((photo) => photo.takenAt ?? [])];
+  return [...new Set(times.map((time) => time.slice(0, 10)))].sort().map((day) => ({
+    day,
+    number: isTripDay(story, day) ? dayNumber(startDate!, day) : null,
+    memories: memories
+      .filter((m) => m.happenedAt.startsWith(day))
+      .map(({ id, title, content, happenedAt, author, sides }) => ({
+        id, title, content, happenedAt, author, sides, rows: photoRows(photosOf(story, id), OF_A_MEMORY),
+      })),
+    photos: photoRows(others.filter((photo) => photo.takenAt?.startsWith(day)), SMALL_PRINTS),
+  }));
+}
+
 export function toBook(trip: BookSource): TripBook {
   const photoCount = trip.counts?.photos ?? trip.media.length;
   const memories = trip.memories.slice(0, MAX_BOOK_MEMORIES);
   const media = trip.media.slice(0, MAX_BOOK_PHOTOS);
-  const photosOf = (memoryId: string) => media.filter((photo) => photo.memoryId === memoryId);
-  const inStory = new Set<string | null>(memories.map((m) => m.id));
-  const loose = media.filter((photo) => !inStory.has(photo.memoryId));
+  const story = { ...trip, memories, media };
+  const loose = looseIn(story);
   // If nobody chose a cover, better one that the story does not show again on the next page.
-  const cover = trip.cover ?? loose[0] ?? memories.flatMap(({ id }) => photosOf(id)[0] ?? [])[0] ?? null;
-
-  const others = loose.filter((photo) => photo.id !== cover?.id);
-  const photosFrom = (day: string | undefined) => photoRows(others.filter((photo) => photo.takenAt?.slice(0, 10) === day), SMALL_PRINTS);
-  const times = [...memories.map((m) => m.happenedAt), ...others.flatMap((photo) => photo.takenAt ?? [])];
-  const days: BookDay[] = [...new Set(times.map((time) => time.slice(0, 10)))].sort().map((day) => ({
-    day,
-    number: isTripDay(trip, day) ? dayNumber(trip.startDate!, day) : null,
-    memories: memories
-      .filter((m) => m.happenedAt.startsWith(day))
-      .map(({ id, title, content, happenedAt, author, sides }) => ({
-        id, title, content, happenedAt, author, sides, rows: photoRows(photosOf(id), OF_A_MEMORY),
-      })),
-    photos: photosFrom(day),
-  }));
+  const cover = trip.cover ?? loose[0] ?? memories.flatMap(({ id }) => photosOf(story, id)[0] ?? [])[0] ?? null;
 
   return {
     id: trip.id,
@@ -93,10 +108,10 @@ export function toBook(trip: BookSource): TripBook {
     startDate: trip.startDate,
     endDate: trip.endDate,
     people: trip.people,
-    cover: cover && photoRows([cover], OF_A_MEMORY)[0],
-    days,
+    cover: cover && coverRow(cover),
+    days: bookDays(story, cover),
     places: trip.places.map(({ id, name, address, note }) => ({ id, name, address, note })),
-    morePhotos: photosFrom(undefined),
+    morePhotos: photoRows(loose.filter((photo) => photo.takenAt === null && photo.id !== cover?.id), SMALL_PRINTS),
     photoCount,
     missing: { memories: (trip.counts?.memories ?? trip.memories.length) - memories.length, photos: photoCount - media.length },
   };

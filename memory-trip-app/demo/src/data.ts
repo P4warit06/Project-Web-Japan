@@ -13,7 +13,7 @@ import {
   type PaybackDTO,
 } from "@/features/budget/types";
 import { toBook } from "@/features/book/layout";
-import type { TripBook } from "@/features/book/types";
+import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS, type TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import { byNewest, byOldest } from "@/features/media/taken-at";
@@ -26,6 +26,9 @@ import { MAX_PLAN_ITEMS, type PlanItemDTO, type PlanItemInput, type PlanProblem 
 import { excerpt, foundIn, hasWords, sidesFound } from "@/features/search/text";
 import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
+import { toYearBook } from "@/features/years/book";
+import type { YearBook, YearDTO } from "@/features/years/types";
+import { arrangeYear, choose, lookBack, tripsIn, withPhotos, yearsWithSomething, yearToLookBackOn, type Dated, type DatedMemory } from "@/features/years/year";
 import { sharedFirst } from "@/features/wishes/order";
 import { MAX_WISHES, type WishDTO, type WishProblem } from "@/features/wishes/types";
 import type { BinRec, Lists } from "./bin";
@@ -281,6 +284,49 @@ export function getBudget(s: DemoState, tripId: string): BudgetDTO | null {
   };
 }
 
+/** What the real app reads of every memory and photo of a year. */
+function datedIn(s: DemoState, year: number, hearts?: Hearts): { memories: DatedMemory[]; photos: Dated[] } {
+  return {
+    memories: s.memories
+      .map(({ id, tripId, title, happenedAt, sides }) => ({ id, tripId, title, at: happenedAt, hearts: sides.filter((side) => side.heart).length }))
+      .filter(({ at }) => at.startsWith(`${year}-`))
+      .sort((a, b) => (a.at < b.at ? -1 : 1)),
+    photos: s.media
+      .filter((m) => m.takenAt?.startsWith(`${year}-`) && hasHearts(m, hearts))
+      .sort(byOldest)
+      .map(({ id, tripId, takenAt, memoryId, lovedBy }) => ({ id, tripId, at: takenAt!, hearts: lovedBy.length, isLoose: memoryId === null })),
+  };
+}
+
+export function getYear(s: DemoState, year: number, today: string): YearDTO {
+  const trips = sortedTrips(s);
+  const undated = new Map(trips.map(({ id }) => [id, s.media.filter((m) => m.tripId === id && !m.takenAt).length]));
+  return withPhotos(arrangeYear({ year, today, trips, ...datedIn(s, year), undated }), listMedia(s));
+}
+
+export function listYears(s: DemoState, today: string): number[] {
+  const times = [...s.memories.map((m) => m.happenedAt), ...s.media.flatMap((m) => m.takenAt ?? [])];
+  return yearsWithSomething(s.trips, times.map((time) => Number(time.slice(0, 4))), today);
+}
+
+export function getYearBook(s: DemoState, year: number, today: string, hearts?: Hearts): YearBook {
+  const dated = datedIn(s, year, hearts);
+  const memories = new Set(choose(dated.memories, MAX_BOOK_MEMORIES).map(({ id }) => id));
+  const photos = new Set(choose(dated.photos, MAX_BOOK_PHOTOS).map(({ id }) => id));
+  return toYearBook({
+    year,
+    people: DEMO_PEOPLE.map((p) => p.name),
+    trips: tripsIn(year, s.trips, today, [...dated.memories, ...dated.photos]).map((id) => {
+      const trip = s.trips.find((t) => t.id === id)!;
+      return { ...trip, cover: s.media.find((m) => m.id === trip.coverMediaId) ?? null };
+    }),
+    memories: listMemories(s).filter((m) => memories.has(m.id)).toReversed(),
+    media: s.media.filter((m) => photos.has(m.id)).sort(byOldest),
+    photoCount: dated.photos.length,
+    missing: { memories: dated.memories.length - memories.size, photos: dated.photos.length - photos.size },
+  });
+}
+
 /** The memories near today in earlier years: what the real app asks its database for. */
 function pastMemories(s: DemoState, today: string): PastMemory[] {
   const windows = yearWindows(today);
@@ -293,6 +339,8 @@ function pastMemories(s: DemoState, today: string): PastMemory[] {
 
 export function dashboard(s: DemoState, today: string): Dashboard {
   const trips = listTrips(s);
+  const yearToLookBack = yearToLookBackOn(today);
+  const dated = yearToLookBack === null ? [] : Object.values(datedIn(s, yearToLookBack)).flat();
   return {
     latestTrips: trips.slice(0, 3),
     recentMemories: listMemories(s).slice(0, 5),
@@ -300,6 +348,7 @@ export function dashboard(s: DemoState, today: string): Dashboard {
     tripDays: tripDays(trips, today),
     memoryTripId: tripForMemory(trips, today)?.id ?? null,
     memoryDay: chooseMemories(pastMemories(s, today)),
+    lookBack: lookBack(trips, today, dated.length > 0),
   };
 }
 

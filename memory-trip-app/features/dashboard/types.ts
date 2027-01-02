@@ -1,6 +1,7 @@
 import type { MediaDTO } from "@/features/media/types";
 import type { MemoryDTO } from "@/features/memories/types";
 import type { TripSummary } from "@/features/trips/types";
+import type { LookBack } from "@/features/years/types";
 
 /** A memory of an earlier year, with just what the home page shows of it. */
 export type PastMemory = Pick<MemoryDTO, "id" | "tripId" | "tripTitle" | "title" | "happenedAt"> & {
@@ -33,4 +34,6 @@ export type Dashboard = {
   /** The trip a new memory most likely belongs to. Null: there is no trip yet. */
   memoryTripId: string | null;
   memoryDay: MemoryDay | null;
+  /** Around New Year: the year that ends, if it has anything to look back on. */
+  lookBack: LookBack | null;
 };

@@ -26,6 +26,7 @@ import { blocksFor } from "@/features/privacy/export-parts";
 import { listTagsFor, searchFor } from "@/features/search/core";
 import { readSearch } from "@/features/search/schema";
 import { deleteTripFor, getTripFor, listTripsFor } from "@/features/trips/core";
+import { getYearBookFor, getYearFor, listYearsFor } from "@/features/years/core";
 import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 import { makeJpeg } from "./support/images";
 import { inLine } from "./support/in-line";
@@ -295,6 +296,7 @@ describe("everything else in the app", () => {
     const one = await Promise.all([getTripFor(db, book, tripId), readTripToSaveFor(db, book, tripId), getTripBookFor(db, alex, tripId), getPlanFor(db, book, tripId), getBudgetFor(db, book, tripId), getPackingListFor(db, book, tripId), getTidyFor(db, alex, tripId)]);
     const all = await Promise.all([
       listTripsFor(db, book), listMemoriesFor(db, book), listPlacesFor(db, book), listMediaFor(db, alex), listTagsFor(db, book), getDashboardFor(db, book, "2026-03-02"),
+      getYearFor(db, book, 2025, "2026-03-02"), listYearsFor(db, book, "2026-03-02"), getYearBookFor(db, alex, 2025, "2026-03-02"),
       searchFor(db, book, readSearch({ q: "Nara" })), searchFor(db, book, readSearch({ tag: "deer" })), readBookFor(db, alex), blocksFor(db, book), memoryNotesFor(db, alex), chatbotMemoriesFor(db, alex),
     ]);
     return { one, all };
@@ -303,10 +305,10 @@ describe("everything else in the app", () => {
   it("shows nothing that is in the bin, as if it had never been there", async () => {
     await setMemoryUseFor(db, alex, true);
     const before = await everywhere("nara");
-    await db.trip.create({ data: { id: "nara", coupleSpaceId: alex.coupleSpaceId, title: "Nara", startDate: new Date("2026-03-01"), endDate: new Date("2026-03-04") } });
+    await db.trip.create({ data: { id: "nara", coupleSpaceId: alex.coupleSpaceId, title: "Nara", startDate: new Date("2025-03-01"), endDate: new Date("2025-03-04") } });
     await db.place.create({ data: { tripId: "nara", name: "Nara Park" } });
     await db.planItem.create({ data: { tripId: "nara", title: "Feed the deer in Nara" } });
-    await createMemoryFor(db, alex, "nara", { title: "Nara", content: "Nara", happenedAt: new Date("2026-03-02T10:00:00Z"), mood: "happy", tags: ["deer"] });
+    await createMemoryFor(db, alex, "nara", { title: "Nara", content: "Nara", happenedAt: new Date("2025-03-02T10:00:00Z"), mood: "happy", tags: ["deer"] });
     const [written] = (await listMemoriesFor(db, alex.coupleSpaceId, { tripId: "nara" })).items;
     await allowMemoryFor(db, alex, written.id);
     const photos = [await upload(alex, written.id, "nara"), await upload(alex, null, "nara")];

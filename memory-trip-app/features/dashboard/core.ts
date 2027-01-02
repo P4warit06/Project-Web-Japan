@@ -1,13 +1,18 @@
 import type { Db } from "@/lib/db-client";
 import { fullUrl, thumbUrl } from "@/features/media/urls";
 import { memorySelect, toMemoryDTO } from "@/features/memories/core";
-import { dateOnly, toTripSummary, tripOrder } from "@/features/trips/core";
+import { listTripHeadsFor, toTripSummary, tripOrder } from "@/features/trips/core";
+import { lookBackFor } from "@/features/years/core";
 import { chooseMemories, MOST_MEMORIES, tripDays, tripForMemory, yearWindows, type YearWindow } from "./days";
 import type { Dashboard, PastMemory } from "./types";
 
 /** `today` is the date where the person is who looks: "YYYY-MM-DD" (lib/today.ts). */
 export async function getDashboardFor(db: Db, coupleSpaceId: string, today: string): Promise<Dashboard> {
-  const [latestTrips, memories, allTrips, placeCount, memoryCount, pastMemories] = await Promise.all([
+  // Dates and titles of all trips, which also count them: no second question for the trip you are on, the next one, the
+  // last one, and those of the year that ends.
+  const allTrips = listTripHeadsFor(db, coupleSpaceId);
+  const [trips, latestTrips, memories, placeCount, memoryCount, pastMemories, lookBack] = await Promise.all([
+    allTrips,
     db.trip.findMany({
       where: { coupleSpaceId },
       select: {
@@ -23,18 +28,11 @@ export async function getDashboardFor(db: Db, coupleSpaceId: string, today: stri
       orderBy: [{ happenedAt: "desc" }, { id: "desc" }],
       take: 5,
     }),
-    // Dates and titles of all trips, which also count them: a few bytes for each, and no second question
-    // for the trip you are on, the next one and the last one.
-    db.trip.findMany({
-      where: { coupleSpaceId },
-      select: { id: true, title: true, startDate: true, endDate: true },
-      orderBy: [...tripOrder],
-    }),
     db.place.count({ where: { trip: { coupleSpaceId } } }),
     db.memoryEntry.count({ where: { trip: { coupleSpaceId } } }),
     findPastMemories(db, coupleSpaceId, yearWindows(today)),
+    lookBackFor(db, coupleSpaceId, allTrips, today),
   ]);
-  const trips = allTrips.map((t) => ({ ...t, startDate: dateOnly(t.startDate), endDate: dateOnly(t.endDate) }));
   return {
     latestTrips: latestTrips.map(toTripSummary),
     recentMemories: memories.map(toMemoryDTO),
@@ -42,6 +40,7 @@ export async function getDashboardFor(db: Db, coupleSpaceId: string, today: stri
     tripDays: tripDays(trips, today),
     memoryTripId: tripForMemory(trips, today)?.id ?? null,
     memoryDay: chooseMemories(pastMemories),
+    lookBack,
   };
 }
 
