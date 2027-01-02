@@ -26,6 +26,7 @@ import type { SearchQuery, SearchResults } from "@/features/search/types";
 import type { TripDetail, TripSummary } from "@/features/trips/types";
 import { sharedFirst } from "@/features/wishes/order";
 import { MAX_WISHES, type WishDTO, type WishProblem } from "@/features/wishes/types";
+import type { BinRec, Lists } from "./bin";
 
 export type TripRec = {
   id: string;
@@ -70,12 +71,15 @@ export type DemoState = {
   budget: BudgetItemRec[];
   paybacks: PaybackRec[];
   wishes: WishRec[];
+  /** What was deleted, the newest first. */
+  bin: BinRec[];
 };
 
-// 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what, the wish list
-export const STATE_VERSION = 5 as const;
+// 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what, the wish list,
+// 6: the bin
+export const STATE_VERSION = 6 as const;
 export const emptyState = (): DemoState => ({
-  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [], wishes: [],
+  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [], wishes: [], bin: [],
 });
 
 /** The two people of the demo's book. The first one is the person who looks at it. */
@@ -305,7 +309,7 @@ export type MemoryInput = {
 };
 
 const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
-type Stamp = { id: string; now: string };
+export type Stamp = { id: string; now: string };
 
 export function createTrip(s: DemoState, input: TripInput, { id, now }: Stamp): DemoState {
   const trip: TripRec = {
@@ -331,21 +335,6 @@ export function updateTrip(s: DemoState, id: string, input: TripInput): DemoStat
     ...s,
     trips: s.trips.map((t) => (t.id === id ? { ...t, title: input.title, description: input.description, ...dates } : t)),
     plan: s.plan.map((x) => (x.tripId === id && x.day ? { ...x, day: addDays(x.day, days) } : x)),
-  };
-}
-
-/** Removes the trip and everything inside it (places, memories, photos, the plan and its lists). */
-export function deleteTrip(s: DemoState, id: string): DemoState {
-  return {
-    ...s,
-    trips: s.trips.filter((t) => t.id !== id),
-    places: s.places.filter((p) => p.tripId !== id),
-    memories: s.memories.filter((m) => m.tripId !== id),
-    media: s.media.filter((m) => m.tripId !== id),
-    plan: s.plan.filter((x) => x.tripId !== id),
-    packing: s.packing.filter((x) => x.tripId !== id),
-    budget: s.budget.filter((x) => x.tripId !== id),
-    paybacks: s.paybacks.filter((x) => x.tripId !== id),
   };
 }
 
@@ -414,19 +403,6 @@ export function changeSide(s: DemoState, id: string, change: { heart: boolean } 
   return { ...s, memories: s.memories.map((m) => (m.id === id ? { ...m, sides } : m)) };
 }
 
-/** Photos of a deleted memory stay in the trip (they just lose the link), like the real app. */
-export function deleteMemory(s: DemoState, id: string): { state: DemoState; tripId: string | null } {
-  const memory = s.memories.find((m) => m.id === id);
-  return {
-    state: {
-      ...s,
-      memories: s.memories.filter((m) => m.id !== id),
-      media: s.media.map((m) => (m.memoryId === id ? { ...m, memoryId: null } : m)),
-    },
-    tripId: memory?.tripId ?? null,
-  };
-}
-
 export function addMedia(s: DemoState, media: MediaRec): DemoState | null {
   if (!s.trips.some((t) => t.id === media.tripId)) return null;
   const memory = media.memoryId ? s.memories.find((m) => m.id === media.memoryId) : undefined;
@@ -444,14 +420,6 @@ export function setPhotoDay(s: DemoState, ids: string[], day: Date | null): Demo
   return { ...s, media: s.media.map((m) => (ids.includes(m.id) ? { ...m, takenAt: from(m) } : m)) };
 }
 
-export function deleteMedia(s: DemoState, id: string): DemoState {
-  return {
-    ...s,
-    media: s.media.filter((m) => m.id !== id),
-    trips: s.trips.map((t) => (t.coverMediaId === id ? { ...t, coverMediaId: null } : t)),
-  };
-}
-
 // ---- many photos of one trip at once (the same rules as features/media/tidy.ts) ----
 
 /** `memoryId` null takes them out of theirs. */
@@ -466,11 +434,6 @@ export function putIntoMemory(s: DemoState, tripId: string, ids: string[], memor
 export function writeMemoryWith(s: DemoState, tripId: string, ids: string[], input: MemoryInput, stamp: Stamp): DemoState | null {
   const next = createMemory(s, tripId, input, stamp);
   return next && putIntoMemory(next, tripId, ids, stamp.id);
-}
-
-export function deletePhotos(s: DemoState, tripId: string, ids: string[]): DemoState | null {
-  const gone = s.media.filter((m) => m.tripId === tripId && ids.includes(m.id));
-  return gone.length > 0 ? gone.reduce((next, m) => deleteMedia(next, m.id), s) : null;
 }
 
 /** `mediaId` null removes the cover. The photo must belong to that trip. */
@@ -643,8 +606,8 @@ const isImageUrl = (v: unknown) =>
   typeof v === "string" &&
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
-/** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither
- *  dates of photos nor a second side of a memory, and version 4 did not know who paid and had no wish list. */
+/** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither dates of photos
+ *  nor a second side of a memory, version 4 did not know who paid and had no wish list, and version 5 had no bin. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -660,9 +623,32 @@ function upgraded(raw: object): Partial<DemoState> {
     };
   }
   if (s.version === 4 && isArr(s.budget)) {
-    s = { ...s, version: STATE_VERSION, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [], wishes: [] };
+    s = { ...s, version: 5, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [], wishes: [] };
   }
+  if (s.version === 5) s = { ...s, version: STATE_VERSION, bin: [] };
   return s as Partial<DemoState>;
+}
+
+/** A trip and what belongs to it, in the book as well as in the bin. */
+function areLists<T extends Partial<Lists>>(s: T | undefined): s is T & Lists {
+  if (!s || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) return false;
+  return (
+    s.trips.every((t) => t && typeof t.id === "string" && typeof t.title === "string") &&
+    s.places.every((p) => p && typeof p.id === "string" && typeof p.tripId === "string") &&
+    s.memories.every(
+      (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && isArr(m.sides) && typeof m.happenedAt === "string",
+    ) &&
+    s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl)) &&
+    [s.plan, s.packing, s.budget, s.paybacks].every(
+      (list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"),
+    )
+  );
+}
+
+function isBinEntry(x: Partial<BinRec> | null): boolean {
+  if (!x || typeof x.id !== "string" || typeof x.tripId !== "string" || Number.isNaN(Date.parse(x.deletedAt ?? ""))) return false;
+  if (!isArr(x.photoIds) || !areLists(x.held)) return false;
+  return x.kind === "photos" || (x.kind === "memory" && x.held.memories.length === 1) || (x.kind === "trip" && x.held.trips.length === 1);
 }
 
 /** Accepts saved data only if it looks right. Anything else (older version, hand-edited,
@@ -670,21 +656,9 @@ function upgraded(raw: object): Partial<DemoState> {
 export function parseState(raw: unknown): DemoState | null {
   if (!raw || typeof raw !== "object") return null;
   const s = upgraded(raw);
-  if (s.version !== STATE_VERSION || !isArr(s.trips) || !isArr(s.places) || !isArr(s.memories) || !isArr(s.media)) {
-    return null;
-  }
-  const lists = [s.plan, s.packing, s.budget, s.paybacks];
-  if (!lists.every((list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"))) {
-    return null;
-  }
+  if (s.version !== STATE_VERSION || !areLists(s)) return null;
   if (!isArr(s.wishes) || !s.wishes.every((w) => w && typeof w.id === "string" && typeof w.name === "string" && isArr(w.hearts))) {
     return null;
   }
-  const okTrips = s.trips.every((t) => t && typeof t.id === "string" && typeof t.title === "string");
-  const okPlaces = s.places.every((p) => p && typeof p.id === "string" && typeof p.tripId === "string");
-  const okMemories = s.memories.every(
-    (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && isArr(m.sides) && typeof m.happenedAt === "string",
-  );
-  const okMedia = s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl));
-  return okTrips && okPlaces && okMemories && okMedia ? (s as DemoState) : null;
+  return isArr(s.bin) && s.bin.every(isBinEntry) ? (s as DemoState) : null;
 }

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CurrentUser } from "@/features/auth/dal";
+import { handleBinThumbGet } from "@/features/bin/http";
+import { deleteMediaFor } from "@/features/media/core";
 import { handleMediaGet, handleUpload, type MediaHttpDeps } from "@/features/media/http";
 import { MAX_UPLOAD_BYTES } from "@/features/media/types";
 import { MemoryRateLimiter } from "@/lib/security/rate-limit";
@@ -141,6 +143,39 @@ describe("GET /api/media/[id]", () => {
   it("404 for unknown ids and path-like ids", async () => {
     expect((await get("nope")).status).toBe(404);
     expect((await get("..%2F..%2Fetc%2Fpasswd")).status).toBe(404);
+  });
+});
+
+describe("GET /api/bin/[photoId]", () => {
+  const inBin = async () => {
+    const id = (await (await post({ file: await makeJpeg(1600, 1200) })).json()).media.id as string;
+    await deleteMediaFor(db, { coupleSpaceId: s.a.space.id, userId: s.a.user.id }, id);
+    return id;
+  };
+
+  it("serves the small picture, which no browser may keep: soon it is gone for good", async () => {
+    const id = await inBin();
+    const res = await handleBinThumbGet(id, deps);
+    expect([res.status, res.headers.get("content-type"), res.headers.get("cache-control"), res.headers.get("x-content-type-options")]).toEqual([200, "image/webp", "no-store", "nosniff"]);
+    expect(res.headers.get("content-security-policy")).toContain("sandbox");
+    expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width).toBe(480);
+    expect((await handleMediaGet(new Request(`http://app.test/api/media/${id}`), id, deps)).status).toBe(404);
+  });
+
+  it("404 for a photo that is not in the bin, 401 when signed out", async () => {
+    const id = (await (await post()).json()).media.id as string;
+    expect((await handleBinThumbGet(id, deps)).status).toBe(404);
+    expect((await handleBinThumbGet("nope", deps)).status).toBe(404);
+    const binned = await inBin();
+    user = null;
+    const res = await handleBinThumbGet(binned, deps);
+    expect([res.status, res.headers.get("cache-control")]).toEqual([401, "no-store"]);
+  });
+
+  it("404 (not 403) for another couple's photo, so existence is not revealed", async () => {
+    const id = await inBin();
+    user = { id: s.b.user.id, displayName: "B", coupleSpaceId: s.b.space.id };
+    expect((await handleBinThumbGet(id, deps)).status).toBe(404);
   });
 });
 

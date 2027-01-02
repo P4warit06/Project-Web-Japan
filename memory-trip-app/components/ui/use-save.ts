@@ -28,7 +28,7 @@ export function useSave<S extends FormState = FormState>(
     /** For useOptimistic: what this changes is shown until the saving has ended. */
     whileSaving?: (form: FormData) => void;
     onSaved?: (form: FormData, state: S) => void;
-    onFailed?: (form: FormData) => void;
+    onFailed?: (form: FormData, state: S) => void;
   } = {},
 ) {
   const [sentByBrowser, formAction] = useActionState(action, initialFormState as Awaited<S>);
@@ -57,7 +57,7 @@ export function useSave<S extends FormState = FormState>(
         // With what was sent, or a list would jump back to what was chosen in it before.
         setResult(next.ok ? next : { ...next, values: next.values ?? rawFormValues(form) });
         if (next.ok) onSaved?.(form, next);
-        else onFailed?.(form);
+        else onFailed?.(form, next);
       });
     });
   };

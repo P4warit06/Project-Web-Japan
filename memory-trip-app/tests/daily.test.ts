@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createMediaFor } from "@/features/media/core";
+import { createMediaFor, deleteMediaFor } from "@/features/media/core";
 import { deleteMarkedFiles, expectUpload } from "@/features/media/files";
 import { leaveBookFor } from "@/features/privacy/core";
 import { handleDailyCleanup } from "@/features/privacy/daily";
@@ -79,6 +79,17 @@ describe("what it does", () => {
     await db.fileDeletion.update({ where: { key: "x/old.webp" }, data: { createdAt: new Date(Date.now() - 1000) } });
     expect(await run()).toMatchObject({ body: { deleted: 1, failed: 0 } });
     expect(await storage.files()).toEqual(["x/running.webp"]);
+  });
+
+  it("empties the bin of what has been in it for 30 days, with the files, also in a book nobody opens any more", async () => {
+    const upload = async () => createMediaFor(db, storage, actor(), { tripId: s.a.trip.id, memoryId: null, file: await makeJpeg(64, 48) });
+    const [old, young] = [await deleteMediaFor(db, actor(), (await upload()).id), await deleteMediaFor(db, actor(), (await upload()).id)];
+    const at = (days: number) => ({ deletedAt: new Date(Date.now() - days * DAY_MS) });
+    await db.binEntry.update({ where: { id: old! }, data: at(30) });
+    await db.binEntry.update({ where: { id: young! }, data: at(29) });
+    expect(await run()).toEqual({ status: 200, body: { ok: true, deleted: 2, failed: 0 } });
+    expect((await db.binEntry.findMany()).map((entry) => entry.id)).toEqual([young]);
+    expect(await storage.files()).toHaveLength(2);
   });
 
   it("forgets expired invites, old counters and log entries older than a year, and nothing else", async () => {

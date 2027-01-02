@@ -1,9 +1,11 @@
-// Deleted means deleted: rows and files, also when the storage or the database fails in between.
+// Gone for good means gone: rows and files, also when the storage or the database fails in between. Until somebody says
+// so, or for 30 days, what was deleted lies in the bin with its files (tests/bin.test.ts).
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { recordAudit } from "@/features/audit/core";
+import { deleteForGoodFor } from "@/features/bin/core";
 import { createMediaFor, deleteMediaFor } from "@/features/media/core";
 import { deleteMarkedFiles } from "@/features/media/files";
 import { deleteMemoryFor } from "@/features/memories/core";
@@ -31,12 +33,16 @@ const actor = (who: "a" | "b" = "a") => ({ coupleSpaceId: s[who].space.id, userI
 const upload = async (who: "a" | "b" = "a", using: Db = db) =>
   createMediaFor(using, storage, actor(who), { tripId: s[who].trip.id, memoryId: null, file: await makeJpeg(64, 48) });
 const marked = () => db.fileDeletion.count();
+/** Out of the bin as well. */
+const forGood = (entryId: string | null) => deleteForGoodFor(db, actor(), entryId!);
 const log = () => db.auditLog.findMany({ select: { userId: true, action: true, resourceType: true, resourceId: true } });
 
 describe("deleting photos and trips", () => {
   it("a photo: the row and both files go, other photos stay", async () => {
     const [gone, kept] = [await upload(), await upload()];
-    expect(await deleteMediaFor(db, actor(), gone.id)).toBe(s.a.trip.id);
+    const entryId = await deleteMediaFor(db, actor(), gone.id);
+    expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 0, failed: 0 }); // still in the bin
+    await forGood(entryId);
     expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 2, failed: 0 });
 
     const row = await db.mediaAsset.findUniqueOrThrow({ where: { id: kept.id } });
@@ -48,7 +54,7 @@ describe("deleting photos and trips", () => {
   it("a trip: all its photos and files go, the other couple's stay", async () => {
     await Promise.all([upload(), upload(), upload()]);
     const other = await upload("b");
-    expect(await deleteTripFor(db, actor(), s.a.trip.id)).toBe(true);
+    await forGood(await deleteTripFor(db, actor(), s.a.trip.id));
     expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 6, failed: 0 });
     expect(await db.mediaAsset.findMany({ select: { id: true } })).toEqual([{ id: other.id }]);
     expect(await storage.files()).toHaveLength(2);
@@ -57,17 +63,21 @@ describe("deleting photos and trips", () => {
   it("someone else's trip or photo: nothing is deleted, marked or logged", async () => {
     const photo = await upload();
     expect(await deleteMediaFor(db, actor("b"), photo.id)).toBeNull();
-    expect(await deleteTripFor(db, actor("b"), s.a.trip.id)).toBe(false);
+    expect(await deleteTripFor(db, actor("b"), s.a.trip.id)).toBeNull();
     expect(await deletePlaceFor(db, actor("b"), s.a.place.id)).toBeNull();
     expect(await deleteMemoryFor(db, actor("b"), s.a.memory.id)).toBeNull();
-    expect([await db.mediaAsset.count(), await marked(), await db.auditLog.count()]).toEqual([1, 0, 0]);
+    expect([await db.mediaAsset.count(), await db.binEntry.count(), await marked(), await db.auditLog.count()]).toEqual([1, 0, 0, 0]);
   });
 
-  it("rows and marks are one step: if the deletion fails, no file is marked", async () => {
+  it("rows and marks are one step: if the deletion fails, nothing is in the bin and no file is marked", async () => {
     await upload();
     const broken = cannotSave("AuditLog");
     await expect(deleteTripFor(broken, actor(), s.a.trip.id)).rejects.toThrow("database is down");
-    expect([await db.trip.count(), await db.mediaAsset.count(), await marked()]).toEqual([2, 1, 0]);
+    expect([await db.trip.count(), await db.mediaAsset.count(), await db.binEntry.count(), await db.binPhoto.count()]).toEqual([2, 1, 0, 0]);
+
+    const entryId = (await deleteTripFor(db, actor(), s.a.trip.id))!;
+    await expect(deleteForGoodFor(broken, actor(), entryId)).rejects.toThrow("database is down");
+    expect([await db.binEntry.count(), await db.binPhoto.count(), await marked()]).toEqual([1, 1, 0]);
   });
 
   it("an upload during the deletion of its trip never leaves a file behind", async () => {
@@ -81,14 +91,19 @@ describe("deleting photos and trips", () => {
       ]);
     }
     await deleteMarkedFiles(db, storage);
-    expect([await db.mediaAsset.count(), await marked(), await storage.files()]).toEqual([0, 0, []]);
+    // What was finished before the deletion is in the bin, and only that.
+    expect([await db.mediaAsset.count(), await marked()]).toEqual([0, 0]);
+    expect(await storage.files()).toHaveLength(2 * (await db.binPhoto.count()));
+    await Promise.all((await db.binEntry.findMany()).map((entry) => forGood(entry.id)));
+    await deleteMarkedFiles(db, storage);
+    expect([await db.binPhoto.count(), await marked(), await storage.files()]).toEqual([0, 0, []]);
   });
 });
 
 describe("when the storage fails", () => {
   it("keeps the marks of the failed files, and the next run finishes", async () => {
     await Promise.all([upload(), upload()]);
-    await deleteTripFor(db, actor(), s.a.trip.id);
+    await forGood(await deleteTripFor(db, actor(), s.a.trip.id));
     storage.failing = (action, key) => action === "delete" && key.endsWith("-thumb.webp");
     expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 2, failed: 2 });
     expect([await marked(), (await storage.files()).length]).toEqual([2, 2]);

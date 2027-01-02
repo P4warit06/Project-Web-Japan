@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFloatingDate, parseForm } from "@/features/common/form";
 import { idInAddress } from "@/features/common/form";
-import { normalizeTags } from "@/features/memories/core";
+import { normalizeTags } from "@/features/memories/tags";
 import { createMemorySchema } from "@/features/memories/schema";
 import { createPlaceSchema } from "@/features/places/schema";
 import { createTripSchema, updateTripSchema } from "@/features/trips/schema";

@@ -3,6 +3,7 @@ import { PHOTOS_PER_PART } from "@/features/privacy/export-parts";
 import { getBookState, getDownloadBlocks, getPhotoTotals, wasDeclined } from "@/features/privacy/service";
 import { DATA_SECTION_ID } from "@/features/privacy/types";
 import { getT } from "@/lib/i18n/server";
+import { BinLink } from "@/components/bin/bin-link";
 import { SavedTrip } from "@/components/offline/saved-trip";
 import { DataMessage } from "@/components/privacy/data-message";
 import { DeletionRequest } from "@/components/privacy/deletion-request";
@@ -27,6 +28,7 @@ export async function YourDataSection() {
         {request && partner !== null && <DeletionRequest request={request} partner={partner} t={t} locale={locale} />}
         {declined && partner !== null && <p className="note max-w-[36rem]">{t("data.request.declined", { partner })}</p>}
         <SavedTrip />
+        <BinLink t={t} />
         <Download photos={photos.count} bytes={photos.bytes} blocks={photos.count > PHOTOS_PER_PART ? blocks : []} address={address} t={t} locale={locale} />
         <LeaveOrDelete partner={partner} myPhotos={photos.mine} canAsk={!request} t={t} locale={locale} />
       </div>

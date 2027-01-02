@@ -27,11 +27,12 @@ export function postgres(program: "pg_dump" | "pg_restore" | "psql", args: strin
   }
 }
 
-/** The rows of one table, read from a dump instead of the database: so they are exactly what the backup holds. */
-export function rowsInDump(dump: string, table: string): Record<string, string>[] {
+/** The rows of one table, read from a dump instead of the database: so they are exactly what the backup holds.
+ *  Null: the dump has no such table. */
+export function rowsInDump(dump: string, table: string): Record<string, string>[] | null {
   const lines = postgres("pg_restore", ["--data-only", `--table=${table}`, "--file=-", dump]).split("\n");
   const start = lines.findIndex((line) => line.startsWith(`COPY public."${table}" (`));
-  if (start < 0) throw new Error(`The dump has no table ${table}`);
+  if (start < 0) return null;
   const columns = lines[start].replace(/^.*?\((.*)\).*$/, "$1").replaceAll('"', "").split(", ");
   return lines
     .slice(start + 1, lines.indexOf("\\.", start))

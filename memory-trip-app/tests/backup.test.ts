@@ -4,6 +4,8 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { bringBackFor } from "@/features/bin/core";
+import { deleteTripFor } from "@/features/trips/core";
 import { createPrismaClient } from "@/lib/db-client";
 import { LocalStorage } from "@/lib/storage/local";
 import { backup, restore } from "@/scripts/backup/backup";
@@ -76,6 +78,38 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     for (const key of keys) expect(await target.get(key)).toEqual(await photos.get(key));
 
     await expect(restore(emptyUrl.href, target, made.folder)).rejects.toThrow("not empty");
+  });
+
+  it("has the photos in the bin too, so that they can still come back after a restore", async () => {
+    const { a } = await seedTwoCouples(db);
+    const alex = { coupleSpaceId: a.space.id, userId: a.user.id };
+    const key = await addPhoto("binned", a);
+    const entryId = (await deleteTripFor(db, alex, a.trip.id))!;
+    const made = await backup(url, photos, join(dir, "bin"));
+    expect(made).toMatchObject({ files: 2, missing: [] });
+
+    const target = new LocalStorage(join(dir, "restored-bin"));
+    expect(await restore(emptyUrl.href, target, made.folder)).toMatchObject({ files: 2, missing: [] });
+    const copy = createPrismaClient(emptyUrl.href);
+    try {
+      expect(await bringBackFor(copy, alex, entryId)).toBeNull();
+      expect(await copy.mediaAsset.findFirstOrThrow()).toMatchObject({ storageKey: key, tripId: a.trip.id });
+    } finally {
+      await copy.$disconnect();
+    }
+    expect(await target.get(key)).toEqual(await photos.get(key));
+  });
+
+  it("still restores a backup from before there was a bin, but nothing that is no backup of this app", async () => {
+    await addPhoto("old", (await seedTwoCouples(db)).a);
+    const { folder } = await backup(url, photos, join(dir, "old"));
+    const withoutTable = (...names: string[]) =>
+      postgres("pg_dump", ["--format=custom", `--file=${join(folder, "database.dump")}`, ...names.map((name) => `--exclude-table="${name}"`)], connectionEnv(url));
+    withoutTable("BinPhoto", "BinEntry");
+    expect(await restore(emptyUrl.href, new LocalStorage(join(dir, "restored-old")), folder)).toMatchObject({ files: 2, missing: [], people: ["User A", "User B"] });
+    withoutTable("MediaAsset");
+    postgres("psql", ["-Xqc", `drop database "${emptyName}"`, "-c", `create database "${emptyName}"`], connectionEnv(url));
+    await expect(restore(emptyUrl.href, photos, folder)).rejects.toThrow("no backup of this app");
   });
 
   it("leaves nothing behind in the database when it breaks off in the middle", async () => {

@@ -23,8 +23,9 @@ import { SavedTrip } from "@/components/offline/saved-trip";
 import { MemoryStops } from "@/components/memory/memory-stops";
 import { PlaceList } from "@/components/place/place-list";
 import { TripRouteBody } from "@/components/trip/trip-route";
+import { Binned } from "../../bin/binned";
 
-type Props = { params: Promise<{ tripId: string }> };
+type Props = { params: Promise<{ tripId: string }>; searchParams: Promise<{ binned?: string | string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { tripId } = await params;
@@ -32,8 +33,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: trip?.title ?? undefined };
 }
 
-export default async function TripPage({ params }: Props) {
-  const { tripId } = await params;
+export default async function TripPage({ params, searchParams }: Props) {
+  const [{ tripId }, { binned }] = await Promise.all([params, searchParams]);
   const [{ t, locale }, trip, wishes, today] = await Promise.all([getT(), getTrip(tripId), countWishes(), getToday()]);
   if (!trip) notFound();
 
@@ -43,6 +44,7 @@ export default async function TripPage({ params }: Props) {
   return (
     <div className="draw flex flex-col gap-10">
       <div>
+        <Binned id={binned} />
         <BackLink href="/trips" label={t("nav.trips")} />
         {trip.coverThumbUrl && (
           // The line leaves the photo: a bar in the trip colour sits under the cover

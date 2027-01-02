@@ -1,5 +1,8 @@
 // Form handlers of the demo. Same contract as the real Server Actions (features/*/actions.ts)
 // and the SAME validation (the real zod schemas), but they write to the browser store.
+import { emptySchema, entrySchema } from "@/features/bin/schema";
+import { BIN_PROBLEMS, type BinProblem, type BringBackState } from "@/features/bin/types";
+import { withBinned } from "@/features/bin/urls";
 import * as budgetForms from "@/features/budget/schema";
 import { BUDGET_PROBLEMS, type BudgetProblem } from "@/features/budget/types";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
@@ -17,6 +20,7 @@ import * as wishForms from "@/features/wishes/schema";
 import type { WishProblem } from "@/features/wishes/types";
 import { createT } from "@/lib/i18n";
 import { z } from "zod";
+import * as bin from "./bin";
 import { chatStore } from "./chat-store";
 import * as data from "./data";
 import { navigate } from "./router";
@@ -58,6 +62,18 @@ function finish(next: data.DemoState | null, to: string): FormState {
   return { ok: true };
 }
 
+/** Deletes something. In a browser without room for the bin that must work as well: then there is less in the bin, or
+ *  nothing. Returns whether it can come back. */
+function commitDeletion(next: data.DemoState): boolean {
+  const ways = [next, { ...next, bin: next.bin.slice(0, 1) }, { ...next, bin: [] }];
+  return Boolean(ways.find((way) => demoStore.commit(way))?.bin.length);
+}
+
+/** Deletes something and goes to `to`, where the way back is offered. */
+function finishDeletion(next: data.DemoState | null, { id }: data.Stamp, to: string): void {
+  navigate(withBinned(to, next && commitDeletion(next) ? id : null));
+}
+
 export async function createTripAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(createTripSchema, formData);
   if (!parsed.ok) return parsed.state;
@@ -74,8 +90,8 @@ export async function updateTripAction(_prev: FormState, formData: FormData): Pr
 
 export async function deleteTripAction(formData: FormData): Promise<void> {
   const parsed = parseForm(deleteTripSchema, formData);
-  if (parsed.ok) demoStore.commit(data.deleteTrip(demoStore.get(), parsed.data.id));
-  navigate("/trips");
+  const s = stamp();
+  finishDeletion(parsed.ok ? bin.deleteTrip(demoStore.get(), parsed.data.id, s) : null, s, "/trips");
 }
 
 export async function createPlaceAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -132,10 +148,9 @@ export async function setHeartAction(_prev: FormState, formData: FormData): Prom
 
 export async function deleteMemoryAction(formData: FormData): Promise<void> {
   const parsed = parseForm(deleteMemorySchema, formData);
-  if (!parsed.ok) return navigate("/trips");
-  const { state, tripId } = data.deleteMemory(demoStore.get(), parsed.data.id);
-  demoStore.commit(state);
-  navigate(tripId ? `/trips/${tripId}` : "/trips");
+  const s = stamp();
+  const deleted = parsed.ok ? bin.deleteMemory(demoStore.get(), parsed.data.id, s) : null;
+  finishDeletion(deleted?.state ?? null, s, deleted ? `/trips/${deleted.tripId}` : "/trips");
 }
 
 /** Saves the plan without leaving the page. `next` may also be the reason why a line can not be saved. */
@@ -214,8 +229,8 @@ function safeTo(value: string | undefined, fallback: string): string {
 
 export async function deleteMediaAction(formData: FormData): Promise<void> {
   const parsed = parseForm(mediaDeleteSchema, formData);
-  if (parsed.ok) demoStore.commit(data.deleteMedia(demoStore.get(), parsed.data.id));
-  navigate(safeTo(parsed.ok ? parsed.data.returnTo : undefined, "/gallery"));
+  const s = stamp();
+  finishDeletion(parsed.ok ? bin.deleteMedia(demoStore.get(), parsed.data.id, s) : null, s, safeTo(parsed.ok ? parsed.data.returnTo : undefined, "/gallery"));
 }
 
 export async function setTripCoverAction(formData: FormData): Promise<void> {
@@ -251,7 +266,37 @@ export async function writeMemoryWithAction(_prev: TidyFormState, formData: Form
 
 export async function deletePhotosAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {
   const parsed = parseForm(deletePhotosSchema, formData, parsePhotos);
-  return parsed.ok ? saveChange(data.deletePhotos(demoStore.get(), parsed.data.tripId, parsed.data.photo)) : parsed.state;
+  if (!parsed.ok) return parsed.state;
+  const s = stamp();
+  const next = bin.deletePhotos(demoStore.get(), parsed.data.tripId, parsed.data.photo, s);
+  if (!next) return NOT_FOUND;
+  return { ok: true, entryId: commitDeletion(next) ? s.id : undefined };
+}
+
+// ---- the bin ----
+
+const binProblem = (problem: BinProblem) => ({ ok: false, formError: BIN_PROBLEMS[problem] });
+
+export async function bringBackAction(_prev: BringBackState, formData: FormData): Promise<BringBackState> {
+  const parsed = parseForm(entrySchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const { now } = stamp();
+  const back = bin.getBinEntry(demoStore.get(), parsed.data.id, now) ?? undefined;
+  const next = bin.bringBack(demoStore.get(), parsed.data.id, now);
+  const state = typeof next === "string" ? binProblem(next) : saveChange(next);
+  return state.ok ? { ...state, back } : state;
+}
+
+export async function deleteForGoodAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(entrySchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const next = bin.deleteForGood(demoStore.get(), parsed.data.id);
+  return next ? saveChange(next) : binProblem("notFound");
+}
+
+export async function emptyBinAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(emptySchema, formData);
+  return parsed.ok ? saveChange(bin.emptyBin(demoStore.get(), parsed.data.until)) : parsed.state;
 }
 
 // ---- the packing list and the budget: they save and stay on the page ----

@@ -5,6 +5,7 @@
 import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
 import type { Person } from "@/features/auth/types";
+import type { BinEntryDTO } from "@/features/bin/types";
 import type { Currency } from "@/features/budget/types";
 import type { LetterHead } from "@/features/letters/types";
 import type { WishDTO } from "@/features/wishes/types";
@@ -175,12 +176,30 @@ export function letterDay(t: TFunction, { day, isReady, isOpened, other }: Lette
   return t(isStillClosed ? "letters.opensOn" : "letters.forDay", { day: formatLongDay(day, locale) });
 }
 
-type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo";
+type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo" | "daysLeft";
 
 /** "1 trip" / "3 trips" using Intl.PluralRules so both languages stay correct. */
 export function countLabel(t: TFunction, locale: Locale, kind: CountKind, n: number): string {
   const form = new Intl.PluralRules(locale).select(n) === "one" ? "one" : "other";
   return t(`count.${kind}.${form}` as MessageKey, { count: n });
+}
+
+/** What lies in the bin: "Kyoto in spring", "3 photos". */
+export function binTitle(t: TFunction, { kind, tripTitle, memory, photos }: BinEntryDTO, locale: Locale): string {
+  return kind === "photos" ? countLabel(t, locale, "photos", photos) : (memory?.title ?? tripTitle);
+}
+
+/** The same in the middle of a sentence: "“Kyoto in spring”", "3 photos". */
+export function binName(t: TFunction, entry: BinEntryDTO, locale: Locale): string {
+  const title = binTitle(t, entry, locale);
+  return entry.kind === "photos" ? title : `“${title}”`;
+}
+
+/** Where it is again once it has come back. */
+export function binHref({ kind, tripId, memory, photos, some }: BinEntryDTO): string {
+  if (memory) return `/memories/${memory.id}`;
+  if (kind === "trip") return `/trips/${tripId}`;
+  return photos === 1 && some[0] ? `/gallery/${some[0].id}` : `/gallery?trip=${encodeURIComponent(tripId)}`;
 }
 
 export function mapsHref(place: {

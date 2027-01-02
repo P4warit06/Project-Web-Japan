@@ -42,8 +42,8 @@ export type TidyDTO = {
 };
 /** Instead of the id of a memory: take the photos out of theirs. */
 export const NO_MEMORY = "none";
-/** `memoryId`: the memory that has just been written for the photos. */
-export type TidyFormState = FormState & { memoryId?: string };
+/** `memoryId`: the memory that has just been written for the photos. `entryId`: where in the bin they are now. */
+export type TidyFormState = FormState & { memoryId?: string; entryId?: string };
 
 export type MediaWithTrip = MediaDTO & { tripTitle: string };
 

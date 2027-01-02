@@ -30,6 +30,7 @@ import {
 } from "../actions";
 import { getTrip, listPlaces, listTrips } from "../data";
 import { NotFound, today, useTitle, useView } from "../view";
+import { Binned } from "./bin";
 
 export function TripsPage() {
   const { t, locale, s } = useView();
@@ -37,6 +38,7 @@ export function TripsPage() {
   const trips = listTrips(s);
   return (
     <>
+      <Binned />
       <PageHeader
         title={t("nav.trips")}
         actions={
@@ -105,6 +107,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   return (
     <div className="draw flex flex-col gap-10">
       <div>
+        <Binned />
         <BackLink href="/trips" label={t("nav.trips")} />
         {trip.coverThumbUrl && (
           <div className="print print-lg mb-6 border-b-[5px] border-[var(--line)]" style={lineStyle(trip.id)}>

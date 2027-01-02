@@ -221,5 +221,5 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     { id: "wish-ine", name: "หมู่บ้านบ้านเรืออิเนะ", address: "Ine, Yosa District, Kyoto", note: null, latitude: 35.6756, longitude: 135.2886, addedById: "sam", hearts: ["sam"], createdAt: at("2026-05-09T22:30") },
     { id: "wish-golden-gai", name: "ชินจูกุโกลเด้นไก", address: "Kabukicho, Shinjuku City, Tokyo", note: "หาบาร์ที่มีแค่หกที่นั่ง", latitude: 35.6941, longitude: 139.7047, addedById: "alex", hearts: ["alex"], createdAt: at("2026-05-11T19:45") },
   ];
-  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks, wishes };
+  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks, wishes, bin: [] };
 }

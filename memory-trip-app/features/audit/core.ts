@@ -17,6 +17,8 @@ export type AuditAction =
   | "place.delete"
   | "memory.delete"
   | "photo.delete"
+  | "bin.bring-back"
+  | "bin.delete"
   | "data.export"
   | "book.delete-request"
   | "book.delete-cancel";
@@ -24,7 +26,7 @@ export type AuditAction =
 /** Who does something, and in which book. Always from the session, never from the request. */
 export type Actor = { coupleSpaceId: string; userId: string };
 
-type Resource = { type: "trip" | "place" | "memory" | "photo"; id: string };
+export type Resource = { type: "trip" | "place" | "memory" | "photo"; id: string };
 
 export type AuditEntry = {
   coupleSpaceId: string;

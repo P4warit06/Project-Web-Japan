@@ -9,27 +9,23 @@ import type { StorageProvider } from "@/lib/storage/types";
 const AT_ONCE = 20;
 const UPLOAD_LIMIT_MS = 60 * 60_000; // far longer than an upload can take
 
-type PhotoFilter = { coupleSpaceId: string; id?: string | string[]; tripId?: string; uploadedById?: string };
+type PhotoFilter = { coupleSpaceId: string; uploadedById?: string } | { entryId: string[] };
 
-/** Deletes photo rows and marks their files, in one statement: no row can go without its files.
- *  Call it in the transaction of the whole deletion. Returns the number of photos. */
-export async function deletePhotoRows(tx: Pick<Db, "$queryRaw">, filter: PhotoFilter): Promise<number> {
-  // The column names are the ones in the type above, never something from a request.
+/** Deletes photo rows of the book, or of the bin, for good and marks their files, in one statement: no row can go
+ *  without its files. Call it in the transaction of the whole deletion. */
+export async function deletePhotoRows(tx: Pick<Db, "$executeRaw">, filter: PhotoFilter, from: "MediaAsset" | "BinPhoto"): Promise<void> {
+  // The names of the table and the columns are the ones in the types above, never something from a request.
+  const name = (known: string) => Prisma.raw(`"${known}"`);
   const conditions = Object.entries(filter).map(([column, value]) =>
-    Array.isArray(value)
-      ? Prisma.sql`${Prisma.raw(`"${column}"`)} = ANY(${value})`
-      : Prisma.sql`${Prisma.raw(`"${column}"`)} = ${value}`,
+    Array.isArray(value) ? Prisma.sql`${name(column)} = ANY(${value})` : Prisma.sql`${name(column)} = ${value}`,
   );
-  const [{ count }] = await tx.$queryRaw<{ count: number }[]>`
+  await tx.$executeRaw`
     WITH gone AS (
-      DELETE FROM "MediaAsset" WHERE ${Prisma.join(conditions, " AND ")} RETURNING "storageKey", "thumbnailKey"
-    ), marked AS (
-      INSERT INTO "FileDeletion" ("key", "createdAt")
-      SELECT unnest(ARRAY["storageKey", "thumbnailKey"]), ${new Date()} FROM gone
-      ON CONFLICT ("key") DO NOTHING
+      DELETE FROM ${name(from)} WHERE ${Prisma.join(conditions, " AND ")} RETURNING "storageKey", "thumbnailKey"
     )
-    SELECT count(*)::int AS "count" FROM gone`;
-  return count;
+    INSERT INTO "FileDeletion" ("key", "createdAt")
+    SELECT unnest(ARRAY["storageKey", "thumbnailKey"]), ${new Date()} FROM gone
+    ON CONFLICT ("key") DO NOTHING`;
 }
 
 /** Before the files of an upload are stored: marks them, in case the upload breaks off. The date in

@@ -1,11 +1,11 @@
 // Trip data logic (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
-import { holdBook } from "@/lib/db-lock";
+import { holdBook, PATIENT } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { putTripIntoBin } from "@/features/bin/pack";
 import { onlyChanges } from "@/features/common/form-values";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
-import { deletePhotoRows } from "@/features/media/files";
 import { mediaSelect, newestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
 import { thumbUrl } from "@/features/media/urls";
 import { memorySelect, pruneUnusedTags, toMemoryDTO } from "@/features/memories/core";
@@ -162,19 +162,16 @@ export async function updateTripFor(
   });
 }
 
-/** Deletes the trip with its places, memories and photos. False if not in this couple space. */
-export async function deleteTripFor(db: Db, actor: Actor, id: string): Promise<boolean> {
+/** Puts the trip with everything in it into the bin. Returns the id of its entry there, or null if not in this couple
+ *  space. An upload to this trip holds the book too: it is finished before, or finds no trip any more. */
+export async function deleteTripFor(db: Db, actor: Actor, id: string): Promise<string | null> {
   const { coupleSpaceId } = actor;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
-    // The lock lets an upload to this trip finish first, or fail: no photo can slip in unseen.
-    const [trip] = await tx.$queryRaw<unknown[]>`
-      SELECT 1 FROM "Trip" WHERE "id" = ${id} AND "coupleSpaceId" = ${coupleSpaceId} FOR UPDATE`;
-    if (!trip) return false;
-    await deletePhotoRows(tx, { coupleSpaceId, tripId: id });
-    await tx.trip.delete({ where: { id } }); // places and memories go with it (database cascade)
+    const entryId = await putTripIntoBin(tx, coupleSpaceId, id);
+    if (!entryId) return null;
     await pruneUnusedTags(tx, coupleSpaceId);
     await recordAudit(tx, { ...actor, action: "trip.delete", resource: { type: "trip", id } });
-    return true;
-  });
+    return entryId;
+  }, PATIENT);
 }

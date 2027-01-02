@@ -2,8 +2,10 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/features/auth/dal";
+import { withBinned } from "@/features/bin/urls";
 import { parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
+import { deleteMarkedFilesLater } from "@/features/media/service";
 import { db } from "@/lib/db";
 import { changeSideFor, createMemoryFor, deleteMemoryFor, updateMemoryFor } from "./core";
 import { createMemorySchema, deleteSchema, heartSchema, sideSchema, updateMemorySchema } from "./schema";
@@ -53,10 +55,12 @@ export async function setHeartAction(_prev: FormState, formData: FormData): Prom
   return { ok: true };
 }
 
-/** Hidden field `id`. Redirects back to the trip. */
+/** Hidden field `id`. Puts the memory into the bin. Redirects back to the trip, which offers the way back. */
 export async function deleteMemoryAction(formData: FormData): Promise<void> {
   const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(deleteSchema, formData);
-  const tripId = parsed.ok ? await deleteMemoryFor(db, { coupleSpaceId, userId }, parsed.data.id) : null;
-  redirect(tripId ? `/trips/${tripId}` : "/trips");
+  const deleted = parsed.ok ? await deleteMemoryFor(db, { coupleSpaceId, userId }, parsed.data.id) : null;
+  if (!deleted) redirect("/trips");
+  deleteMarkedFilesLater(); // what was in the bin for too long went at the same time
+  redirect(withBinned(`/trips/${deleted.tripId}`, deleted.entryId));
 }

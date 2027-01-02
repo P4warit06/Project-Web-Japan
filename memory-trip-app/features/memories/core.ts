@@ -1,9 +1,9 @@
 // Memory data logic (see places/core.ts for the design notes).
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
-import { cleanText } from "@/lib/clean-text";
 import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { putMemoryIntoBin } from "@/features/bin/pack";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import { onlyChanges } from "@/features/common/form-values";
 import type { Page } from "@/features/common/types";
@@ -15,23 +15,8 @@ export type MemoryInput = {
   content: string;
   happenedAt: Date;
   mood: Mood | null;
-  tags: string[]; // already normalized (see normalizeTags)
+  tags: string[]; // already normalized (see tags.ts)
 };
-
-export const MAX_TAGS = 10;
-export const MAX_TAG_LENGTH = 30;
-
-/** Splits "Kyoto, #food ,kyoto" into ["kyoto","food"]. Returns null if too many / too long. */
-export function normalizeTags(raw: string): string[] | null {
-  const seen = new Set<string>();
-  for (const part of cleanText(raw).split(",")) {
-    const name = part.replace(/^[\s#]+/, "").trim().replace(/\s+/g, " ").toLowerCase();
-    if (!name) continue;
-    if (name.length > MAX_TAG_LENGTH) return null;
-    seen.add(name);
-  }
-  return seen.size > MAX_TAGS ? null : [...seen];
-}
 
 /** Who wrote a memory, and what the other one adds to it. */
 export const voicesSelect = {
@@ -208,17 +193,16 @@ export async function changeSideFor(
   });
 }
 
-/** Deletes the memory; its photos stay on the trip. Returns the trip id (for redirects), or null if
- *  not found in this couple space. */
-export async function deleteMemoryFor(db: Db, actor: Actor, id: string): Promise<string | null> {
+/** Puts the memory into the bin; its photos stay on the trip. Returns the trip id (for redirects) and the id of the entry
+ *  in the bin, or null if not found in this couple space. */
+export async function deleteMemoryFor(db: Db, actor: Actor, id: string): Promise<{ tripId: string; entryId: string } | null> {
   const { coupleSpaceId } = actor;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
-    const memory = await tx.memoryEntry.findFirst({ where: { id, trip: { coupleSpaceId } }, select: { tripId: true } });
-    if (!memory) return null;
-    await tx.memoryEntry.delete({ where: { id } });
+    const inBin = await putMemoryIntoBin(tx, coupleSpaceId, id);
+    if (!inBin) return null;
     await pruneUnusedTags(tx, coupleSpaceId);
     await recordAudit(tx, { ...actor, action: "memory.delete", resource: { type: "memory", id } });
-    return memory.tripId;
+    return inBin;
   });
 }

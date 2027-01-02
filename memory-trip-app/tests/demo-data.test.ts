@@ -3,6 +3,7 @@
 // "can't reach another trip's things" rules hold as in the real app.
 import { describe, expect, it } from "vitest";
 import { owedIn } from "@/features/budget/owed";
+import * as bin from "../demo/src/bin";
 import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
@@ -148,14 +149,14 @@ describe("writing", () => {
     const s = createSeed();
     const before = JSON.stringify(s);
     d.createTrip(s, trip(), stamp("x"));
-    d.deleteTrip(s, "kyoto");
-    d.deleteMemory(s, "mem-kyoto-1");
+    bin.bringBack(bin.deleteTrip(s, "kyoto", stamp("x"))!, "x", NOW);
+    bin.bringBack(bin.deleteMemory(s, "mem-kyoto-1", stamp("x"))!.state, "x", NOW);
     d.setCover(s, "kyoto", "m-kyoto-2");
     expect(JSON.stringify(s)).toBe(before);
   });
 
   it("deleting a trip removes its places, memories and photos", () => {
-    const next = d.deleteTrip(createSeed(), "kyoto");
+    const next = bin.deleteTrip(createSeed(), "kyoto", stamp("x"))!;
     expect(next.trips.map((t) => t.id)).toEqual(["tokyo", "osaka", "hokkaido", "gion"]);
     expect(next.places.some((p) => p.tripId === "kyoto")).toBe(false);
     expect(next.memories.some((m) => m.tripId === "kyoto")).toBe(false);
@@ -163,14 +164,14 @@ describe("writing", () => {
   });
 
   it("deleting a memory keeps its photos in the trip", () => {
-    const { state, tripId } = d.deleteMemory(createSeed(), "mem-kyoto-1");
+    const { state, tripId } = bin.deleteMemory(createSeed(), "mem-kyoto-1", stamp("x"))!;
     expect(tripId).toBe("kyoto");
     expect(state.memories.some((m) => m.id === "mem-kyoto-1")).toBe(false);
     expect(state.media.find((m) => m.id === "m-kyoto-1")!.memoryId).toBeNull();
   });
 
   it("deleting the cover photo clears the cover", () => {
-    const next = d.deleteMedia(createSeed(), "m-kyoto-1");
+    const next = bin.deleteMedia(createSeed(), "m-kyoto-1", stamp("x"))!;
     expect(next.trips.find((t) => t.id === "kyoto")!.coverMediaId).toBeNull();
   });
 
@@ -262,7 +263,7 @@ describe("the plan for each day", () => {
     const { id, day } = arranged(changed).outside[0];
     expect(d.updatePlanItem(changed, id, input({ day }), NOW)).toBeTypeOf("object"); // it may keep its old day
     expect(d.listPlan(d.deletePlace(s, "p-asakusa").state, "tokyo").find((x) => x.id === "plan-4")).toMatchObject({ place: null });
-    expect(d.deleteTrip(s, "tokyo").plan).toEqual([]);
+    expect(bin.deleteTrip(s, "tokyo", stamp("x"))!.plan).toEqual([]);
   });
 });
 
@@ -371,7 +372,7 @@ describe("the packing list and the budget", () => {
     const next = d.setRate(s, "tokyo", 2300) as d.DemoState;
     expect(d.getBudget(next, "tokyo")!.satangPer100Yen).toBe(2300);
     expect(d.getBudget(d.setRate(next, "tokyo", null) as d.DemoState, "tokyo")!.satangPer100Yen).toBeNull();
-    const without = d.deleteTrip(s, "tokyo") as d.DemoState;
+    const without = bin.deleteTrip(s, "tokyo", stamp("x"))!;
     expect([without.packing, without.budget, without.paybacks]).toEqual([[], [], []]);
   });
 });
@@ -454,10 +455,86 @@ describe("tidying photos", () => {
   });
 
   it("deletes them, with a cover that is among them", () => {
-    const next = d.deletePhotos(d.setCover(s, "kyoto", "x")!, "kyoto", ["x", "y", "z"])!;
+    const next = bin.deletePhotos(d.setCover(s, "kyoto", "x")!, "kyoto", ["x", "y", "z"], stamp("new"))!;
     expect([of(next, "x"), of(next, "y"), of(next, "z")?.id]).toEqual([undefined, undefined, "z"]);
     expect(next.trips.find((t) => t.id === "kyoto")!.coverMediaId).toBeNull();
-    expect(d.deletePhotos(s, "kyoto", ["z"])).toBeNull();
+    expect(bin.deletePhotos(s, "kyoto", ["z"], stamp("new"))).toBeNull();
+  });
+});
+
+describe("the bin", () => {
+  const s = createSeed();
+  const later = (days: number, ms = 0) => new Date(Date.parse(NOW) + days * 24 * 60 * 60_000 + ms).toISOString();
+  /** Everything in the book, whatever its order in the lists. */
+  const book = ({ bin: inBin, version, ...lists }: d.DemoState) =>
+    [inBin.length, version, Object.fromEntries(Object.entries(lists).map(([name, rows]) => [name, [...rows].sort((a, b) => (a.id < b.id ? -1 : 1))]))];
+  const back = (state: d.DemoState, id: string, now = NOW) => {
+    const next = bin.bringBack(state, id, now);
+    if (typeof next === "string") throw new Error(next);
+    return next;
+  };
+  const kyotoPhotos = ["m-kyoto-1", "m-kyoto-2"]; // the first one is the cover, and in a memory
+
+  it("gives back a trip, a memory and photos just as they were", () => {
+    expect(s.trips.find((t) => t.id === "kyoto")!.coverMediaId).toBe(kyotoPhotos[0]);
+    for (const gone of [
+      bin.deleteTrip(s, "tokyo", stamp("x")), // with a plan, a packing list, a budget and money given back
+      bin.deleteTrip(s, "kyoto", stamp("x")),
+      bin.deleteMemory(s, "mem-kyoto-1", stamp("x"))!.state,
+      bin.deletePhotos(s, "kyoto", kyotoPhotos, stamp("x")),
+      bin.deleteMedia(s, kyotoPhotos[0], stamp("x")),
+    ]) {
+      expect(book(gone!)).not.toEqual(book(s));
+      expect(book(back(d.parseState(JSON.parse(JSON.stringify(gone)))!, "x"))).toEqual(book(s));
+    }
+  });
+
+  it("says what is in it, the last deletion first", () => {
+    const memory = bin.deleteMemory(s, "mem-kyoto-1", stamp("memory"))!.state;
+    const photos = bin.deletePhotos(memory, "kyoto", kyotoPhotos, { id: "photos", now: later(1) })!;
+    const all = bin.deleteTrip(photos, "kyoto", { id: "trip", now: later(2) })!;
+    const title = s.trips.find((t) => t.id === "kyoto")!.title;
+    const [trip, two, one] = bin.listBin(all, later(2));
+    expect(trip).toMatchObject({ id: "trip", kind: "trip", tripTitle: title, needsTrip: false, memory: null, daysLeft: 30 });
+    expect([trip.memories, trip.photos]).toEqual([all.bin[0].held.memories.length, all.bin[0].held.media.length]);
+    expect(two).toMatchObject({ kind: "photos", tripTitle: title, needsTrip: true, photos: 2, daysLeft: 29 });
+    expect(two.some.map((photo) => photo.id).sort()).toEqual(kyotoPhotos);
+    expect(one).toMatchObject({ kind: "memory", needsTrip: true, memory: { id: "mem-kyoto-1" }, photos: 0, memories: 0, daysLeft: 28 });
+    expect(bin.getBinEntry(all, "memory", later(2))).toEqual(one);
+    expect(bin.getBinEntry(all, "nope", later(2))).toBeNull();
+  });
+
+  it("gives back a memory and its photos in any order, but both after their trip", () => {
+    const withoutPhoto = bin.deleteMedia(s, kyotoPhotos[0], stamp("photo"))!;
+    const neither = bin.deleteMemory(withoutPhoto, "mem-kyoto-1", stamp("memory"))!.state;
+    const nothing = bin.deleteTrip(neither, "kyoto", stamp("trip"))!;
+    expect([bin.bringBack(nothing, "photo", NOW), bin.bringBack(nothing, "memory", NOW), bin.bringBack(nothing, "nope", NOW)]).toEqual(["tripFirst", "tripFirst", "notFound"]);
+    expect(back(back(nothing, "trip"), "photo").media.find((m) => m.id === kyotoPhotos[0])!.memoryId).toBeNull();
+    expect(book(back(back(back(nothing, "trip"), "photo"), "memory"))).toEqual(book(s));
+    expect(book(back(back(back(nothing, "trip"), "memory"), "photo"))).toEqual(book(s));
+  });
+
+  it("keeps a cover that was chosen meanwhile", () => {
+    const gone = bin.deleteMedia(s, kyotoPhotos[0], stamp("x"))!;
+    expect(back(d.setCover(gone, "kyoto", kyotoPhotos[1])!, "x").trips.find((t) => t.id === "kyoto")!.coverMediaId).toBe(kyotoPhotos[1]);
+  });
+
+  it("forgets everything after 30 days, or as soon as somebody says so", () => {
+    const first = bin.deleteMedia(s, kyotoPhotos[0], stamp("first"))!;
+    expect(bin.listBin(first, later(30, -1)).map((entry) => entry.daysLeft)).toEqual([1]);
+    expect(bin.listBin(first, later(30))).toEqual([]);
+    expect(bin.bringBack(first, "first", later(30))).toBe("notFound");
+    expect(bin.deleteMedia(first, kyotoPhotos[1], { id: "second", now: later(30) })!.bin.map((entry) => entry.id)).toEqual(["second"]);
+
+    const second = bin.deleteTrip(first, "kyoto", { id: "second", now: later(1) })!;
+    const third = bin.deleteTrip(second, "osaka", { id: "third", now: later(2) })!;
+    const ids = (state: d.DemoState | null) => state?.bin.map((entry) => entry.id);
+    expect([ids(bin.deleteForGood(third, "first")), ids(bin.deleteForGood(third, "second")), ids(bin.deleteForGood(third, "nope"))]).toEqual([["third", "second"], ["third"], undefined]);
+    expect([ids(bin.emptyBin(third, new Date(later(1)))), ids(bin.emptyBin(third, new Date(later(2))))]).toEqual([["third"], []]);
+  });
+
+  it("has nothing to say about what is not there", () => {
+    expect([bin.deleteTrip(s, "nope", stamp("x")), bin.deleteMemory(s, "nope", stamp("x")), bin.deleteMedia(s, "nope", stamp("x"))]).toEqual([null, null, null]);
   });
 });
 
@@ -470,6 +547,22 @@ describe("loading saved data", () => {
     expect(d.parseState({ ...createSeed(), version: 1 })).toBeNull(); // old generated-art data starts again
     expect(d.parseState({ ...createSeed(), trips: "nope" })).toBeNull();
     for (const wishes of [undefined, "nope", [null], [{ id: "w", name: "x" }]]) expect(d.parseState({ ...createSeed(), wishes })).toBeNull();
+  });
+
+  it("looks at what is in the bin just as closely", () => {
+    const [entry] = bin.deleteMemory(createSeed(), "mem-kyoto-1", stamp("x"))!.state.bin;
+    const load = (...inBin: unknown[]) => d.parseState({ ...createSeed(), bin: inBin });
+    expect(load(entry)?.bin).toEqual([entry]);
+    const evil = { ...entry.held, media: [{ ...createSeed().media[0], thumbUrl: "javascript:alert(1)" }] };
+    for (const bad of [null, {}, { ...entry, kind: "x" }, { ...entry, kind: "trip" }, { ...entry, deletedAt: "x" }, { ...entry, photoIds: null }, { ...entry, held: {} }, { ...entry, held: evil }]) {
+      expect(load(bad)).toBeNull();
+    }
+    expect(d.parseState({ ...createSeed(), bin: undefined })).toBeNull();
+  });
+
+  it("keeps what was written before there was a bin, with an empty one", () => {
+    const { bin: inBin, ...rest } = createSeed();
+    expect(d.parseState(JSON.parse(JSON.stringify({ ...rest, version: 5 })))).toEqual({ ...rest, version: d.STATE_VERSION, bin: inBin });
   });
 
   it("keeps what was written before there was a planner, with an empty one", () => {

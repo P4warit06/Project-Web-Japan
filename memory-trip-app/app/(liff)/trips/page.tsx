@@ -10,6 +10,7 @@ import { Pager } from "@/components/ui/pager";
 import { PlusIcon } from "@/components/ui/icons";
 import { SearchLink } from "@/components/search/search-link";
 import { TripRouteList } from "@/components/trip/trip-route";
+import { Binned } from "../bin/binned";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -19,13 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TripsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<{ cursor?: string | string[]; binned?: string | string[] }>;
 }) {
-  const { cursor: raw } = await searchParams;
+  const { cursor: raw, binned } = await searchParams;
   const cursor = idInAddress(raw);
   const [{ t, locale }, page] = await Promise.all([getT(), listTrips(cursor)]);
   return (
     <>
+      <Binned id={binned} />
       <PageHeader
         title={t("nav.trips")}
         actions={

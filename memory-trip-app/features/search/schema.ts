@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idField } from "@/features/common/form";
-import { MAX_TAG_LENGTH } from "@/features/memories/core";
+import { MAX_TAG_LENGTH } from "@/features/memories/tags";
 import { MOODS } from "@/features/memories/types";
 import { readWords } from "./text";
 import type { SearchQuery } from "./types";

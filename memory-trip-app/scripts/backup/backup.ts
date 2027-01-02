@@ -11,10 +11,17 @@ const FINISHED = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d$/;
 
 const photosOf = (folder: string) => new LocalStorage(join(folder, "photos"));
 
+/** Every photo in the dump, also those in the bin: they can still come back. */
+function photosInDump(dump: string) {
+  const inBook = rowsInDump(dump, "MediaAsset");
+  if (!inBook) throw new Error("The dump has no photos table, so it is no backup of this app");
+  return [...inBook, ...(rowsInDump(dump, "BinPhoto") ?? [])]; // an old backup is from before there was a bin
+}
+
 /** Copies every photo the dump names, one at a time. A file with a wrong size is damaged: then the next
  *  source is asked. Returns the keys that no source has in one piece; a damaged file is still copied. */
 async function copyPhotos(dump: string, sources: StorageProvider[], target: StorageProvider) {
-  const files = rowsInDump(dump, "MediaAsset").flatMap(({ storageKey, thumbnailKey, sizeBytes, mimeType: type }) => [
+  const files = photosInDump(dump).flatMap(({ storageKey, thumbnailKey, sizeBytes, mimeType: type }) => [
     { key: storageKey, type, isWhole: (data: Buffer) => data.length === Number(sizeBytes) },
     { key: thumbnailKey, type, isWhole: (data: Buffer) => data.length > 0 }, // its size is not written down
   ]);

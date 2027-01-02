@@ -5,7 +5,7 @@ export type BookState = {
   deletionRequest: { mine: boolean; at: string } | null;
 };
 
-/** `mine`: how many of the photos this person has added. */
+/** `mine`: how many this person has added, those in the bin too. The others count what is in the book. */
 export type PhotoTotals = { count: number; bytes: number; mine: number };
 
 /** What the page says after an action. Not done: too many downloads, a download that did not start, or

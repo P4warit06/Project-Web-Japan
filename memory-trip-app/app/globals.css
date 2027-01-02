@@ -242,6 +242,35 @@ h3 {
     bottom: 0.8rem;
   }
 
+  /* Prints as they fell into a box, one half over the other. Alone there is room for a larger one. */
+  .pile {
+    --print-w: min(3.75rem, 17vw);
+    display: flex;
+    padding: 0.25rem;
+  }
+  .pile > * {
+    width: var(--print-w);
+    flex: none;
+    padding: 0.25rem;
+    rotate: -5deg;
+  }
+  .pile > :only-child {
+    width: min(5.5rem, 25vw);
+    rotate: 2deg;
+  }
+  .pile > * + * {
+    margin-left: calc(var(--print-w) * -0.45);
+  }
+  .pile > :nth-child(2) {
+    rotate: 4deg;
+  }
+  .pile > :nth-child(3) {
+    rotate: -2deg;
+  }
+  .pile > :nth-child(4) {
+    rotate: 6deg;
+  }
+
   /* A line of small print on a ticket: dashed edge like a perforation. */
   .note {
     border: 1px dashed var(--soft);

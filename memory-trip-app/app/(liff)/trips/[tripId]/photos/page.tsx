@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { bringBackAction } from "@/features/bin/actions";
 import { idInAddress } from "@/features/common/form";
 import { deletePhotosAction, putIntoMemoryAction, setPhotoDayAction, writeMemoryWithAction } from "@/features/media/actions";
 import { getTidy } from "@/features/media/service";
@@ -32,7 +33,13 @@ export default async function TidyPage({ params, searchParams }: Props) {
         tidy={tidy}
         only={only}
         today={today}
-        actions={{ putInto: putIntoMemoryAction, writeMemory: writeMemoryWithAction, setDay: setPhotoDayAction, remove: deletePhotosAction }}
+        actions={{
+          putInto: putIntoMemoryAction,
+          writeMemory: writeMemoryWithAction,
+          setDay: setPhotoDayAction,
+          remove: deletePhotosAction,
+          bringBack: bringBackAction,
+        }}
         t={t}
       />
       <Pager

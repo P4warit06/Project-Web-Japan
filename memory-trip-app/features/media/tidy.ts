@@ -1,12 +1,12 @@
 // Many photos of one trip at once (M17). Photos of another trip or another book are not found here: nothing happens to
 // them. Pure of Next.js, like core.ts.
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { putPhotosIntoBin } from "@/features/bin/pack";
 import { addMemory, type MemoryInput } from "@/features/memories/core";
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import { listMediaFor } from "./core";
-import { deletePhotoRows } from "./files";
 import { startOfDay } from "./taken-at";
 import { TIDY_PAGE_SIZE, type StillToTidy, type TidyDTO } from "./types";
 
@@ -111,15 +111,15 @@ export async function writeMemoryWithFor(
   });
 }
 
-/** Deletes them for good and marks their files (see files.ts). The database clears a cover that is among them. */
-export async function deletePhotosFor(db: Db, actor: Actor, photos: Ticked): Promise<TidyProblem | null> {
+/** Puts them into the bin, as one thing that comes back as a whole. Returns the id of its entry there. */
+export async function deletePhotosFor(db: Db, actor: Actor, photos: Ticked): Promise<{ entryId: string } | TidyProblem> {
   const { coupleSpaceId } = actor;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     const found = await findTicked(tx, coupleSpaceId, photos);
     if (!Array.isArray(found)) return found;
-    await deletePhotoRows(tx, { coupleSpaceId, id: found });
+    const entryId = await putPhotosIntoBin(tx, coupleSpaceId, photos.tripId, found);
     await recordAudit(tx, { ...actor, action: "photo.delete", resource: found.map((id) => ({ type: "photo" as const, id })) });
-    return null;
+    return { entryId };
   });
 }

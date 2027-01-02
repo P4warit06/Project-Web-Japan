@@ -10,6 +10,7 @@ import { tidyHref } from "@/components/media/tidy-view";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pager } from "@/components/ui/pager";
+import { Binned } from "../bin/binned";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
@@ -19,9 +20,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function GalleryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string | string[]; trip?: string | string[] }>;
+  searchParams: Promise<{ cursor?: string | string[]; trip?: string | string[]; binned?: string | string[] }>;
 }) {
-  const { cursor: rawCursor, trip: rawTrip } = await searchParams;
+  const { cursor: rawCursor, trip: rawTrip, binned } = await searchParams;
   const cursor = idInAddress(rawCursor);
   const tripId = idInAddress(rawTrip);
   const [{ t, locale }, page, trip] = await Promise.all([
@@ -34,6 +35,7 @@ export default async function GalleryPage({
 
   return (
     <>
+      <Binned id={binned} />
       <PageHeader title={t("nav.gallery")}>
         {trip && (
           <p className="mt-1 text-soft">

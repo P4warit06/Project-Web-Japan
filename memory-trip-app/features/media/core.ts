@@ -2,6 +2,7 @@
 // can prove tenant isolation and that files are really removed.
 import { randomUUID } from "node:crypto";
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { putPhotosIntoBin } from "@/features/bin/pack";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
 import type { Prisma } from "@/app/generated/prisma/client";
@@ -9,7 +10,7 @@ import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
-import { deletePhotoRows, expectUpload, finishUpload, undoUpload } from "./files";
+import { expectUpload, finishUpload, undoUpload } from "./files";
 import { processImage } from "./image";
 import { mediaSelect, newestPhotoFirst, toMediaDTO } from "./mapper";
 import { startOfDay } from "./taken-at";
@@ -148,17 +149,16 @@ export async function readMediaFileFor(
   return data ? { data, mimeType: row.mimeType } : null;
 }
 
-/** Deletes the photo and marks its files (see files.ts). Returns the trip id (for redirects), or null
- *  if not found in this couple space. */
+/** Puts the photo into the bin. Returns the id of its entry there, or null if not found in this couple space. */
 export async function deleteMediaFor(db: Db, actor: Actor, id: string): Promise<string | null> {
   const { coupleSpaceId } = actor;
   return db.$transaction(async (tx) => {
     await holdBook(tx, coupleSpaceId);
     const photo = await tx.mediaAsset.findFirst({ where: { id, coupleSpaceId }, select: { tripId: true } });
     if (!photo) return null;
-    await deletePhotoRows(tx, { coupleSpaceId, id }); // the database clears covers that point at it (SetNull)
+    const entryId = await putPhotosIntoBin(tx, coupleSpaceId, photo.tripId, [id]);
     await recordAudit(tx, { ...actor, action: "photo.delete", resource: { type: "photo", id } });
-    return photo.tripId;
+    return entryId;
   });
 }
 

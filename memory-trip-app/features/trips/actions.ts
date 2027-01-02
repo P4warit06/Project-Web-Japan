@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireMember } from "@/features/auth/dal";
+import { withBinned } from "@/features/bin/urls";
 import { parseForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { deleteMarkedFilesLater } from "@/features/media/service";
@@ -29,13 +30,12 @@ export async function updateTripAction(_prev: FormState, formData: FormData): Pr
   redirect(`/trips/${id}`);
 }
 
-/** Hidden field `id`. Redirects to /trips. */
+/** Hidden field `id`. Puts the trip into the bin. Redirects to /trips, which offers the way back. */
 export async function deleteTripAction(formData: FormData): Promise<void> {
   const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(deleteSchema, formData);
-  if (parsed.ok) {
-    await deleteTripFor(db, { coupleSpaceId, userId }, parsed.data.id);
-    deleteMarkedFilesLater();
-  }
-  redirect("/trips");
+  if (!parsed.ok) redirect("/trips");
+  const entryId = await deleteTripFor(db, { coupleSpaceId, userId }, parsed.data.id);
+  deleteMarkedFilesLater();
+  redirect(withBinned("/trips", entryId));
 }

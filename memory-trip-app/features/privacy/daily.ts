@@ -2,6 +2,7 @@
 // thing somebody does in the app takes care of that. But after the whole book was deleted there is
 // nobody left to do anything, and its photos must still go.
 import { forgetOldEntries } from "@/features/audit/core";
+import { emptyOldBins } from "@/features/bin/core";
 import { deleteMarkedFiles } from "@/features/media/files";
 import type { Db } from "@/lib/db-client";
 import { hasBearer } from "@/lib/security/bearer";
@@ -29,4 +30,5 @@ async function forgetOldRows(db: Db): Promise<void> {
   await db.invite.deleteMany({ where: { expiresAt: { lte: now } } }); // may name who asked to join
   await db.rateLimit.deleteMany({ where: { resetAt: { lte: now } } }); // the keys name who did something
   await forgetOldEntries(db);
+  await emptyOldBins(db);
 }

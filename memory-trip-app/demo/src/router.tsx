@@ -2,7 +2,7 @@
 // serve files, so a "real" path such as /trips/abc would be a 404 after a refresh; a hash
 // never reaches the server. Reference: https://developer.mozilla.org/docs/Web/API/Window/hashchange_event
 import { m } from "motion/react";
-import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 
 function subscribe(listener: () => void) {
   window.addEventListener("hashchange", listener);
@@ -65,8 +65,9 @@ export function matchRoute(pattern: string, path: string): Params | null {
 export function Routes({ routes, fallback }: { routes: Route[]; fallback: ReactNode }) {
   const { path, query, anchor } = useLocation();
   const search = query.toString(); // another search is a new page too
-  // A new page starts at the top, and focus moves to the content (keyboard / screen reader users).
-  useEffect(() => {
+  // A new page starts at the top, and focus moves to the content (keyboard / screen reader users). Before the effects of
+  // the page itself: it may have something more important to read out.
+  useLayoutEffect(() => {
     const goal = anchor && document.getElementById(anchor);
     if (goal) goal.scrollIntoView();
     else window.scrollTo(0, 0);

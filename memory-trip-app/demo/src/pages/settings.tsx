@@ -1,4 +1,5 @@
 import { LOCALES } from "@/lib/i18n/config";
+import { BinLink } from "@/components/bin/bin-link";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { PageHeader } from "@/components/ui/page-header";
@@ -33,6 +34,10 @@ export function SettingsPage() {
         </SettingsSection>
 
         <SettingsSection id="set-ai" title={t("ai.title")} hint={t("ai.simple")} />
+
+        <SettingsSection id="set-data" title={t("data.title")}>
+          <BinLink t={t} />
+        </SettingsSection>
 
         <SettingsSection id="set-demo" title={d.demoAccount} hint={d.demoAccountBody}>
           <p className="mb-3 text-soft">{d.storageNote}</p>

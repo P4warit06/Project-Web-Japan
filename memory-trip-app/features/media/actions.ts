@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireMember } from "@/features/auth/dal";
+import { withBinned } from "@/features/bin/urls";
 import { idField, parseForm } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
@@ -22,15 +23,14 @@ const coverSchema = z.object({
 });
 
 /** Fields: id (hidden), returnTo (optional internal path such as "/gallery" or "/trips/abc").
- *  Deletes the photo and its files. Redirects to returnTo (default "/gallery"). */
+ *  Puts the photo into the bin. Redirects to returnTo (default "/gallery"), which offers the way back. */
 export async function deleteMediaAction(formData: FormData): Promise<void> {
   const { id: userId, coupleSpaceId } = await requireMember();
   const parsed = parseForm(deleteSchema, formData);
-  if (parsed.ok) {
-    await deleteMediaFor(db, { coupleSpaceId, userId }, parsed.data.id);
-    deleteMarkedFilesLater();
-  }
-  redirect(safeReturnTo(parsed.ok ? parsed.data.returnTo : undefined, "/gallery"));
+  if (!parsed.ok) redirect("/gallery");
+  const entryId = await deleteMediaFor(db, { coupleSpaceId, userId }, parsed.data.id);
+  deleteMarkedFilesLater();
+  redirect(withBinned(safeReturnTo(parsed.data.returnTo, "/gallery"), entryId));
 }
 
 /** Fields: tripId, mediaId (empty string removes the cover), returnTo (optional internal path).
@@ -93,7 +93,7 @@ export async function deletePhotosAction(_prev: TidyFormState, formData: FormDat
   const parsed = parsePhotos(deletePhotosSchema, formData);
   if (!parsed.ok) return parsed.state;
   const { tripId, photo: ids, was } = parsed.data;
-  const problem = await deletePhotosFor(db, { coupleSpaceId, userId }, { tripId, ids, was });
+  const result = await deletePhotosFor(db, { coupleSpaceId, userId }, { tripId, ids, was });
   deleteMarkedFilesLater();
-  return answer(problem);
+  return typeof result === "string" ? answer(result) : answer(null, { ok: true, ...result });
 }

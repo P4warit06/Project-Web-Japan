@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { BinEntryDTO } from "@/features/bin/types";
 import { byDay } from "@/features/media/taken-at";
 import { MAX_PHOTOS_AT_ONCE, type TidyMemory, type TidyPhoto } from "@/features/media/types";
 import type { TripHead } from "@/features/trips/types";
-import { countLabel, formatDay, lineStyle } from "@/components/format";
+import { BringBack, type BringBackAction } from "@/components/bin/bring-back";
+import { binName, countLabel, formatDay, lineStyle } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
 import { CloseIcon } from "@/components/ui/icons";
-import { useRefocus } from "@/components/ui/use-save";
-import { DaySheet, DeleteSheet, MemorySheet, type TidyActions } from "./tidy-sheets";
+import { useRefocus, useSave } from "@/components/ui/use-save";
+import { DaySheet, DeleteSheet, MemorySheet, type TidyActions, type Whereabouts } from "./tidy-sheets";
 
 const QUESTIONS = ["memory", "day", "delete"] as const;
 type Question = (typeof QUESTIONS)[number];
@@ -39,7 +41,7 @@ export function TidyPhotos({
   const locale = useLocale();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [question, setQuestion] = useState<Question | null>(null);
-  const [done, setDone] = useState<{ what: string; memoryId?: string } | null>(null);
+  const [done, setDone] = useState<({ what: string } & Whereabouts) | null>(null);
   const [round, setRound] = useState(0); // empty forms after each answer
 
   // Whoever is not on the page (any more) is not ticked either: nothing happens to a photo one does not see.
@@ -91,11 +93,11 @@ export function TidyPhotos({
   const answer = useRef<HTMLParagraphElement>(null);
   const empty = useRef<HTMLParagraphElement>(null);
   const refocus = useRefocus(answer, empty);
-  const onDone = (what: string, memoryId?: string) => {
+  const onDone = (what: string, where?: Whereabouts) => {
     setTicked(new Set());
     setQuestion(null);
     setRound((n) => n + 1);
-    setDone({ what, memoryId });
+    setDone({ what, ...where });
     refocus();
   };
   const sheet = (own: Question) => ({ trip, photos: chosen, open: question === own, onClose: () => setQuestion(null), onDone });
@@ -179,14 +181,27 @@ export function TidyPhotos({
             </div>
           ) : (
             <div className="flex min-h-11 items-center justify-between gap-2">
-              <p ref={answer} tabIndex={-1} role="status" className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                {done?.what}{" "}
-                {done?.memoryId && (
-                  <Link href={`/memories/${done.memoryId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
-                    {t("media.fromMemory")}
-                  </Link>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                <p ref={answer} tabIndex={-1} role="status" className="font-medium [overflow-wrap:anywhere]">
+                  {done?.what}{" "}
+                  {done?.memoryId && (
+                    <Link href={`/memories/${done.memoryId}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
+                      {t("media.fromMemory")}
+                    </Link>
+                  )}
+                </p>
+                {done?.entryId && (
+                  <TakeBack
+                    key={done.entryId}
+                    id={done.entryId}
+                    action={actions.bringBack}
+                    onBack={(back) => {
+                      setDone({ what: t("bin.done.back", { what: binName(t, back, locale) }) });
+                      refocus();
+                    }}
+                  />
                 )}
-              </p>
+              </div>
               <button type="button" aria-label={t("media.dismiss")} className="btn btn-ghost -mr-2 shrink-0" onClick={closeBar}>
                 <CloseIcon className="h-5 w-5" />
               </button>
@@ -201,6 +216,12 @@ export function TidyPhotos({
       </div>
     </div>
   );
+}
+
+/** "Bring back", right after the deletion. */
+function TakeBack({ id, action, onBack }: { id: string; action: BringBackAction; onBack: (back: BinEntryDTO) => void }) {
+  const saving = useSave(action, { onSaved: (_sent, { back }) => back && onBack(back) });
+  return <BringBack id={id} saving={saving} />;
 }
 
 const FIRST_ROWS = 20; // five rows on a phone

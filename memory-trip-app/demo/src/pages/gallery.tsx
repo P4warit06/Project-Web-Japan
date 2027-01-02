@@ -15,6 +15,7 @@ import { deleteMediaAction, setPhotoDayAction, setTripCoverAction } from "../act
 import { getMedia, getTrip, listMedia } from "../data";
 import { useLocation } from "../router";
 import { NotFound, today, useTitle, useView } from "../view";
+import { Binned } from "./bin";
 
 export function GalleryPage() {
   const { t, locale, s } = useView();
@@ -26,6 +27,7 @@ export function GalleryPage() {
   const items = listMedia(s, tripId);
   return (
     <>
+      <Binned />
       <PageHeader title={t("nav.gallery")}>
         {trip && (
           <p className="mt-1 text-soft">

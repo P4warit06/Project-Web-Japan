@@ -39,6 +39,7 @@ model User {
   wishHearts     WishHeart[]
   lettersFrom    Letter[]       @relation("LettersFrom")
   lettersTo      Letter[]       @relation("LettersTo")
+  photosInBin    BinPhoto[]
 }
 
 model CoupleSpace {
@@ -59,6 +60,7 @@ model CoupleSpace {
   auditLogs             AuditLog[]
   wishes                Wish[]
   letters               Letter[]
+  bin                   BinEntry[]
 }
 
 model CoupleMember {
@@ -336,6 +338,61 @@ model MediaAsset {
   @@index([coupleSpaceId, takenAt, createdAt, id])
   @@index([tripId, takenAt, createdAt, id])
   @@index([memoryEntryId])
+  @@index([uploadedById])
+}
+
+// ---- The bin (M21) ----
+// What somebody deletes leaves the tables above and lies here for 30 days. So no page, count, search, download or
+// chatbot can show it by mistake. See features/bin.
+
+// One deletion: a trip with everything in it, a memory, or one or many photos. It comes back as a whole. Who did it
+// is not noted here: the audit log knows, and on purpose no page shows that.
+model BinEntry {
+  id            String      @id @default(cuid())
+  coupleSpaceId String
+  // "trip" | "memory" | "photos" (a CHECK in the migration allows nothing else).
+  kind          String
+  // The trip itself, or the one it was in. No relation, because that trip can lie in the bin as well.
+  tripId        String
+  // Only for a memory: its id.
+  memoryId      String?
+  // The name of the trip or the memory. Null for photos.
+  title         String?
+  // How many memories a trip had.
+  memories      Int         @default(0)
+  // All its rows as they were, except photos (features/bin/pack.ts).
+  content       Json
+  deletedAt     DateTime    @default(now())
+  coupleSpace   CoupleSpace @relation(fields: [coupleSpaceId], references: [id], onDelete: Cascade)
+  photos        BinPhoto[]
+
+  @@index([coupleSpaceId, deletedAt])
+}
+
+// A photo in the bin: the entry it lies in, and every column of MediaAsset, so that it comes back as it was. Its files
+// stay where they are. The database refuses to delete an entry (or a book) that still has photos here, so nobody can
+// forget to mark their files first (deletePhotoRows).
+model BinPhoto {
+  id            String    @id
+  entryId       String
+  seq           Int
+  coupleSpaceId String
+  tripId        String
+  // It goes back into this memory if that is there then.
+  memoryEntryId String?
+  uploadedById  String?
+  storageKey    String
+  thumbnailKey  String
+  mimeType      String
+  sizeBytes     Int
+  width         Int
+  height        Int
+  takenAt       DateTime?
+  createdAt     DateTime
+  entry         BinEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  uploadedBy    User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([entryId])
   @@index([uploadedById])
 }
 

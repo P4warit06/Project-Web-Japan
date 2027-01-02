@@ -274,7 +274,7 @@ describe("the database", () => {
       updatePlanItemFor(db, space, id, input()),
       deletePlanItemFor(db, space, other),
     ]);
-    expect(deleted).toBe(true);
+    expect(deleted).not.toBeNull();
     for (const result of rest) expect([null, "errors.notFound", true, false]).toContain(result);
     expect(await db.planItem.count()).toBe(0);
   });

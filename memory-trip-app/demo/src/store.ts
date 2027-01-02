@@ -2,6 +2,7 @@
 // sent anywhere. If storage is blocked or full, the demo keeps working in memory only.
 import { useSyncExternalStore } from "react";
 import { LOCALES, DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
+import { withoutOld } from "./bin";
 import { parseState, type DemoState } from "./data";
 import { createSeed } from "./seed";
 
@@ -30,7 +31,7 @@ function load(): DemoState {
   if (raw) {
     try {
       const parsed = parseState(JSON.parse(raw));
-      if (parsed) return parsed;
+      if (parsed) return withoutOld(parsed, new Date().toISOString());
     } catch {
       // corrupted: fall through to the sample data
     }

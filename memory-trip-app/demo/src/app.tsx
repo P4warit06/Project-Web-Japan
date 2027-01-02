@@ -4,6 +4,7 @@ import { TabBar } from "@/components/shell/tab-bar";
 import { Routes, type Route } from "./router";
 import { demoText } from "./strings";
 import { NotFound, useView } from "./view";
+import { BinPage } from "./pages/bin";
 import { BudgetPage } from "./pages/budget";
 import { BookPage } from "./pages/book";
 import { ChatPage } from "./pages/chat";
@@ -45,6 +46,7 @@ const routes: Route[] = [
   { path: "/search", render: () => <SearchPage /> },
   { path: "/chat", render: () => <ChatPage /> },
   { path: "/settings", render: () => <SettingsPage /> },
+  { path: "/bin", render: () => <BinPage /> },
 ];
 
 function Shell() {

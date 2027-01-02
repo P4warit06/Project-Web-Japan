@@ -41,7 +41,7 @@ describe("trips", () => {
     expect((await db.trip.findUniqueOrThrow({ where: { id: s.b.trip.id } })).title).toBe("Trip B");
   });
   it("cannot delete another couple's trip", async () => {
-    expect(await deleteTripFor(db, actorA(), s.b.trip.id)).toBe(false);
+    expect(await deleteTripFor(db, actorA(), s.b.trip.id)).toBeNull();
     expect(await db.trip.count({ where: { id: s.b.trip.id } })).toBe(1);
   });
   it("ignores a cursor that belongs to another couple", async () => {

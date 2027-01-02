@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idField, newIdField, optionalText, requiredDate, requiredText, switchField, wasField } from "@/features/common/form";
-import { normalizeTags } from "./core";
+import { normalizeTags } from "./tags";
 import { MAX_SIDE_LENGTH, MOODS, type Mood } from "./types";
 
 const base = z.object({

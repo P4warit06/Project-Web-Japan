@@ -8,7 +8,8 @@ import type { TripHead } from "@/features/trips/types";
 import { tryTranslate } from "@/lib/i18n";
 import { countLabel, formatDay, toDateTimeInput } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
-import { buttonClass } from "@/components/ui/button";
+import type { BringBackAction } from "@/components/bin/bring-back";
+import { ConfirmSheet, SheetButtons } from "@/components/ui/confirm-sheet";
 import { FormFrame, TextAreaField, TextField, useFieldError } from "@/components/ui/fields";
 import { Sheet } from "@/components/ui/sheet";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -20,7 +21,11 @@ export type TidyActions = {
   writeMemory: SaveAction<TidyFormState>;
   setDay: SaveAction;
   remove: SaveAction<TidyFormState>;
+  bringBack: BringBackAction;
 };
+
+/** Where the photos are now, if there is something to open or to take back. */
+export type Whereabouts = { memoryId?: string; entryId?: string };
 
 type Props = {
   trip: TripHead;
@@ -29,7 +34,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   /** With what has been done, in words. */
-  onDone: (what: string, memoryId?: string) => void;
+  onDone: (what: string, where?: Whereabouts) => void;
 };
 
 /** What each of these forms says about the photos: which ones, and in which memory they were. */
@@ -43,18 +48,6 @@ function TickedFields({ trip, photos }: Pick<Props, "trip" | "photos">) {
         <input key={photo.id} type="hidden" name="photo" value={photo.id} />
       ))}
     </>
-  );
-}
-
-function Buttons({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  const t = useT();
-  return (
-    <div className="mt-1 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-      <button type="button" className={buttonClass("secondary")} onClick={onClose}>
-        {t("common.cancel")}
-      </button>
-      {children}
-    </div>
   );
 }
 
@@ -81,7 +74,7 @@ export function MemorySheet({ memories, actions, ...props }: Props & { memories:
     onSaved: (sent, { memoryId }) => {
       const title = isNew ? String(sent.get("title")).trim() : memories.find(({ id }) => id === choice)?.title;
       if (title === undefined) onDone(t("tidy.done.out", { photos: count(photos) }));
-      else onDone(t("tidy.done.in", { photos: count(photos), title }), isNew ? memoryId : choice);
+      else onDone(t("tidy.done.in", { photos: count(photos), title }), { memoryId: isNew ? memoryId : choice });
     },
   });
   const err = useFieldError(state);
@@ -142,7 +135,7 @@ export function MemorySheet({ memories, actions, ...props }: Props & { memories:
         {choice !== NO_MEMORY && choice !== "" && fromOthers.length > 0 && (
           <p className="note">{t("tidy.memory.moves", { photos: count(fromOthers) })}</p>
         )}
-        <Buttons onClose={onClose}>
+        <SheetButtons onClose={onClose}>
           {photos.length > 0 && (
             <SubmitButton
               label={t(isNew ? "memories.save" : choice === NO_MEMORY ? "tidy.memory.takeOut" : "tidy.memory.putIn")}
@@ -150,7 +143,7 @@ export function MemorySheet({ memories, actions, ...props }: Props & { memories:
               pending={pending}
             />
           )}
-        </Buttons>
+        </SheetButtons>
       </FormFrame>
     </Sheet>
   );
@@ -175,9 +168,9 @@ export function DaySheet({ today, action, ...props }: Props & { today: string; a
             {tryTranslate(t, error)}
           </p>
         )}
-        <Buttons onClose={onClose}>
+        <SheetButtons onClose={onClose}>
           {photos.length > 0 && <SubmitButton label={t("media.day.save")} pendingLabel={t("common.saving")} pending={pending} />}
-        </Buttons>
+        </SheetButtons>
       </form>
     </Sheet>
   );
@@ -189,27 +182,18 @@ export function DeleteSheet({ action, ...props }: Props & { action: SaveAction<T
   const locale = useLocale();
   const count = countLabel(t, locale, "photos", photos.length);
   const inMemories = photos.filter((photo) => photo.memoryId).length;
-  const { state, pending, form } = useSave(action, { onSaved: () => onDone(t("tidy.done.deleted", { photos: count })) });
-  const error = pending ? undefined : firstError(state);
+  const saving = useSave(action, { onSaved: (_sent, { entryId }) => onDone(t("bin.done.in", { what: count }), { entryId }) });
   return (
-    <Sheet open={open} onClose={onClose} title={t("tidy.delete.title", { photos: count })}>
-      <form {...form} className="flex flex-col gap-5">
-        {open && <TickedFields trip={trip} photos={photos} />}
-        <div className="text-soft">
-          <p>{t("tidy.delete.body")}</p>
-          {inMemories > 0 && <p className="mt-2 font-medium text-ink">{t("tidy.delete.inMemory", { photos: countLabel(t, locale, "photos", inMemories) })}</p>}
-        </div>
-        {error && (
-          <p role="alert" className="font-medium text-danger">
-            {tryTranslate(t, error)}
-          </p>
-        )}
-        <Buttons onClose={onClose}>
-          {photos.length > 0 && (
-            <SubmitButton label={t("tidy.delete.confirm", { photos: count })} pendingLabel={t("common.deleting")} variant="danger" pending={pending} />
-          )}
-        </Buttons>
-      </form>
-    </Sheet>
+    <ConfirmSheet
+      open={open}
+      onClose={onClose}
+      title={t("tidy.delete.title", { photos: count })}
+      confirmLabel={photos.length > 0 ? t("tidy.delete.confirm", { photos: count }) : undefined}
+      saving={saving}
+      fields={open && <TickedFields trip={trip} photos={photos} />}
+    >
+      <p>{t("tidy.delete.body")}</p>
+      {inMemories > 0 && <p className="mt-2 font-medium text-ink">{t("tidy.delete.inMemory", { photos: countLabel(t, locale, "photos", inMemories) })}</p>}
+    </ConfirmSheet>
   );
 }

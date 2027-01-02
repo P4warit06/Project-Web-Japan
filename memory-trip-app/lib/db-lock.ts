@@ -17,3 +17,7 @@ export async function holdBook(tx: Tx, coupleSpaceId: string): Promise<void> {
 export async function holdBookAlone(tx: Tx, coupleSpaceId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM "CoupleSpace" WHERE "id" = ${coupleSpaceId} FOR UPDATE`;
 }
+
+/** For a transaction that can have a lot to do. A trip or a book with thousands of photos can take longer than the
+ *  default of 5 seconds. */
+export const PATIENT = { timeout: 60_000, maxWait: 10_000 };

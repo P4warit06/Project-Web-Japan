@@ -59,11 +59,11 @@ describe("trips", () => {
     const id = await createTripFor(db, space, trip("Kyoto", "2026-05-01"));
     await createPlaceFor(db, space, id, { name: "Temple", address: null, note: null, latitude: 35, longitude: 135 });
     await createMemoryFor(db, actor, id, { title: "m", content: "c", happenedAt: new Date(), mood: "happy", tags: ["temple"] });
-    expect(await deleteTripFor(db, actor, id)).toBe(true);
+    expect(await deleteTripFor(db, actor, id)).not.toBeNull();
     expect(await db.place.count()).toBe(1); // only couple B's place remains
     expect(await db.memoryEntry.count({ where: { tripId: id } })).toBe(0);
     expect(await db.tag.count({ where: { coupleSpaceId: space } })).toBe(0);
-    expect(await deleteTripFor(db, actor, id)).toBe(false); // already gone
+    expect(await deleteTripFor(db, actor, id)).toBeNull(); // already gone
   });
 });
 

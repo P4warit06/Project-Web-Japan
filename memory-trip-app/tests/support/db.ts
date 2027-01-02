@@ -10,6 +10,7 @@ export function testDb(): Db {
 }
 
 export async function resetDb(db: Db) {
+  await db.binPhoto.deleteMany(); // the database deletes no book that still has photos in the bin
   await db.tag.deleteMany();
   await db.trip.deleteMany();
   await db.coupleSpace.deleteMany();

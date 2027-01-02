@@ -152,13 +152,14 @@ describe("a new memory with them", () => {
 });
 
 describe("deleting", () => {
-  it("takes the rows, marks all files, clears the cover, and writes a line for each photo", async () => {
+  it("puts them into the bin as one thing, clears the cover, and writes a line for each photo", async () => {
     const ids = [await photo(), await photo({ memoryId: s.a.memory.id }), await photo()];
     await db.trip.update({ where: { id: s.a.trip.id }, data: { coverMediaId: ids[0] } });
     const kept = await photo();
-    expect(await deletePhotosFor(db, actor(), { ...inA(...ids), was: { [ids[1]]: s.a.memory.id } })).toBeNull();
+    const { entryId } = (await deletePhotosFor(db, actor(), { ...inA(...ids), was: { [ids[1]]: s.a.memory.id } })) as { entryId: string };
     expect((await db.mediaAsset.findMany({ select: { id: true } })).map((m) => m.id)).toEqual([kept]);
-    expect(await db.fileDeletion.count()).toBe(6);
+    expect((await db.binPhoto.findMany({ where: { entryId } })).map((m) => m.id).sort()).toEqual([...ids].sort());
+    expect(await db.fileDeletion.count()).toBe(0); // the files stay as long as they can come back
     expect((await db.trip.findUniqueOrThrow({ where: { id: s.a.trip.id } })).coverMediaId).toBeNull();
     const lines = await db.auditLog.findMany({ where: { action: "photo.delete" } });
     expect(lines.map((line) => line.resourceId).sort()).toEqual([...ids].sort());
@@ -169,8 +170,8 @@ describe("deleting", () => {
     const elsewhere = [await photo({ tripId: other.tripId }), await photo({ who: s.b })];
     expect(await deletePhotosFor(db, actor(), inA(...elsewhere))).toBe("notFound");
     expect(await deletePhotosFor(db, actor(), { tripId: s.b.trip.id, ids: elsewhere })).toBe("notFound");
-    expect(await deletePhotosFor(db, actor(), inA(...elsewhere, await photo()))).toBeNull();
-    expect([await db.mediaAsset.count(), await db.auditLog.count(), await db.fileDeletion.count()]).toEqual([2, 1, 2]);
+    expect(await deletePhotosFor(db, actor(), inA(...elsewhere, await photo()))).toMatchObject({ entryId: expect.any(String) });
+    expect([await db.mediaAsset.count(), await db.auditLog.count(), await db.binPhoto.count()]).toEqual([2, 1, 1]);
   });
 });
 
@@ -194,7 +195,8 @@ describe("two people tidy at the same moment", () => {
         writeMemoryWithFor(second, sam, { ...inA(...ids), was: Object.fromEntries(ids.map((id) => [id, [...ended][0]!])) }, words),
       ]);
       // Deleted first: then there is nothing left to write about. Written first: then the other one looks again.
-      expect(one === null ? two : one).toBe(one === null ? "notFound" : "moved");
+      if (typeof one === "string") expect(one).toBe("moved");
+      else expect(two).toBe("notFound");
     }
     await second.$disconnect();
   });
@@ -236,7 +238,7 @@ describe("the forms", () => {
     expect(await send(putIntoMemoryAction, { tripId: s.a.trip.id, into: NO_MEMORY, ...was }, [id])).toEqual({ ok: true });
     expect(await memoryOf(id)).toBeNull();
     expect(await send(putIntoMemoryAction, { tripId: s.a.trip.id, into: second.id }, [id])).toEqual({ ok: true });
-    expect(await send(deletePhotosAction, { tripId: s.a.trip.id, [WAS]: JSON.stringify({ [id]: second.id }) }, [id])).toEqual({ ok: true });
+    expect(await send(deletePhotosAction, { tripId: s.a.trip.id, [WAS]: JSON.stringify({ [id]: second.id }) }, [id])).toEqual({ ok: true, entryId: expect.any(String) });
     expect(await db.mediaAsset.count()).toBe(0);
   });
 
