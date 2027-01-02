@@ -28,6 +28,18 @@ describe("processImage", () => {
     expect([t.format, t.width, t.height]).toEqual(["webp", 480, 360]);
   });
 
+  it("keeps as many pixels of a ticket as of a square photo, whatever its shape, and shows its top in small", async () => {
+    const long = await processImage(await makeJpeg(1170, 9000), "ticket");
+    expect([long.width, long.height]).toEqual([738, 5680]); // as a photo it would be 266 wide
+    expect(Math.abs(long.width * long.height - 2048 ** 2) / 2048 ** 2).toBeLessThan(0.01);
+    const thumb = await sharp(long.thumb).metadata();
+    expect([thumb.width, thumb.height]).toEqual([480, 480]);
+    const screenshot = await processImage(await makeJpeg(1170, 2532), "ticket");
+    expect([screenshot.width, screenshot.height]).toEqual([1170, 2532]); // nothing is lost
+    const turned = await processImage(await makeJpeg(4000, 3000, { orientation: 6 }), "ticket");
+    expect([turned.width, turned.height]).toEqual([1774, 2365]);
+  });
+
   it("never enlarges small images", async () => {
     const out = await processImage(await makeJpeg(100, 50));
     expect([out.width, out.height]).toEqual([100, 50]);

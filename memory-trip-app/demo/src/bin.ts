@@ -4,7 +4,7 @@ import { byOldest } from "@/features/media/taken-at";
 import type { DemoState, MediaRec, Stamp } from "./data";
 
 // The lists in which a trip, or something of a trip, has its rows.
-const LISTS = ["trips", "places", "memories", "media", "plan", "packing", "budget", "paybacks"] as const;
+const LISTS = ["trips", "places", "memories", "media", "plan", "bookings", "packing", "budget", "paybacks"] as const;
 export type Lists = Pick<DemoState, (typeof LISTS)[number]>;
 type Row = { id: string; tripId?: string };
 
@@ -62,6 +62,13 @@ export function deleteMemory(s: DemoState, id: string, stamp: Stamp): { state: D
   return { state: { ...next, media: next.media.map((m) => (m.memoryId === id ? { ...m, memoryId: null } : m)) }, tripId };
 }
 
+export function deleteBooking(s: DemoState, id: string, stamp: Stamp): { state: DemoState; tripId: string } | null {
+  const booking = s.bookings.find((b) => b.id === id);
+  if (!booking) return null;
+  const { tripId } = booking;
+  return { state: intoBin(s, { kind: "booking", tripId }, stamp, (list, row) => list === "bookings" && row.id === id), tripId };
+}
+
 export function deletePhotos(s: DemoState, tripId: string, ids: string[], stamp: Stamp): DemoState | null {
   const isGone = (list: keyof Lists, row: Row) => list === "media" && row.tripId === tripId && ids.includes(row.id);
   if (!s.media.some((m) => isGone("media", m))) return null;
@@ -86,6 +93,7 @@ export function listBin(s: DemoState, now: string): BinEntryDTO[] {
     const { id, kind, tripId, deletedAt, held } = entry;
     const trip = s.trips.find((t) => t.id === tripId);
     const [memory] = kind === "memory" ? held.memories : [];
+    const [booking] = kind === "booking" ? held.bookings : [];
     return {
       id,
       kind,
@@ -93,6 +101,7 @@ export function listBin(s: DemoState, now: string): BinEntryDTO[] {
       tripTitle: (trip ?? tripsInBin.find((t) => t.id === tripId))?.title ?? "",
       needsTrip: kind !== "trip" && !trip,
       memory: memory ? { id: memory.id, title: memory.title } : null,
+      booking: booking ? { id: booking.id, title: booking.title } : null,
       memories: kind === "trip" ? held.memories.length : 0,
       photos: held.media.length,
       some: [...held.media].sort(byOldest).slice(0, 4).map((m) => ({ id: m.id, thumbUrl: m.thumbUrl })),

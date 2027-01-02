@@ -1,6 +1,9 @@
 // HTTP handlers for the photo routes, written as plain functions with injected dependencies
 // so they can be tested without starting Next.js.
-import { idField } from "@/features/common/form";
+import { z } from "zod";
+import type { Actor } from "@/features/audit/core";
+import { idField, optionalId } from "@/features/common/form";
+import { textValues } from "@/features/common/form-values";
 import type { CurrentUser } from "@/features/auth/dal";
 import type { Db } from "@/lib/db-client";
 import { describeError } from "@/lib/security/error-report";
@@ -26,13 +29,20 @@ const json = (body: UploadResponse, status: number) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const fail = (error: string, status: number) => json({ ok: false, error, status }, status);
 
-export async function handleUpload(request: Request, deps: MediaHttpDeps): Promise<Response> {
+/** Takes in one picture, a photo or a ticket. Who sends it, and how much, is checked before anything is read. `fields`: the
+ *  other fields of the form. What `save` returns goes into the answer. */
+export async function receivePicture<T>(
+  request: Request,
+  { getUser, limiter }: Pick<MediaHttpDeps, "getUser" | "limiter">,
+  fields: z.ZodType<T>,
+  save: (actor: Actor, file: Buffer, fields: T) => Promise<object>,
+): Promise<Response> {
   if (!isSameOrigin(request)) return fail("errors.invalid", 403);
 
-  const user = await deps.getUser();
+  const user = await getUser();
   if (!user) return fail("errors.generic", 401);
 
-  if (!(await deps.limiter.allow(user.id))) return fail("errors.tooManyRequests", 429);
+  if (!(await limiter.allow(user.id))) return fail("errors.tooManyRequests", 429);
 
   // Refuse oversized bodies before reading them into memory.
   const declared = Number(request.headers.get("content-length"));
@@ -47,37 +57,33 @@ export async function handleUpload(request: Request, deps: MediaHttpDeps): Promi
   }
 
   const file = form.get("file");
-  const tripId = idField.safeParse(form.get("tripId"));
-  // A time that cannot be true is as good as none: a camera with a wrong clock must not cost anybody the photo.
-  const takenAt = readTakenAt(String(form.get("takenAt") ?? ""));
-  const memoryRaw = form.get("memoryId");
-  const memoryId = memoryRaw === null || memoryRaw === "" ? null : idField.safeParse(memoryRaw);
-
-  if (!(file instanceof File) || !tripId.success || (memoryId !== null && !memoryId.success)) {
-    return fail("errors.invalid", 400);
-  }
+  const others = fields.safeParse(textValues(form));
+  if (!(file instanceof File) || !others.success) return fail("errors.invalid", 400);
   if (file.size > MAX_UPLOAD_BYTES) return fail("errors.fileTooLarge", 413);
   if (file.size === 0) return fail("errors.unsupportedImage", 415);
 
   try {
-    const media = await createMediaFor(
-      deps.db,
-      deps.storage,
-      { coupleSpaceId: user.coupleSpaceId, userId: user.id },
-      {
-        tripId: tripId.data,
-        memoryId: memoryId === null ? null : (memoryId as { data: string }).data,
-        file: Buffer.from(await file.arrayBuffer()),
-        takenAt,
-      },
-    );
-    return json({ ok: true, media }, 201);
+    const actor = { coupleSpaceId: user.coupleSpaceId, userId: user.id };
+    const saved = await save(actor, Buffer.from(await file.arrayBuffer()), others.data);
+    return json({ ok: true, ...saved }, 201);
   } catch (err) {
     if (err instanceof MediaError) return fail(err.key, err.status);
     console.error("media upload failed:", describeError(err));
     return fail("errors.uploadFailed", 500);
   }
 }
+
+const photoFields = z.object({
+  tripId: idField,
+  memoryId: optionalId,
+  // A time that cannot be true is as good as none: a camera with a wrong clock must not cost anybody the photo.
+  takenAt: z.string().optional().transform((text) => readTakenAt(text ?? "")),
+});
+
+export const handleUpload = (request: Request, deps: MediaHttpDeps): Promise<Response> =>
+  receivePicture(request, deps, photoFields, async (actor, file, fields) => ({
+    media: await createMediaFor(deps.db, deps.storage, actor, { ...fields, file }),
+  }));
 
 type Picture = { data: Buffer; mimeType: string };
 

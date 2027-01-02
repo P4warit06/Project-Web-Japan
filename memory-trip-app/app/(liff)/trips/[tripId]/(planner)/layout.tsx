@@ -6,8 +6,8 @@ import { RefreshOnReturn } from "@/components/ui/refresh-on-return";
 
 type Props = { children: React.ReactNode; params: Promise<{ tripId: string }> };
 
-/** Only the frame. It does not run again when somebody moves between the three pages, so each page has to look
- *  up the trip itself (`getTripHead`, asked once per request). */
+/** Only the frame. It does not run again when somebody moves between the planner pages, so each of them has to
+ *  look up the trip itself (`getTripHead`, asked once per request). */
 export default async function PlannerLayout({ children, params }: Props) {
   const { tripId } = await params;
   const [{ t }, trip] = await Promise.all([getT(), getTripHead(tripId)]);

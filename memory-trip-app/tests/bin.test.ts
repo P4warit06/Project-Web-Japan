@@ -8,6 +8,8 @@ import type { Actor } from "@/features/audit/core";
 import { allowMemoryFor, chatbotMemoriesFor, memoryNotesFor, setMemoryUseFor } from "@/features/ai-memory/core";
 import { bringBackFor, deleteForGoodFor, emptyBinFor, emptyOldBins, getBinEntryFor, listBinFor, readBinThumbFor } from "@/features/bin/core";
 import { getTripBookFor } from "@/features/book/core";
+import { addTicketFor, createBookingFor, deleteBookingFor, getBookingFor, listBookingsFor, readTicketFor } from "@/features/bookings/core";
+import type { BookingInput } from "@/features/bookings/types";
 import { getBudgetFor } from "@/features/budget/core";
 import { getDashboardFor } from "@/features/dashboard/core";
 import { createMediaFor, deleteMediaFor, getMediaFor, listMediaFor, readMediaFileFor, setTripCoverFor } from "@/features/media/core";
@@ -56,6 +58,14 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 const upload = async (by = alex, memoryId: string | null = null, tripId = trip) =>
   (await createMediaFor(db, storage, by, { tripId, memoryId, file: await makeJpeg(64, 48), takenAt: new Date("2026-03-01T08:15:00Z") })).id;
 
+const flight: BookingInput = { kind: "flight", title: "เที่ยวบินไป Tokyo", day: "2026-02-28", startsAt: 1410, endDay: "2026-03-01", endsAt: 445, number: "QX7T2M", address: "BKK", note: "gate\n5" };
+/** A booking with the picture of its ticket. */
+async function book(by = alex, tripId = trip) {
+  const { id } = (await createBookingFor(db, by.coupleSpaceId, tripId, flight)) as { id: string };
+  const ticket = await addTicketFor(db, storage, by, { bookingId: id, file: await makeJpeg(64, 48) });
+  return { id, ticketId: ticket.id };
+}
+
 /** At least one row in every table that hangs on a trip. */
 async function fillTrip() {
   const photos = [await upload(alex, memory), await upload(sam, memory), await upload(sam)];
@@ -68,6 +78,7 @@ async function fillTrip() {
   await db.packingItem.create({ data: { tripId: trip, name: "socks", carrierId: sam.userId, packed: true } });
   await db.budgetItem.create({ data: { tripId: trip, name: "b", category: "food", currency: "JPY", planned: 100, spent: 120, paidById: alex.userId, paidForId: sam.userId } });
   await db.payback.create({ data: { tripId: trip, fromId: sam.userId, currency: "THB", amount: 12345 } });
+  await book(sam);
   return photos;
 }
 
@@ -114,15 +125,40 @@ describe("what comes back is the same as before", () => {
     expect(await bringBackFor(db, alex, entryId!)).toBeNull();
     expect(await wholeDatabase()).toEqual(before);
     expect(await marked()).toBe(0);
-    expect(await storage.files()).toHaveLength(6);
+    expect(await storage.files()).toHaveLength(8);
   });
 
-  it("the table for photos in the bin has every column of a photo", async () => {
+  it.each([["MediaAsset", "BinPhoto"], ["Ticket", "BinTicket"]])("every column of %s is in %s too", async (table, itsBin) => {
     const columns = await db.$queryRaw<{ table: string; names: string[] }[]>`
       SELECT table_name AS "table", array_agg(column_name || ' ' || data_type ORDER BY column_name)::text[] AS "names"
-      FROM information_schema.columns WHERE table_name IN ('MediaAsset', 'BinPhoto') GROUP BY table_name`;
-    const [of, inBin] = ["MediaAsset", "BinPhoto"].map((table) => columns.find((it) => it.table === table)!.names);
+      FROM information_schema.columns WHERE table_name IN (${table}, ${itsBin}) GROUP BY table_name`;
+    const [of, inBin] = [table, itsBin].map((name) => columns.find((it) => it.table === name)!.names);
+    expect(of.length).toBeGreaterThan(8);
     expect(of.filter((name) => !inBin.includes(name))).toEqual([]);
+  });
+
+  it("a booking with the pictures of its tickets, which nobody can open meanwhile", async () => {
+    await fillTrip();
+    const { id, ticketId } = await book();
+    const before = await wholeDatabase();
+    const { tripId, entryId } = (await deleteBookingFor(db, alex.coupleSpaceId, id))!;
+    expect(tripId).toBe(trip);
+    expect(await getBookingFor(db, alex.coupleSpaceId, id)).toBeNull();
+    expect(await readTicketFor(db, storage, alex.coupleSpaceId, ticketId, "full")).toBeNull();
+    expect(await entries()).toMatchObject([{ kind: "booking", tripTitle: "Trip A", booking: { id, title: flight.title }, memory: null, needsTrip: false, photos: 0, some: [] }]);
+    expect(await marked()).toBe(0);
+    expect(await bringBackFor(db, sam, entryId)).toBeNull();
+    expect(await wholeDatabase()).toEqual(before);
+    expect(await readTicketFor(db, storage, alex.coupleSpaceId, ticketId, "full")).not.toBeNull();
+  });
+
+  it("a trip that was deleted before the app knew bookings", async () => {
+    const entryId = (await deleteTripFor(db, alex, trip))!;
+    await db.$executeRaw`UPDATE "BinEntry" SET "content" = "content" #- '{trip,bookings}'`;
+    expect(await leaveBookFor(db, sam, { alone: false, deleteMyPhotos: false })).toBe("left");
+    await db.$executeRaw`UPDATE "BinEntry" SET "content" = "content" #- '{trip,bookings}'`;
+    expect(await bringBackFor(db, alex, entryId)).toBeNull();
+    expect(await listBookingsFor(db, alex.coupleSpaceId, trip)).toEqual([]);
   });
 
   it("a memory with its tags, the words of both and its photos", async () => {
@@ -308,8 +344,22 @@ describe("when its trip is in the bin too", () => {
     const all = (await deleteTripFor(db, alex, trip))!;
     await deleteForGoodFor(db, sam, all);
     expect(await entries()).toMatchObject([{ kind: "photos", tripTitle: "Other" }]);
-    expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 6, failed: 0 });
+    expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 8, failed: 0 });
     expect(await storage.files()).toHaveLength(2);
+  });
+
+  it("a booking comes back into its trip, or goes with it", async () => {
+    const [first, second] = [await book(), await book()];
+    const entryId = (await deleteBookingFor(db, alex.coupleSpaceId, first.id))!.entryId;
+    const all = (await deleteTripFor(db, alex, trip))!;
+    expect(await entries()).toMatchObject([{ kind: "trip" }, { kind: "booking", needsTrip: true }]);
+    expect(await bringBackFor(db, alex, entryId)).toBe("tripFirst");
+    expect([await bringBackFor(db, alex, all), await bringBackFor(db, alex, entryId)]).toEqual([null, null]);
+    expect((await listBookingsFor(db, alex.coupleSpaceId, trip)).map(({ id, tickets }) => [id, tickets.length]).sort()).toEqual([[first.id, 1], [second.id, 1]].sort());
+
+    await deleteBookingFor(db, alex.coupleSpaceId, first.id);
+    await deleteForGoodFor(db, sam, (await deleteTripFor(db, alex, trip))!);
+    expect([await db.binEntry.count(), await db.binTicket.count(), await marked()]).toEqual([0, 0, 4]);
   });
 });
 
@@ -416,7 +466,7 @@ describe("leaving the book", () => {
     const all = (await deleteTripFor(db, alex, trip))!;
 
     expect(await leaveBookFor(db, sam, { alone: false, deleteMyPhotos: false })).toBe("left");
-    const rows = JSON.stringify([await rowsOf("BinEntry"), await rowsOf("BinPhoto")]);
+    const rows = JSON.stringify([await rowsOf("BinEntry"), await rowsOf("BinPhoto"), await rowsOf("BinTicket")]);
     expect(rows).not.toContain(sam.userId);
     expect(rows).not.toContain("ฉันก็อยู่ตรงนั้น");
     expect(rows).toContain("Alex's side");
@@ -429,22 +479,23 @@ describe("leaving the book", () => {
     ]);
     expect(await db.budgetItem.findMany({ select: { paidById: true, paidForId: true } })).toEqual([{ paidById: null, paidForId: null }]);
     expect([await db.payback.count(), (await db.packingItem.findFirstOrThrow()).carrierId]).toEqual([0, null]);
-    expect(await db.mediaAsset.count({ where: { tripId: trip } })).toBe(3);
+    expect([await db.mediaAsset.count({ where: { tripId: trip } }), await db.ticket.count()]).toEqual([3, 1]);
   });
 
-  it("with the photos they have added, also those in the bin, and a trip without its cover still comes back", async () => {
+  it("with the pictures they have added, also those in the bin, and a trip without its cover still comes back", async () => {
     const photos = await fillTrip(); // the second one is Sam's, and the cover
     const mixed = [await upload(alex), await upload(sam)];
     await deletePhotosFor(db, alex, { tripId: trip, ids: mixed });
     await deleteMediaFor(db, alex, await upload(sam));
     const all = (await deleteTripFor(db, alex, trip))!;
-    expect(await getPhotoTotalsFor(db, sam)).toMatchObject({ count: 0, mine: 4 });
+    expect(await getPhotoTotalsFor(db, sam)).toMatchObject({ count: 0, mine: 5 }); // one is that of a ticket
 
     expect(await leaveBookFor(db, sam, { alone: false, deleteMyPhotos: true })).toBe("left");
-    expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 8, failed: 0 });
+    expect(await deleteMarkedFiles(db, storage)).toEqual({ deleted: 10, failed: 0 });
     expect((await entries()).map(({ kind, photos }) => [kind, photos])).toEqual([["trip", 1], ["photos", 1]]); // an empty one is gone
     expect(await bringBackFor(db, alex, all)).toBeNull();
     expect(await getTripFor(db, alex.coupleSpaceId, trip)).toMatchObject({ coverThumbUrl: null, media: [{ id: photos[0] }] });
+    expect(await listBookingsFor(db, alex.coupleSpaceId, trip)).toMatchObject([{ title: flight.title, tickets: [] }]);
   });
 
   it("if the whole book is deleted, the bin goes at once with all its files", async () => {
@@ -454,7 +505,7 @@ describe("leaving the book", () => {
     await leaveBookFor(db, sam, { alone: false, deleteMyPhotos: false });
     expect(await leaveBookFor(db, alex, { alone: true, deleteMyPhotos: false })).toBe("book-deleted");
     await deleteMarkedFiles(db, storage);
-    expect([await db.binPhoto.count(), await storage.files()]).toEqual([0, []]);
+    expect([await db.binPhoto.count(), await db.binTicket.count(), await storage.files()]).toEqual([0, 0, []]);
     expect((await db.binEntry.findMany()).map(({ coupleSpaceId }) => coupleSpaceId)).toEqual([stranger.coupleSpaceId]);
   });
 });

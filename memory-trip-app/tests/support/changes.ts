@@ -1,6 +1,7 @@
 // Everything that two people can change in a book, to do two of them at the same moment.
 import { allowMemoryFor } from "@/features/ai-memory/core";
 import { addBudgetItemFor, addPaybackFor, updateBudgetItemFor } from "@/features/budget/core";
+import { addTicketFor, createBookingFor, deleteBookingFor, deleteTicketFor, updateBookingFor } from "@/features/bookings/core";
 import { addDays } from "@/features/dashboard/days";
 import { bringBackFor, deleteForGoodFor, emptyBinFor, emptyOldBins } from "@/features/bin/core";
 import { createLetterFor, deleteLetterFor, openLetterFor, updateLetterFor } from "@/features/letters/core";
@@ -108,8 +109,10 @@ export const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "takes the letter back": (b, by = second) => deleteLetterFor(by, b.alex, b.letter.id),
 };
 
-const idea = { title: "t", note: null, day: null, startsAt: null, placeId: null };
 const longAgo = new Date("2020-01-01");
+const idea = { title: "t", note: null, day: null, startsAt: null, placeId: null };
+const flight = { kind: "flight", title: "t", day: "2020-01-01", startsAt: null, endDay: null, endsAt: null, number: null, address: null, note: null } as const;
+const booked = async (b: Book, by: Db) => (await by.booking.create({ data: { ...flight, day: longAgo, tripId: b.trip.id } })).id;
 /** The rest. Trying each of them with each of the others would take too long. */
 export const moreChanges: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "deletes a photo for good": (b, by = second) => deleteForGoodFor(by, b.sam, b.binned),
@@ -132,6 +135,15 @@ export const moreChanges: Record<string, (b: Book, by?: Db) => Promise<unknown>>
   "changes a line of the budget": async (b, by = second) => {
     const { id } = await by.budgetItem.create({ data: { ...meal, tripId: b.trip.id } });
     return updateBudgetItemFor(by, b.coupleSpaceId, id, { ...meal, paidById: null, paidForId: null });
+  },
+  "adds a booking": (b, by = second) => createBookingFor(by, b.coupleSpaceId, b.trip.id, flight),
+  "changes a booking": async (b, by = second) => updateBookingFor(by, b.coupleSpaceId, await booked(b, by), { ...flight, title: "n" }),
+  "deletes a booking": async (b, by = second) => deleteBookingFor(by, b.coupleSpaceId, await booked(b, by)),
+  "adds a ticket": async (b, by = second) => addTicketFor(by, nowhere, b.sam, { bookingId: await booked(b, by), file }),
+  "deletes a ticket": async (b, by = second) => {
+    const files = { storageKey: `k ${b.coupleSpaceId}`, thumbnailKey: `l ${b.coupleSpaceId}`, mimeType: "image/webp", sizeBytes: 1, width: 1, height: 1 };
+    const { id } = await by.ticket.create({ data: { ...files, coupleSpaceId: b.coupleSpaceId, bookingId: await booked(b, by) } });
+    return deleteTicketFor(by, b.coupleSpaceId, id);
   },
   "edits a letter": async (b, by = second) => {
     const opensOn = new Date(forTomorrow.day);

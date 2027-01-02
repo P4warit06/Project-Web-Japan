@@ -8,6 +8,7 @@ import { recordAudit } from "@/features/audit/core";
 import { deleteForGoodFor } from "@/features/bin/core";
 import { createMediaFor, deleteMediaFor } from "@/features/media/core";
 import { deleteMarkedFiles } from "@/features/media/files";
+import { TABLES_WITH_FILES } from "@/features/media/tables";
 import { deleteMemoryFor } from "@/features/memories/core";
 import { deletePlaceFor } from "@/features/places/core";
 import { deleteTripFor } from "@/features/trips/core";
@@ -36,6 +37,12 @@ const marked = () => db.fileDeletion.count();
 /** Out of the bin as well. */
 const forGood = (entryId: string | null) => deleteForGoodFor(db, actor(), entryId!);
 const log = () => db.auditLog.findMany({ select: { userId: true, action: true, resourceType: true, resourceId: true } });
+
+it("every table with files is on the list, or leaving and deleting the book would forget them", async () => {
+  const tables = await db.$queryRaw<{ name: string }[]>`
+    SELECT table_name AS "name" FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'storageKey'`;
+  expect(tables.map(({ name }) => name).sort()).toEqual([...TABLES_WITH_FILES].sort());
+});
 
 describe("deleting photos and trips", () => {
   it("a photo: the row and both files go, other photos stay", async () => {

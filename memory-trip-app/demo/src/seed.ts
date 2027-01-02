@@ -3,6 +3,7 @@ import { yearsEarlier } from "@/features/dashboard/days";
 import { todayIn } from "@/lib/time-zone";
 import {
   STATE_VERSION,
+  type BookingRec,
   type BudgetItemRec,
   type DemoState,
   type MediaRec,
@@ -168,27 +169,42 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
   ];
 
   // `day` 0 is the first day of the trip, null is an idea without a day. One day is still empty.
-  const planned = (id: string, day: number | null, time: string | null, title: string, note: string | null = null, placeId: string | null = null): PlanItemRec => {
+  const dayOfTrip = (day: number) => daysAfter(today, 23 + day);
+  const clock = (time: string | null) => {
     const [hours, minutes] = time?.split(":").map(Number) ?? [];
-    return {
-      id, tripId: "tokyo", title, note, placeId, createdAt: at("2026-04-21T09:00"),
-      day: day === null ? null : daysAfter(today, 23 + day),
-      startsAt: time ? hours * 60 + minutes : null,
-    };
+    return time ? hours * 60 + minutes : null;
   };
+  const planned = (id: string, day: number | null, time: string | null, title: string, note: string | null = null, placeId: string | null = null): PlanItemRec => ({
+    id, tripId: "tokyo", title, note, placeId, createdAt: at("2026-04-21T09:00"),
+    day: day === null ? null : dayOfTrip(day),
+    startsAt: clock(time),
+  });
   const plan: PlanItemRec[] = [
-    planned("plan-1", 0, "14:10", "ถึงสนามบินฮาเนดะ", "ซื้อบัตร Suica ก่อนขึ้นรถไฟเข้าเมือง"),
-    planned("plan-2", 0, "16:30", "เช็กอินโรงแรมแถวอุเอโนะ"),
+    planned("plan-1", 0, "15:00", "นั่งรถไฟเข้าเมือง", "ซื้อบัตร Suica ที่สนามบินก่อนขึ้นรถ"),
     planned("plan-3", 0, "19:00", "ราเมงร้านเล็กหลังสถานี"),
     planned("plan-4", 1, "08:00", "เดินเล่นวัดเซ็นโซจิก่อนคนเยอะ", null, "p-asakusa"),
     planned("plan-5", 1, "12:30", "ข้าวหน้าเทมปุระ"),
     planned("plan-6", 1, null, "หาถ้วยชาที่ถนนคัปปะบาชิ", "เอาใบเล็กสองใบ สีไม่ต้องเหมือนกัน"),
     planned("plan-7", 2, "10:00", "กาแฟกับขนมปังที่ชิโมคิตาซาวะ"),
-    planned("plan-8", 2, "18:30", "ห้าแยกชิบุยะตอนเปิดไฟ", null, "p-shibuya"),
+    planned("plan-8", 2, "19:00", "ห้าแยกชิบุยะตอนเปิดไฟ", null, "p-shibuya"),
     planned("plan-9", 4, "09:30", "ซื้อของฝากรอบสุดท้าย"),
     planned("plan-10", 4, "13:00", "ออกไปสนามบิน"),
     planned("plan-11", null, null, "นั่งรถไฟไปคามาคุระ ถ้าอากาศดี"),
     planned("plan-12", null, null, "แช่ออนเซ็นในเมือง"),
+  ];
+
+  // From when to when: a day of the trip and a time on the clock there.
+  const booked = (id: string, kind: BookingRec["kind"], title: string, [day, time]: [number, string], end: [number, string] | null, more: Partial<BookingRec> = {}): BookingRec => ({
+    number: null, address: null, note: null, ...more,
+    id, tripId: "tokyo", kind, title, createdAt: at("2026-04-22T19:00"),
+    day: dayOfTrip(day), startsAt: clock(time),
+    endDay: end && dayOfTrip(end[0]), endsAt: end && clock(end[1]),
+  });
+  const bookings: BookingRec[] = [
+    booked("book-1", "flight", "กรุงเทพฯ ไปโตเกียว", [0, "05:55"], [0, "14:05"], { number: "ABC123", note: "โหลดกระเป๋าได้คนละ 23 กิโล" }),
+    booked("book-2", "hotel", "โรงแรมเล็กในอาซากุสะ", [0, "16:00"], [4, "10:00"], { number: "1234-5678", address: "Asakusa, Taito City, Tokyo", note: "ฝากกระเป๋าได้ก่อนเช็กอิน" }),
+    booked("book-3", "entrance", "ชิบุยะสกาย", [2, "17:20"], null, { address: "Shibuya Scramble Square, Shibuya, Tokyo" }),
+    booked("book-4", "flight", "โตเกียวกลับกรุงเทพฯ", [4, "16:40"], [4, "21:30"], { number: "ABC123" }),
   ];
 
   const packing: PackingItemRec[] = [
@@ -221,5 +237,5 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     { id: "wish-ine", name: "หมู่บ้านบ้านเรืออิเนะ", address: "Ine, Yosa District, Kyoto", note: null, latitude: 35.6756, longitude: 135.2886, addedById: "sam", hearts: ["sam"], createdAt: at("2026-05-09T22:30") },
     { id: "wish-golden-gai", name: "ชินจูกุโกลเด้นไก", address: "Kabukicho, Shinjuku City, Tokyo", note: "หาบาร์ที่มีแค่หกที่นั่ง", latitude: 35.6941, longitude: 139.7047, addedById: "alex", hearts: ["alex"], createdAt: at("2026-05-11T19:45") },
   ];
-  return { version: STATE_VERSION, trips, places, memories, media, plan, packing, budget, paybacks, wishes, bin: [] };
+  return { version: STATE_VERSION, trips, places, memories, media, plan, bookings, packing, budget, paybacks, wishes, bin: [] };
 }

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { bringBackFor } from "@/features/bin/core";
+import { deleteBookingFor } from "@/features/bookings/core";
 import { deleteTripFor } from "@/features/trips/core";
 import { createPrismaClient } from "@/lib/db-client";
 import { LocalStorage } from "@/lib/storage/local";
@@ -100,12 +101,30 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     expect(await target.get(key)).toEqual(await photos.get(key));
   });
 
+  it("has the pictures of tickets too, those in the bin as well", async () => {
+    const { a } = await seedTwoCouples(db);
+    const keys: string[] = [];
+    for (const name of ["kept", "binned"]) {
+      const { id: bookingId } = await db.booking.create({ data: { tripId: a.trip.id, kind: "train", title: name, day: new Date("2026-04-01") } });
+      const [storageKey, thumbnailKey] = [`${a.space.id}/${name}.webp`, `${a.space.id}/${name}-t.webp`];
+      for (const key of [storageKey, thumbnailKey]) await photos.put(key, Buffer.from(key));
+      await db.ticket.create({ data: { bookingId, coupleSpaceId: a.space.id, storageKey, thumbnailKey, mimeType: "image/webp", sizeBytes: storageKey.length, width: 1, height: 1 } });
+      if (name === "binned") await deleteBookingFor(db, a.space.id, bookingId);
+      keys.push(storageKey, thumbnailKey);
+    }
+    const made = await backup(url, photos, join(dir, "tickets"));
+    expect(made).toMatchObject({ files: 4, missing: [] });
+    const target = new LocalStorage(join(dir, "restored-tickets"));
+    expect(await restore(emptyUrl.href, target, made.folder)).toMatchObject({ files: 4, missing: [] });
+    for (const key of keys) expect((await target.get(key))?.toString()).toBe(key);
+  });
+
   it("still restores a backup from before there was a bin, but nothing that is no backup of this app", async () => {
     await addPhoto("old", (await seedTwoCouples(db)).a);
     const { folder } = await backup(url, photos, join(dir, "old"));
     const withoutTable = (...names: string[]) =>
       postgres("pg_dump", ["--format=custom", `--file=${join(folder, "database.dump")}`, ...names.map((name) => `--exclude-table="${name}"`)], connectionEnv(url));
-    withoutTable("BinPhoto", "BinEntry");
+    withoutTable("BinPhoto", "BinTicket", "BinEntry", "Ticket", "Booking");
     expect(await restore(emptyUrl.href, new LocalStorage(join(dir, "restored-old")), folder)).toMatchObject({ files: 2, missing: [], people: ["User A", "User B"] });
     withoutTable("MediaAsset");
     postgres("psql", ["-Xqc", `drop database "${emptyName}"`, "-c", `create database "${emptyName}"`], connectionEnv(url));

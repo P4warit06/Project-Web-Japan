@@ -1,7 +1,6 @@
 // Which days a plan has and what stands on them. Pure, so the page, the server's check and the demo agree.
 // Days are "YYYY-MM-DD": text that can be compared with < and >.
 import type { TripHead } from "@/features/trips/types";
-import type { PlanItemDTO } from "./types";
 
 type Dates = Pick<TripHead, "startDate" | "endDate">;
 
@@ -45,18 +44,21 @@ export function everyDay(trip: Dates): string[] | null {
   return Array.from({ length }, (_, i) => addDays(span.first, i));
 }
 
-export type PlanDay = { day: string; number: number; items: PlanItemDTO[] };
+/** What can stand in a plan: a line of it, or the start or end of a booking. */
+type Dated = { day: string | null; startsAt: number | null };
+
+export type PlanDay<T extends Dated> = { day: string; number: number; items: T[] };
 
 /** The clock ends at 1439, so lines without a time come after those that have one. */
 const NO_TIME = 1440;
 
-/** `items` in the order they were added. No line is ever left out: when the dates of a trip change, the lines
- *  whose day it no longer has come back as `outside`. */
-export function arrangePlan(
+/** `items` in the order in which they shall stand if they have the same time. No line is ever left out: when the dates of
+ *  a trip change, the lines whose day it no longer has come back as `outside`. */
+export function arrangePlan<T extends Dated>(
   trip: Dates,
-  items: PlanItemDTO[],
+  items: T[],
   today: string,
-): { days: PlanDay[]; outside: PlanItemDTO[]; ideas: PlanItemDTO[] } {
+): { days: PlanDay<T>[]; outside: T[]; ideas: T[] } {
   const inOrder = [...items].sort((a, b) => (a.startsAt ?? NO_TIME) - (b.startsAt ?? NO_TIME));
   const days = everyDay(trip) ?? [...new Set([today, ...items.flatMap((item) => item.day ?? [])])]
     .filter((day) => isTripDay(trip, day))

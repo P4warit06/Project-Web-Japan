@@ -4,7 +4,7 @@ import type { FormState } from "@/features/common/types";
 /** So long a deleted thing can come back. */
 export const BIN_DAYS = 30;
 
-export type BinKind = "trip" | "memory" | "photos";
+export type BinKind = "trip" | "memory" | "booking" | "photos";
 
 /** Why something cannot come back. */
 export type BinProblem = "notFound" | "tripFirst";
@@ -21,6 +21,8 @@ export type BinEntryDTO = {
   needsTrip: boolean;
   /** Only for a memory. */
   memory: { id: string; title: string } | null;
+  /** Only for a booking. */
+  booking: { id: string; title: string } | null;
   /** How many memories a trip had. */
   memories: number;
   photos: number;

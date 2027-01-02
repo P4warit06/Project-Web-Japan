@@ -47,10 +47,8 @@ export type TidyFormState = FormState & { memoryId?: string; entryId?: string };
 
 export type MediaWithTrip = MediaDTO & { tripTitle: string };
 
-/** Response body of POST /api/media (multipart/form-data). */
-export type UploadResponse =
-  | { ok: true; media: MediaDTO }
-  | { ok: false; error: MessageKeyString; status: number };
+/** Response body of an upload (multipart/form-data): POST /api/media and POST /api/tickets. */
+export type UploadResponse = { ok: true } | { ok: false; error: MessageKeyString; status: number };
 
 /** Hard server limit per file. The browser must shrink photos below this BEFORE upload
  *  (Vercel rejects request bodies over 4.5 MB). Aim for <= 2.5 MB after resizing. */

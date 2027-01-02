@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Two or three pages that belong together. Labels arrive translated. */
+/** A few pages that belong together. Labels arrive translated. */
 export function PageTabs({ label, tabs }: { label: string; tabs: { href: string; label: string }[] }) {
   const pathname = usePathname();
   return (

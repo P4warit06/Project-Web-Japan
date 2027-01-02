@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { TABLES_WITH_FILES } from "@/features/media/tables";
 import { LocalStorage } from "@/lib/storage/local";
 import type { StorageProvider } from "@/lib/storage/types";
 import { connectionEnv, postgres, rowsInDump } from "./postgres";
@@ -11,17 +12,17 @@ const FINISHED = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d$/;
 
 const photosOf = (folder: string) => new LocalStorage(join(folder, "photos"));
 
-/** Every photo in the dump, also those in the bin: they can still come back. */
-function photosInDump(dump: string) {
-  const inBook = rowsInDump(dump, "MediaAsset");
-  if (!inBook) throw new Error("The dump has no photos table, so it is no backup of this app");
-  return [...inBook, ...(rowsInDump(dump, "BinPhoto") ?? [])]; // an old backup is from before there was a bin
+/** Every photo and every picture of a ticket in the dump, also those in the bin: they can still come back. */
+function picturesInDump(dump: string) {
+  const [photos, ...others] = TABLES_WITH_FILES.map((table) => rowsInDump(dump, table));
+  if (!photos) throw new Error("The dump has no photos table, so it is no backup of this app");
+  return [photos, ...others].flatMap((rows) => rows ?? []); // an old backup does not know the others yet
 }
 
 /** Copies every photo the dump names, one at a time. A file with a wrong size is damaged: then the next
  *  source is asked. Returns the keys that no source has in one piece; a damaged file is still copied. */
 async function copyPhotos(dump: string, sources: StorageProvider[], target: StorageProvider) {
-  const files = photosInDump(dump).flatMap(({ storageKey, thumbnailKey, sizeBytes, mimeType: type }) => [
+  const files = picturesInDump(dump).flatMap(({ storageKey, thumbnailKey, sizeBytes, mimeType: type }) => [
     { key: storageKey, type, isWhole: (data: Buffer) => data.length === Number(sizeBytes) },
     { key: thumbnailKey, type, isWhole: (data: Buffer) => data.length > 0 }, // its size is not written down
   ]);

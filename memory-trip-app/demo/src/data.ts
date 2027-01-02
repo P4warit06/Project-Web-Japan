@@ -2,6 +2,8 @@
 // so it is unit-tested (tests/demo-data.test.ts). Shapes match the real app's DTOs
 // (features/*/types.ts), which is what lets the demo reuse the real UI components.
 import type { Person } from "@/features/auth/types";
+import { inOrder } from "@/features/bookings/days";
+import { MAX_BOOKINGS, type BookingDTO, type BookingInput, type BookingProblem } from "@/features/bookings/types";
 import {
   MAX_BUDGET_ITEMS,
   MAX_PAYBACKS,
@@ -55,6 +57,8 @@ export type MemoryRec = {
 };
 export type MediaRec = MediaDTO;
 export type PlanItemRec = Omit<PlanItemDTO, "place"> & { placeId: string | null; createdAt: string };
+/** Without pictures of tickets: this browser has no room for them, and nobody should put a real ticket into a demo. */
+export type BookingRec = Omit<BookingDTO, "tickets"> & { createdAt: string };
 export type PackingItemRec = PackingItemDTO & { createdAt: string };
 export type BudgetItemRec = BudgetItemDTO & { createdAt: string };
 export type PaybackRec = PaybackDTO & { tripId: string; createdAt: string };
@@ -67,6 +71,7 @@ export type DemoState = {
   memories: MemoryRec[];
   media: MediaRec[];
   plan: PlanItemRec[];
+  bookings: BookingRec[];
   packing: PackingItemRec[];
   budget: BudgetItemRec[];
   paybacks: PaybackRec[];
@@ -76,10 +81,10 @@ export type DemoState = {
 };
 
 // 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what, the wish list,
-// 6: the bin
+// 6: the bin, bookings
 export const STATE_VERSION = 6 as const;
 export const emptyState = (): DemoState => ({
-  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], packing: [], budget: [], paybacks: [], wishes: [], bin: [],
+  version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], bookings: [], packing: [], budget: [], paybacks: [], wishes: [], bin: [],
 });
 
 /** The two people of the demo's book. The first one is the person who looks at it. */
@@ -325,7 +330,7 @@ export function createTrip(s: DemoState, input: TripInput, { id, now }: Stamp): 
   return { ...s, trips: [...s.trips, trip] };
 }
 
-/** When the whole trip moves, its plan moves with it. */
+/** When the whole trip moves, its plan moves with it. Its bookings do not. */
 export function updateTrip(s: DemoState, id: string, input: TripInput): DemoState | null {
   const trip = s.trips.find((t) => t.id === id);
   if (!trip) return null;
@@ -517,6 +522,25 @@ export function updatePlanItem(s: DemoState, id: string, input: PlanItemInput, n
 
 export const deletePlanItem = (s: DemoState, id: string): DemoState => ({ ...s, plan: s.plan.filter((x) => x.id !== id) });
 
+// ---- bookings (the same rules as features/bookings/core.ts) ----------------------
+
+/** In the order in which they happen. */
+export const listBookings = (s: DemoState, tripId: string): BookingDTO[] =>
+  s.bookings.filter((b) => b.tripId === tripId).map((b) => ({ ...b, tickets: [] })).sort(inOrder);
+
+/** The new state, or why it can not be saved. */
+export function createBooking(s: DemoState, tripId: string, input: BookingInput, { id, now }: Stamp): DemoState | BookingProblem {
+  if (!s.trips.some((t) => t.id === tripId)) return "errors.notFound";
+  if (s.bookings.filter((b) => b.tripId === tripId).length >= MAX_BOOKINGS) return "bookings.full";
+  return { ...s, bookings: [...s.bookings, { ...input, id, tripId, createdAt: now }] };
+}
+
+export function updateBooking(s: DemoState, id: string, input: BookingInput): { state: DemoState; tripId: string } | null {
+  const booking = s.bookings.find((b) => b.id === id);
+  if (!booking) return null;
+  return { state: { ...s, bookings: s.bookings.map((b) => (b === booking ? { ...b, ...input } : b)) }, tripId: booking.tripId };
+}
+
 // ---- the packing list and the budget (the same rules as features/packing/core.ts and features/budget/core.ts) ----
 
 const isInBook = (personId: string | null) => personId === null || DEMO_PEOPLE.some((person) => person.id === personId);
@@ -607,7 +631,8 @@ const isImageUrl = (v: unknown) =>
   (/^data:image\/(svg\+xml|jpeg|png|webp)[;,]/.test(v) || /^\/(?:[\w-]+\/)*photos\/[a-z0-9-]+\.jpg$/.test(v));
 
 /** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither dates of photos
- *  nor a second side of a memory, version 4 did not know who paid and had no wish list, and version 5 had no bin. */
+ *  nor a second side of a memory, version 4 did not know who paid and had no wish list, and version 5 had neither a
+ *  bin nor bookings. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -625,7 +650,7 @@ function upgraded(raw: object): Partial<DemoState> {
   if (s.version === 4 && isArr(s.budget)) {
     s = { ...s, version: 5, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [], wishes: [] };
   }
-  if (s.version === 5) s = { ...s, version: STATE_VERSION, bin: [] };
+  if (s.version === 5) s = { ...s, version: STATE_VERSION, bookings: [], bin: [] };
   return s as Partial<DemoState>;
 }
 
@@ -639,7 +664,7 @@ function areLists<T extends Partial<Lists>>(s: T | undefined): s is T & Lists {
       (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && isArr(m.sides) && typeof m.happenedAt === "string",
     ) &&
     s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl)) &&
-    [s.plan, s.packing, s.budget, s.paybacks].every(
+    [s.plan, s.bookings, s.packing, s.budget, s.paybacks].every(
       (list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"),
     )
   );
@@ -648,7 +673,9 @@ function areLists<T extends Partial<Lists>>(s: T | undefined): s is T & Lists {
 function isBinEntry(x: Partial<BinRec> | null): boolean {
   if (!x || typeof x.id !== "string" || typeof x.tripId !== "string" || Number.isNaN(Date.parse(x.deletedAt ?? ""))) return false;
   if (!isArr(x.photoIds) || !areLists(x.held)) return false;
-  return x.kind === "photos" || (x.kind === "memory" && x.held.memories.length === 1) || (x.kind === "trip" && x.held.trips.length === 1);
+  const { trips, memories, bookings } = x.held;
+  const main = { trip: trips.length, memory: memories.length, booking: bookings.length, photos: 1 };
+  return x.kind !== undefined && main[x.kind] === 1;
 }
 
 /** Accepts saved data only if it looks right. Anything else (older version, hand-edited,

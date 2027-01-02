@@ -2,6 +2,8 @@
 // These tests also guard the demo's promise: sample data is valid, and the same
 // "can't reach another trip's things" rules hold as in the real app.
 import { describe, expect, it } from "vitest";
+import { stopsOf } from "@/features/bookings/days";
+import { MAX_BOOKINGS, type BookingInput } from "@/features/bookings/types";
 import { owedIn } from "@/features/budget/owed";
 import * as bin from "../demo/src/bin";
 import * as d from "../demo/src/data";
@@ -33,7 +35,7 @@ describe("sample data", () => {
       expect(tripIds.has(m.tripId)).toBe(true);
       if (m.memoryId) expect(memoryIds.has(m.memoryId)).toBe(true);
     }
-    for (const line of [...s.packing, ...s.budget]) expect(tripIds.has(line.tripId)).toBe(true);
+    for (const line of [...s.packing, ...s.budget, ...s.bookings]) expect(tripIds.has(line.tripId)).toBe(true);
     const people = new Set([null, ...d.DEMO_PEOPLE.map((person) => person.id)]);
     expect(s.packing.every((item) => people.has(item.carrierId))).toBe(true);
     for (const t of s.trips) {
@@ -57,7 +59,7 @@ describe("sample data", () => {
   });
 
   it("has unique ids", () => {
-    const all = [...s.trips, ...s.places, ...s.wishes, ...s.memories, ...s.media, ...s.packing, ...s.budget].map((x) => x.id);
+    const all = [...s.trips, ...s.places, ...s.wishes, ...s.memories, ...s.media, ...s.packing, ...s.budget, ...s.bookings].map((x) => x.id);
     expect(new Set(all).size).toBe(all.length);
   });
 
@@ -219,7 +221,7 @@ describe("the plan for each day", () => {
     const s = createSeed(today);
     const { days, outside, ideas } = arranged(s);
     expect(days.map((day) => [day.day, day.items.length])).toEqual([
-      ["2028-03-04", 3], ["2028-03-05", 3], ["2028-03-06", 2], ["2028-03-07", 0], ["2028-03-08", 2],
+      ["2028-03-04", 2], ["2028-03-05", 3], ["2028-03-06", 2], ["2028-03-07", 0], ["2028-03-08", 2],
     ]);
     expect([outside.length, ideas.length]).toEqual([0, 2]);
     const placed = s.plan.filter((x) => x.placeId);
@@ -462,6 +464,39 @@ describe("tidying photos", () => {
   });
 });
 
+describe("bookings", () => {
+  const s = createSeed("2028-02-10"); // Tokyo: 4 to 8 March
+  const input: BookingInput = { kind: "train", title: "To Nikko", day: "2028-03-07", startsAt: 540, endDay: null, endsAt: 681, number: null, address: null, note: null };
+  const ids = (state: d.DemoState) => d.listBookings(state, "tokyo").map((b) => b.id);
+
+  it("has samples that all stand on a day of the trip, in the order in which they happen", () => {
+    expect(ids(s)).toEqual(["book-1", "book-2", "book-3", "book-4"]);
+    const { days, outside } = arrangePlan(d.getTrip(s, "tokyo")!, stopsOf(d.listBookings(s, "tokyo")), "2028-02-10");
+    expect([days.map((day) => day.items.length), outside]).toEqual([[2, 0, 1, 0, 2], []]);
+  });
+
+  it("adds, changes and deletes one without changing the state it was given", () => {
+    const before = JSON.stringify(s);
+    const added = d.createBooking(s, "tokyo", input, stamp("new")) as d.DemoState;
+    expect(ids(added)).toEqual(["book-1", "book-2", "book-3", "new", "book-4"]);
+    const changed = d.updateBooking(added, "new", { ...input, day: "2028-03-04", title: "To Yokohama" })!;
+    expect(d.listBookings(changed.state, changed.tripId)[1]).toMatchObject({ id: "new", title: "To Yokohama", tickets: [] });
+    const gone = bin.deleteBooking(changed.state, "new", stamp("x"))!;
+    expect([ids(gone.state), gone.tripId]).toEqual([ids(s), "tokyo"]);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+
+  it("has the real app's rules: limit, unknown ids, and they keep their day when the trip moves", () => {
+    expect(d.createBooking(s, "ghost", input, stamp("n"))).toBe("errors.notFound");
+    expect([d.updateBooking(s, "ghost", input), bin.deleteBooking(s, "ghost", stamp("n"))]).toEqual([null, null]);
+    const full = { ...s, bookings: Array.from({ length: MAX_BOOKINGS }, (_, i) => ({ ...s.bookings[0], id: `x${i}` })) };
+    expect(d.createBooking(full, "tokyo", input, stamp("n"))).toBe("bookings.full");
+    expect(typeof d.createBooking(full, "kyoto", input, stamp("n"))).toBe("object");
+    const moved = d.updateTrip(s, "tokyo", { ...trip(), startDate: new Date("2028-04-04"), endDate: new Date("2028-04-08") })!;
+    expect(d.listBookings(moved, "tokyo")).toEqual(d.listBookings(s, "tokyo"));
+  });
+});
+
 describe("the bin", () => {
   const s = createSeed();
   const later = (days: number, ms = 0) => new Date(Date.parse(NOW) + days * 24 * 60 * 60_000 + ms).toISOString();
@@ -475,12 +510,13 @@ describe("the bin", () => {
   };
   const kyotoPhotos = ["m-kyoto-1", "m-kyoto-2"]; // the first one is the cover, and in a memory
 
-  it("gives back a trip, a memory and photos just as they were", () => {
+  it("gives back a trip, a memory, a booking and photos just as they were", () => {
     expect(s.trips.find((t) => t.id === "kyoto")!.coverMediaId).toBe(kyotoPhotos[0]);
     for (const gone of [
-      bin.deleteTrip(s, "tokyo", stamp("x")), // with a plan, a packing list, a budget and money given back
+      bin.deleteTrip(s, "tokyo", stamp("x")), // with a plan, bookings, a packing list, a budget and money given back
       bin.deleteTrip(s, "kyoto", stamp("x")),
       bin.deleteMemory(s, "mem-kyoto-1", stamp("x"))!.state,
+      bin.deleteBooking(s, "book-2", stamp("x"))!.state,
       bin.deletePhotos(s, "kyoto", kyotoPhotos, stamp("x")),
       bin.deleteMedia(s, kyotoPhotos[0], stamp("x")),
     ]) {
@@ -495,13 +531,15 @@ describe("the bin", () => {
     const all = bin.deleteTrip(photos, "kyoto", { id: "trip", now: later(2) })!;
     const title = s.trips.find((t) => t.id === "kyoto")!.title;
     const [trip, two, one] = bin.listBin(all, later(2));
-    expect(trip).toMatchObject({ id: "trip", kind: "trip", tripTitle: title, needsTrip: false, memory: null, daysLeft: 30 });
+    expect(trip).toMatchObject({ id: "trip", kind: "trip", tripTitle: title, needsTrip: false, memory: null, booking: null, daysLeft: 30 });
     expect([trip.memories, trip.photos]).toEqual([all.bin[0].held.memories.length, all.bin[0].held.media.length]);
     expect(two).toMatchObject({ kind: "photos", tripTitle: title, needsTrip: true, photos: 2, daysLeft: 29 });
     expect(two.some.map((photo) => photo.id).sort()).toEqual(kyotoPhotos);
     expect(one).toMatchObject({ kind: "memory", needsTrip: true, memory: { id: "mem-kyoto-1" }, photos: 0, memories: 0, daysLeft: 28 });
     expect(bin.getBinEntry(all, "memory", later(2))).toEqual(one);
     expect(bin.getBinEntry(all, "nope", later(2))).toBeNull();
+    const booking = bin.deleteBooking(s, "book-2", stamp("booking"))!.state;
+    expect(bin.listBin(booking, NOW)).toMatchObject([{ kind: "booking", needsTrip: false, memory: null, booking: { id: "book-2", title: "โรงแรมเล็กในอาซากุสะ" }, photos: 0 }]);
   });
 
   it("gives back a memory and its photos in any order, but both after their trip", () => {
@@ -554,15 +592,16 @@ describe("loading saved data", () => {
     const load = (...inBin: unknown[]) => d.parseState({ ...createSeed(), bin: inBin });
     expect(load(entry)?.bin).toEqual([entry]);
     const evil = { ...entry.held, media: [{ ...createSeed().media[0], thumbUrl: "javascript:alert(1)" }] };
-    for (const bad of [null, {}, { ...entry, kind: "x" }, { ...entry, kind: "trip" }, { ...entry, deletedAt: "x" }, { ...entry, photoIds: null }, { ...entry, held: {} }, { ...entry, held: evil }]) {
+    for (const bad of [null, {}, { ...entry, kind: "x" }, { ...entry, kind: "trip" }, { ...entry, kind: "booking" }, { ...entry, kind: undefined }, { ...entry, deletedAt: "x" }, { ...entry, photoIds: null }, { ...entry, held: {} }, { ...entry, held: evil }]) {
       expect(load(bad)).toBeNull();
     }
     expect(d.parseState({ ...createSeed(), bin: undefined })).toBeNull();
   });
 
-  it("keeps what was written before there was a bin, with an empty one", () => {
-    const { bin: inBin, ...rest } = createSeed();
-    expect(d.parseState(JSON.parse(JSON.stringify({ ...rest, version: 5 })))).toEqual({ ...rest, version: d.STATE_VERSION, bin: inBin });
+  it("keeps what was written before there were a bin and bookings, without any", () => {
+    const { bin: inBin, bookings, ...rest } = createSeed();
+    expect([inBin.length, bookings.length > 0]).toEqual([0, true]);
+    expect(d.parseState(JSON.parse(JSON.stringify({ ...rest, version: 5 })))).toEqual({ ...rest, version: d.STATE_VERSION, bin: [], bookings: [] });
   });
 
   it("keeps what was written before there was a planner, with an empty one", () => {

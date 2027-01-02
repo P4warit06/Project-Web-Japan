@@ -14,7 +14,7 @@ import type { RateLimiter } from "@/lib/security/rate-limit";
 import type { StorageProvider } from "@/lib/storage/types";
 import { readBookFor, type ExportedBook } from "./export-data";
 import { blockOf, blocksFor, PHOTOS_PER_PART, type Part } from "./export-parts";
-import { dataJson, lettersText, memoriesText, readmeText } from "./export-texts";
+import { bookingsText, dataJson, lettersText, memoriesText, readmeText } from "./export-texts";
 import { dataPage } from "./types";
 
 export type ExportDeps = {
@@ -69,21 +69,23 @@ export async function handleExport(request: Request, deps: ExportDeps): Promise<
 const partSuffix = ({ number, parts }: Part) => (parts > 1 ? `-part-${number}-of-${parts}` : "");
 const zipName = ({ exportedAt, part }: About) => `memory-trip-${exportedAt.toISOString().slice(0, 10)}${partSuffix(part)}.zip`;
 
-/** One file after the other; each photo is read when the one before it is on its way. If the storage
+/** One file after the other; each picture is read when the one before it is on its way. If the storage
  *  fails, this throws and the download breaks off. The ZIP then lacks the table of contents that
- *  comes at its end, so no program can mistake it for a complete one. */
+ *  comes at its end, so no program can mistake it for a complete one. The pictures of tickets are few,
+ *  so all of them are in the last part. */
 async function* zipFiles(book: ExportedBook, photos: ExportedBook["photos"], about: About, storage: StorageProvider) {
   const { exportedAt: lastModified, part, locale } = about;
   const language = { t: createT(locale), locale };
   yield { name: "data.json", lastModified, input: dataJson(book, lastModified) };
   yield { name: "memories.txt", lastModified, input: memoriesText(book, language) };
+  if (book.trips.some((trip) => trip.bookings.length > 0)) yield { name: "bookings.txt", lastModified, input: bookingsText(book, language) };
   if (book.letters.length > 0) yield { name: "letters.txt", lastModified, input: lettersText(book, language) };
 
   const missing: string[] = [];
-  for (const photo of photos) {
-    const input = await storage.get(photo.storageKey);
-    if (input) yield { name: photo.file, lastModified: photo.createdAt, input };
-    else missing.push(photo.file);
+  for (const { file: name, storageKey, createdAt } of [...photos, ...(part.number === part.parts ? book.tickets : [])]) {
+    const input = await storage.get(storageKey);
+    if (input) yield { name, lastModified: createdAt, input };
+    else missing.push(name);
   }
   // Each part keeps its own, also when all are unpacked into one folder: it names what was missing.
   yield { name: `README${partSuffix(part)}.txt`, lastModified, input: readmeText(book, { ...about, missing }, language) };

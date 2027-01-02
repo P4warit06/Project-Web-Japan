@@ -6,18 +6,22 @@ import { useT } from "@/components/i18n/locale-provider";
 import type { Choice } from "@/components/ui/fields";
 import { useOpenForm } from "@/components/ui/use-open-form";
 import { AddForm, EditForm, type DayChoice, type PlanAction } from "./plan-form";
-import { AddLink, PlanLine, timetable } from "./plan-line";
+import { AddLink, BookedStop, PlanLine, timetable, type BookedLine } from "./plan-line";
 
-/** One day, the ideas, or the lines whose day the trip no longer has. All words arrive translated. */
+/** A line of the plan, or a booking that stands among them. */
+export type PlanRow = (PlanItemDTO & { date?: string }) | BookedLine;
+const isBooked = (row: PlanRow): row is BookedLine => "href" in row;
+
+/** One day, the ideas, or what has no day of the trip. All words arrive translated. */
 export type PlanSection = {
-  /** The day, "ideas" or "outside". */
+  /** The day, "ideas", "outside" or "booked". */
   key: string;
   /** The day of a line that is added here, null for an idea. Missing: nothing can be added. */
   day?: string | null;
   label: string;
   hint?: string;
   isToday?: boolean;
-  items: (PlanItemDTO & { date?: string })[];
+  items: PlanRow[];
 };
 
 export type PlanActions = { create: PlanAction; update: PlanAction; remove: PlanAction };
@@ -35,8 +39,8 @@ const addId = (section: string) => `add-${section}`;
 function openFromAddress(sections: PlanSection[], adding?: string, editing?: string): Open | null {
   if (adding && sections.some((s) => s.key === adding && s.day !== undefined)) return { form: "add", section: adding };
   for (const { key, items } of sections) {
-    const index = items.findIndex((item) => item.id === editing);
-    if (index >= 0) return { form: "edit", section: key, id: items[index].id, index };
+    const index = items.findIndex((item) => !isBooked(item) && item.id === editing);
+    if (editing && index >= 0) return { form: "edit", section: key, id: editing, index };
   }
   return null;
 }
@@ -82,7 +86,14 @@ export function PlanBoard({
     if (switchTo(next)) setNote(null);
   };
 
-  const renderItem = (section: PlanSection, item: PlanSection["items"][number], index: number) => {
+  const renderItem = (section: PlanSection, item: PlanRow, index: number) => {
+    if (isBooked(item)) {
+      return (
+        <li key={item.key}>
+          <BookedStop line={item} />
+        </li>
+      );
+    }
     if (open?.form !== "edit" || open.id !== item.id) {
       const onOpen = openLink({ form: "edit", section: section.key, id: item.id, index });
       return (

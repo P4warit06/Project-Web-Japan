@@ -3,6 +3,8 @@
 // a letter that waits for this person: it is not theirs yet.
 import type { Actor } from "@/features/audit/core";
 import type { Person } from "@/features/auth/types";
+import { bookingSelect, ticketSelect, toBookingDTO } from "@/features/bookings/core";
+import { inOrder } from "@/features/bookings/days";
 import { letterSelect, readableBy, toLetterDTO } from "@/features/letters/core";
 import { toVoices, voicesSelect } from "@/features/memories/core";
 import { toWishDTO, wishSelect } from "@/features/wishes/core";
@@ -11,7 +13,7 @@ import { safeName } from "./file-names";
 
 export type ExportedBook = Awaited<ReturnType<typeof readBookFor>>;
 
-/** Reads the rows of all tables at one moment, and gives every photo its name in the ZIP.
+/** Reads the rows of all tables at one moment, and gives every picture its name in the ZIP.
  *
  *  People unpack all parts of a large book into one folder, and between two parts somebody may
  *  change the book. So the names are made of what does not change: the moment a photo was added, and
@@ -34,6 +36,10 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
           plan: {
             orderBy: [{ day: { sort: "asc", nulls: "last" } }, { startsAt: { sort: "asc", nulls: "last" } }, ...oldestFirst],
             select: { day: true, startsAt: true, title: true, note: true, place: { select: { name: true } } },
+          },
+          bookings: {
+            orderBy: oldestFirst,
+            select: { ...bookingSelect, tickets: { orderBy: oldestFirst, select: { ...ticketSelect, storageKey: true, createdAt: true } } },
           },
           packing: { orderBy: oldestFirst, select: { name: true, packed: true, carrier: { select: { displayName: true } } } },
           budget: {
@@ -71,13 +77,22 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
   const oldestTripFirst = tripRows.toSorted((a, b) => +a.createdAt - +b.createdAt || (a.id < b.id ? -1 : 1));
   const trips = tripRows.map((trip) => {
     const number = String(oldestTripFirst.indexOf(trip) + 1).padStart(2, "0");
-    const folder = `photos/${safeName(number, trip.title)}`;
+    const folder = safeName(number, trip.title);
     const titles = new Map(trip.memories.map((memory) => [memory.id, memory.title]));
     const rows = photosByTrip.get(trip.id) ?? [];
     const photos = rows.map((photo, i) => ({
       ...photo,
-      file: `${folder}/${safeName(momentAdded(rows, i), titles.get(photo.memoryEntryId ?? ""))}.webp`,
+      file: `photos/${folder}/${safeName(momentAdded(rows, i), titles.get(photo.memoryEntryId ?? ""))}.webp`,
     }));
+    const ticketRows = trip.bookings
+      .flatMap(({ id, title, tickets }) => tickets.map((ticket) => ({ ...ticket, bookingId: id, title })))
+      .sort((a, b) => +a.createdAt - +b.createdAt)
+      .map((ticket, i) => ({ ...ticket, seq: i + 1 }));
+    const tickets = ticketRows.map((ticket, i) => ({ ...ticket, file: `tickets/${folder}/${safeName(momentAdded(ticketRows, i), ticket.title)}.webp` }));
+    const bookings = trip.bookings
+      .map(toBookingDTO)
+      .sort(inOrder)
+      .map((booking) => ({ ...booking, ticketFiles: tickets.filter(({ bookingId }) => bookingId === booking.id).map(({ file }) => file) }));
     const memories = trip.memories.map((memory) => ({
       ...memory,
       ...toVoices(memory),
@@ -89,7 +104,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
       from: from.displayName,
       to: people.find((person) => person.id !== from.id)?.displayName ?? "",
     }));
-    return { ...trip, budget, paybacks, memories, photos };
+    return { ...trip, bookings, budget, paybacks, memories, photos, tickets };
   });
 
   return {
@@ -98,6 +113,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
     me: people.find((person) => person.id === userId)?.displayName ?? "",
     trips,
     photos: trips.flatMap((trip) => trip.photos),
+    tickets: trips.flatMap((trip) => trip.tickets),
     wishes: wishRows.map(toWishDTO),
     letters: letterRows.map((row) => toLetterDTO(row, userId)),
     chat: chat?.messages ?? [],
@@ -110,7 +126,7 @@ export async function readBookFor(db: Db, { coupleSpaceId, userId }: Actor) {
 
 const toPerson = (row: { id: string; displayName: string } | null): Person | null => row && { id: row.id, name: row.displayName };
 
-/** "2026-12-23 17.13.57.123" (UTC, as in data.json). Photos of the same millisecond also get their number. */
+/** "2026-12-23 17.13.57.123" (UTC, as in data.json). Pictures of the same millisecond also get their number. */
 function momentAdded(rows: { createdAt: Date; seq: number }[], i: number): string {
   const { createdAt, seq } = rows[i];
   const moment = createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");

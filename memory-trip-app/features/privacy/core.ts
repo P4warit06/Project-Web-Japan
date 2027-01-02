@@ -6,7 +6,7 @@
 import type { Prisma } from "@/app/generated/prisma/client";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { leaveBinFor } from "@/features/bin/core";
-import { deletePhotoRows } from "@/features/media/files";
+import { deleteAllWithFiles } from "@/features/media/files";
 import { deleteLettersOf } from "@/features/letters/core";
 import type { Db } from "@/lib/db-client";
 import { holdBookAlone, PATIENT } from "@/lib/db-lock";
@@ -49,13 +49,21 @@ export async function wasDeclinedFor(db: Db, { coupleSpaceId, userId }: Actor): 
 }
 
 export async function getPhotoTotalsFor(db: Db, { coupleSpaceId, userId }: Actor): Promise<PhotoTotals> {
+  const all = { where: { coupleSpaceId }, _count: true, _sum: { sizeBytes: true } } as const;
   const mine = { where: { coupleSpaceId, uploadedById: userId } };
-  const [all, inBook, inBin] = await Promise.all([
-    db.mediaAsset.aggregate({ where: { coupleSpaceId }, _count: true, _sum: { sizeBytes: true } }),
+  const [photos, tickets, ...added] = await Promise.all([
+    db.mediaAsset.aggregate(all),
+    db.ticket.aggregate(all),
     db.mediaAsset.count(mine),
     db.binPhoto.count(mine),
+    db.ticket.count(mine),
+    db.binTicket.count(mine),
   ]);
-  return { count: all._count, bytes: all._sum.sizeBytes ?? 0, mine: inBook + inBin };
+  return {
+    count: photos._count,
+    bytes: (photos._sum.sizeBytes ?? 0) + (tickets._sum.sizeBytes ?? 0),
+    mine: added.reduce((sum, n) => sum + n, 0),
+  };
 }
 
 /** Deletes the person and all that is theirs alone; the book stays with the partner. If nobody else
@@ -77,8 +85,8 @@ export async function leaveBookFor(
       return "book-deleted";
     }
 
-    if (choice.deleteMyPhotos) await deletePhotoRows(tx, { coupleSpaceId, uploadedById: userId }, "MediaAsset");
-    await leaveBinFor(tx, { coupleSpaceId, userId }, choice.deleteMyPhotos);
+    if (choice.deleteMyPhotos) await deleteAllWithFiles(tx, { coupleSpaceId, uploadedById: userId });
+    await leaveBinFor(tx, { coupleSpaceId, userId });
     await forgetWhoPaid(tx, coupleSpaceId);
     await deleteLettersOf(tx, { coupleSpaceId, userId });
     // Chat, chatbot permissions, LINE link and membership go with the person (database cascade).
@@ -156,10 +164,9 @@ async function lockBook(tx: Tx, { coupleSpaceId, userId }: Actor) {
   };
 }
 
-/** Everything goes: photos and their files, trips, the bin, chats, invites, the log, and the people. */
+/** Everything goes: pictures and their files, trips, the bin, chats, invites, the log, and the people. */
 async function deleteBook(tx: Tx, coupleSpaceId: string, memberIds: string[]): Promise<void> {
-  await deletePhotoRows(tx, { coupleSpaceId }, "MediaAsset");
-  await deletePhotoRows(tx, { coupleSpaceId }, "BinPhoto");
+  await deleteAllWithFiles(tx, { coupleSpaceId });
   await tx.coupleSpace.delete({ where: { id: coupleSpaceId } });
   await tx.user.deleteMany({ where: { id: { in: memberIds } } });
 }

@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatLongDay } from "@/components/format";
 import type { CurrentUser } from "@/features/auth/dal";
+import { addTicketFor, createBookingFor } from "@/features/bookings/core";
+import type { BookingInput } from "@/features/bookings/types";
 import { createMediaFor } from "@/features/media/core";
 import { createMemoryFor } from "@/features/memories/core";
 import { blocksFor, PHOTOS_PER_PART } from "@/features/privacy/export-parts";
@@ -42,6 +44,12 @@ const upload = async (tripId = s.a.trip.id, memoryId: string | null = null, coup
   createMediaFor(db, storage, { coupleSpaceId, userId }, { tripId, memoryId, file: await makeJpeg(64, 48) });
 const request = (query = "", origin: string | null = "http://app.test") =>
   handleExport(new Request(`http://app.test/api/export${query}`, { method: "POST", headers: { host: "app.test", ...(origin && { origin }) } }), deps);
+const flight: BookingInput = { kind: "flight", title: "To Osaka", day: "2026-03-31", startsAt: 1410, endDay: "2026-04-01", endsAt: 445, number: "QX7T2M", address: null, note: null };
+/** With as many pictures of its ticket. */
+const book = async (input: Partial<BookingInput> = {}, tickets = 0, tripId = s.a.trip.id, coupleSpaceId = s.a.space.id, userId = s.a.user.id) => {
+  const { id: bookingId } = (await createBookingFor(db, coupleSpaceId, tripId, { ...flight, ...input })) as { id: string };
+  for (let i = 0; i < tickets; i++) await addTicketFor(db, storage, { coupleSpaceId, userId }, { bookingId, file: await makeJpeg(64, 48) });
+};
 /** The moment a photo was added, as it stands in its name. */
 const added = ({ createdAt }: { createdAt: Date }) => createdAt.toISOString().slice(0, 23).replace("T", " ").replaceAll(":", ".");
 const bytes = async (query = "") => Buffer.from(await (await request(query)).arrayBuffer());
@@ -70,7 +78,7 @@ describe("what is in the ZIP", () => {
     expect(data.trips).toEqual([{
       title: "Kyoto / Nara", description: null, startDate: "2026-04-01", endDate: "2026-04-05",
       places: [{ name: "Place A", address: null, note: null, latitude: null, longitude: null }],
-      plan: [], packing: [], budget: { bahtPer100Yen: null, items: [], paybacks: [] },
+      plan: [], bookings: [], packing: [], budget: { bahtPer100Yen: null, items: [], paybacks: [] },
       memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], writtenBy: null, sides: [], photos: [photos[0]] }],
       photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
     }]);
@@ -146,6 +154,31 @@ describe("what is in the ZIP", () => {
     const text = files.get("memories.txt")!.toString();
     expect(text).toMatch(/={40}\nWish list\n\n- Teshima, Kagawa, book before ❤ User A, Sam\n- Arita\n- Nara ❤ User A\n$/);
     expect(text).not.toContain("Not ours");
+  });
+
+  it("holds the bookings in a file of their own, and the pictures of their tickets as they are stored", async () => {
+    await db.trip.update({ where: { id: s.a.trip.id }, data: { title: "Kansai" } });
+    await book({ kind: "hotel", title: "Hotel", day: "2026-04-01", startsAt: null, endsAt: null, endDay: "2026-04-04", number: null, address: "Kyoto", note: "late\narrival" });
+    await book({ kind: "other", title: "Car", day: "2026-04-02", startsAt: null, endDay: null, endsAt: 1080, number: null });
+    await book({}, 2);
+    await upload();
+    const files = openZip(await bytes());
+    const tickets = (await db.ticket.findMany({ orderBy: { createdAt: "asc" } })).map((row) => ({ ...row, name: `tickets/01 Kansai/${added(row)} To Osaka.webp` }));
+    expect([...files.keys()]).toEqual(["data.json", "memories.txt", "bookings.txt", expect.stringMatching(/^photos/), tickets[0].name, tickets[1].name, "README.txt"]);
+    for (const { name, storageKey } of tickets) expect(files.get(name)!.equals((await storage.get(storageKey))!)).toBe(true);
+
+    expect(JSON.parse(files.get("data.json")!.toString()).trips[0].bookings).toEqual([
+      { kind: "flight", title: "To Osaka", day: "2026-03-31", time: "23:30", endDay: "2026-04-01", endTime: "07:25", number: "QX7T2M", address: null, note: null, tickets: tickets.map(({ name }) => name) },
+      { kind: "hotel", title: "Hotel", day: "2026-04-01", time: null, endDay: "2026-04-04", endTime: null, number: null, address: "Kyoto", note: "late\narrival", tickets: [] },
+      { kind: "other", title: "Car", day: "2026-04-02", time: null, endDay: null, endTime: "18:00", number: null, address: null, note: null, tickets: [] },
+    ]);
+    expect(files.get("bookings.txt")!.toString()).toBe(`\uFEFF${[
+      `${"=".repeat(40)}\nKansai`,
+      `Flight: To Osaka\nDeparture: 31 Mar 2026 23:30\nArrival: 1 Apr 2026 07:25\nBooking number: QX7T2M\nPictures of the ticket: ${tickets[0].name}, ${tickets[1].name}`,
+      "Hotel: Hotel\nCheck-in: 1 Apr 2026\nCheck-out: 4 Apr 2026\nKyoto\nlate\narrival",
+      "Booking: Car\nStart: 2 Apr 2026\nEnd: 2 Apr 2026 18:00",
+    ].join("\n\n")}\n`);
+    for (const shared of ["memories.txt", "README.txt"]) expect(files.get(shared)!.toString()).not.toMatch(/QX7T2M|To Osaka/);
   });
 
   it("holds the letters I wrote and those I have opened, also in a file of their own", async () => {
@@ -237,13 +270,17 @@ describe("SECURITY: what must never be in the ZIP", () => {
   it("no ids, no storage keys, and nothing of another book", async () => {
     const photo = await upload();
     await upload(s.b.trip.id, null, s.b.space.id, s.b.user.id);
+    await book({}, 1);
+    await book({ title: "Flight B", number: "NUMBER B" }, 1, s.b.trip.id, s.b.space.id, s.b.user.id);
     const all = (await bytes()).toString("latin1");
     const row = await db.mediaAsset.findUniqueOrThrow({ where: { id: photo.id } });
-    for (const internal of [row.storageKey, row.thumbnailKey, row.id, s.a.space.id, s.a.trip.id, s.a.memory.id, user!.id, partner.id]) {
+    const ticket = await db.ticket.findFirstOrThrow({ where: { coupleSpaceId: s.a.space.id } });
+    for (const internal of [row.storageKey, row.thumbnailKey, row.id, ticket.storageKey, ticket.thumbnailKey, ticket.id, ticket.bookingId, s.a.space.id, s.a.trip.id, s.a.memory.id, user!.id, partner.id]) {
       expect(all).not.toContain(internal);
     }
-    for (const foreign of ["Trip B", "Place B", "Memory B", "User B", "Space B"]) expect(all).not.toContain(foreign);
-    expect([...openZip(Buffer.from(all, "latin1")).keys()].filter((name) => name.startsWith("photos/"))).toHaveLength(1);
+    for (const foreign of ["Trip B", "Place B", "Memory B", "User B", "Space B", "Flight B", "NUMBER B"]) expect(all).not.toContain(foreign);
+    const pictures = [...openZip(Buffer.from(all, "latin1")).keys()].filter((name) => name.endsWith(".webp"));
+    expect(pictures.map((name) => name.split("/")[0])).toEqual(["photos", "tickets"]);
   });
 });
 
@@ -318,6 +355,17 @@ describe("a book with more photos than one download can carry", () => {
     expect(res.headers.get("content-disposition")).toContain("-part-2-of-2.zip");
     const files = openZip(Buffer.from(await res.arrayBuffer()));
     expect(files.get("README-part-2-of-2.txt")!.toString()).toContain("part 2 of 2");
+  });
+
+  it("has the pictures of tickets in the last part, each of them once", async () => {
+    await book({}, 2);
+    const row = { coupleSpaceId: s.a.space.id, mimeType: "image/webp", sizeBytes: 1, width: 1, height: 1, createdAt: new Date(START) };
+    const { id: bookingId } = await db.booking.findFirstOrThrow();
+    await db.ticket.createMany({ data: ["x", "y"].map((key) => ({ ...row, bookingId, storageKey: key, thumbnailKey: `${key}t` })) }); // at the same moment
+    const names = async (block: number) => [...openZip(await bytes(`?block=${block}`)).keys()];
+    const [first, last] = [await names(2), await names(3)];
+    expect([first, last].map((part) => new Set(part.filter((name) => name.startsWith("tickets/"))).size)).toEqual([0, 4]);
+    for (const part of [first, last]) expect(part).toContain("bookings.txt");
   });
 
   const changes: [string, () => Promise<unknown>][] = [

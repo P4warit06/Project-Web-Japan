@@ -1,8 +1,20 @@
 // The text files in the ZIP. Every field is named here one by one, so ids and storage keys
 // stay out.
-import { formatClock, formatDate, formatDateTime, formatLongDay, formatMoney, formatTripEnds, letterDay, letterTitle, whoPaid } from "@/components/format";
+import {
+  bookingEnds,
+  bookingKind,
+  formatClock,
+  formatDate,
+  formatDateTime,
+  formatLongDay,
+  formatMoney,
+  formatTripEnds,
+  letterDay,
+  letterTitle,
+  whoPaid,
+} from "@/components/format";
 import { BUDGET_CATEGORIES, type Currency } from "@/features/budget/types";
-import { FULL_MAX_SIDE } from "@/features/media/image";
+import { PHOTO_SIDE } from "@/features/media/size";
 import { MOODS } from "@/features/memories/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
@@ -29,7 +41,7 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
     exportedAt: exportedAt.toISOString(),
     book: book.name,
     people: book.people,
-    trips: book.trips.map(({ title, description, startDate, endDate, places, plan, packing, budget, paybacks, satangPer100Yen, memories, photos }) => ({
+    trips: book.trips.map(({ title, description, startDate, endDate, places, plan, bookings, packing, budget, paybacks, satangPer100Yen, memories, photos }) => ({
       title,
       description,
       startDate: day(startDate),
@@ -41,6 +53,10 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
         title: item.title,
         note: item.note,
         place: item.place?.name ?? null,
+      })),
+      bookings: bookings.map(({ kind, title, day, startsAt, endDay, endsAt, number, address, note, ticketFiles }) => ({
+        kind, title, day, time: startsAt === null ? null : formatClock(startsAt), endDay, endTime: endsAt === null ? null : formatClock(endsAt),
+        number, address, note, tickets: ticketFiles,
       })),
       packing: packing.map((item) => ({ name: item.name, carriedBy: item.carrier?.displayName ?? null, packed: item.packed })),
       budget: {
@@ -89,6 +105,22 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
 export function memoriesText(book: ExportedBook, language: Language): string {
   const trips = book.trips.map((trip) => tripText(trip, language));
   return `${UTF8_MARK}${joined([`${book.name}\n${book.people.join(", ")}`, ...trips, wishesText(book, language)])}\n`;
+}
+
+/** In a file of their own: memories.txt can be given away with the photos, booking numbers better not. */
+export function bookingsText({ trips }: ExportedBook, { t, locale }: Language): string {
+  const texts = trips.filter((trip) => trip.bookings.length > 0).map((trip) => {
+    const bookings = trip.bookings.map((booking) => joined([
+      `${bookingKind(t, booking.kind)}: ${booking.title}`,
+      ...bookingEnds(t, booking).map(({ label, day, time }) => `${label}: ${joined([formatDate(day, locale), time], " ")}`),
+      booking.number && `${t("bookings.field.number")}: ${booking.number}`,
+      booking.address,
+      booking.note,
+      booking.ticketFiles.length > 0 && `${t("bookings.tickets")}: ${booking.ticketFiles.join(", ")}`,
+    ], "\n"));
+    return joined([titled(trip.title), ...bookings]);
+  });
+  return `${UTF8_MARK}${joined(texts)}\n`;
 }
 
 /** The letters this person wrote or has opened. In a file of their own, because memories.txt is for both. */
@@ -177,7 +209,7 @@ export function readmeText(
     `${t("app.name")}: ${book.name}`,
     t("data.zip.made", { name: book.me, date: formatDate(exportedAt.toISOString(), locale) }),
     part.parts > 1 && t("data.zip.part", { part: part.number, parts: part.parts }),
-    t("data.zip.contents", { max: FULL_MAX_SIDE }),
+    t("data.zip.contents", { max: PHOTO_SIDE }),
     t("data.zip.private"),
     missing.length > 0 && `${t("data.zip.missing")}\n${missing.join("\n")}`,
   ];

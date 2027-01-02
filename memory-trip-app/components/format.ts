@@ -6,6 +6,9 @@ import type { Locale } from "@/lib/i18n/config";
 import type { MessageKey, TFunction } from "@/lib/i18n";
 import type { Person } from "@/features/auth/types";
 import type { BinEntryDTO } from "@/features/bin/types";
+import type { Stop, When } from "@/features/bookings/days";
+import type { BookingKind } from "@/features/bookings/types";
+import { bookingHref } from "@/features/bookings/urls";
 import type { Currency } from "@/features/budget/types";
 import type { LetterHead } from "@/features/letters/types";
 import type { WishDTO } from "@/features/wishes/types";
@@ -176,6 +179,32 @@ export function letterDay(t: TFunction, { day, isReady, isOpened, other }: Lette
   return t(isStillClosed ? "letters.opensOn" : "letters.forDay", { day: formatLongDay(day, locale) });
 }
 
+/** "Flight", "Hotel"; of a kind that we have no word for: "Booking". */
+export const bookingKind = (t: TFunction, kind: BookingKind): string => t(kind === "other" ? "bookings.one" : `bookings.kind.${kind}`);
+
+/** What its start and its end are called: "Departure" and "Arrival", "Check-in" and "Check-out". */
+export function endNames(t: TFunction, kind: BookingKind): { start: string; end: string } {
+  const sort = kind === "flight" || kind === "train" ? "travel" : kind === "hotel" ? "hotel" : "other";
+  return { start: t(`bookings.start.${sort}`), end: t(`bookings.end.${sort}`) };
+}
+
+/** Where a booking begins, and where it ends if anybody has said so. */
+export function bookingEnds(t: TFunction, { kind, day, startsAt, endDay, endsAt }: When): { label: string; day: string; time: string | null }[] {
+  const { start, end } = endNames(t, kind);
+  const time = (minutes: number | null) => (minutes === null ? null : formatClock(minutes));
+  const hasEnd = endDay !== null || endsAt !== null;
+  return [{ label: start, day, time: time(startsAt) }, ...(hasEnd ? [{ label: end, day: endDay ?? day, time: time(endsAt) }] : [])];
+}
+
+/** What stands below a booking in the plan: "Check-in", or if it is there only once "Train or bus, until 11:21". */
+export function stopLabel(t: TFunction, { booking, isEnd }: Pick<Stop, "booking" | "isEnd">): string {
+  const { kind, day, endDay, endsAt } = booking;
+  const { start, end } = endNames(t, kind);
+  if (endDay !== null && endDay !== day) return isEnd ? end : start;
+  const what = bookingKind(t, kind);
+  return endsAt === null ? what : t("bookings.until", { what, time: formatClock(endsAt) });
+}
+
 type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo" | "daysLeft";
 
 /** "1 trip" / "3 trips" using Intl.PluralRules so both languages stay correct. */
@@ -185,8 +214,8 @@ export function countLabel(t: TFunction, locale: Locale, kind: CountKind, n: num
 }
 
 /** What lies in the bin: "Kyoto in spring", "3 photos". */
-export function binTitle(t: TFunction, { kind, tripTitle, memory, photos }: BinEntryDTO, locale: Locale): string {
-  return kind === "photos" ? countLabel(t, locale, "photos", photos) : (memory?.title ?? tripTitle);
+export function binTitle(t: TFunction, { kind, tripTitle, memory, booking, photos }: BinEntryDTO, locale: Locale): string {
+  return kind === "photos" ? countLabel(t, locale, "photos", photos) : ((memory ?? booking)?.title ?? tripTitle);
 }
 
 /** The same in the middle of a sentence: "“Kyoto in spring”", "3 photos". */
@@ -196,8 +225,9 @@ export function binName(t: TFunction, entry: BinEntryDTO, locale: Locale): strin
 }
 
 /** Where it is again once it has come back. */
-export function binHref({ kind, tripId, memory, photos, some }: BinEntryDTO): string {
+export function binHref({ kind, tripId, memory, booking, photos, some }: BinEntryDTO): string {
   if (memory) return `/memories/${memory.id}`;
+  if (booking) return bookingHref(tripId, booking.id);
   if (kind === "trip") return `/trips/${tripId}`;
   return photos === 1 && some[0] ? `/gallery/${some[0].id}` : `/gallery?trip=${encodeURIComponent(tripId)}`;
 }

@@ -1,6 +1,5 @@
 // Photo data logic. Pure of Next.js: db, storage and the couple space are arguments, so tests
 // can prove tenant isolation and that files are really removed.
-import { randomUUID } from "node:crypto";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { putPhotosIntoBin } from "@/features/bin/pack";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
@@ -10,7 +9,7 @@ import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
-import { expectUpload, finishUpload, undoUpload } from "./files";
+import { storePicture } from "./files";
 import { processImage } from "./image";
 import { mediaSelect, newestPhotoFirst, toMediaDTO } from "./mapper";
 import { startOfDay } from "./taken-at";
@@ -26,9 +25,10 @@ function toMediaWithTrip(row: Parameters<typeof toMediaDTO>[0] & { trip: { title
 export async function createMediaFor(
   db: Db,
   storage: StorageProvider,
-  { coupleSpaceId, userId }: Actor,
+  actor: Actor,
   input: { tripId: string; memoryId: string | null; file: Buffer; takenAt?: Date | null },
 ): Promise<MediaDTO> {
+  const { coupleSpaceId } = actor;
   const findTrip = async (tx: Pick<Db, "trip">) => {
     const trip = await tx.trip.findFirst({
       where: { id: input.tripId, coupleSpaceId, ...(input.memoryId && { memories: { some: { id: input.memoryId } } }) },
@@ -39,47 +39,22 @@ export async function createMediaFor(
   };
   await findTrip(db); // first of all: no work for a photo that has no place here
   const image = await processImage(input.file);
-
-  // Random keys: the original file name is never used for storage (no path tricks, no leaks).
-  const base = `${coupleSpaceId}/${randomUUID()}`;
-  const storageKey = `${base}.webp`;
-  const thumbnailKey = `${base}-thumb.webp`;
-  const keys = [storageKey, thumbnailKey];
-
-  await expectUpload(db, keys);
-  try {
-    await storage.put(storageKey, image.full, image.mimeType);
-    await storage.put(thumbnailKey, image.thumb, image.mimeType);
-    const row = await db.$transaction(async (tx) => {
-      await holdBook(tx, coupleSpaceId);
-      const trip = await findTrip(tx); // again: the partner may have deleted it while the photo was on its way
-      const photo = await tx.mediaAsset.create({
-        data: {
-          coupleSpaceId,
-          tripId: trip.id,
-          memoryEntryId: input.memoryId,
-          uploadedById: userId,
-          storageKey,
-          thumbnailKey,
-          mimeType: image.mimeType,
-          sizeBytes: image.full.length,
-          width: image.width,
-          height: image.height,
-          takenAt: input.takenAt ?? (trip.memories[0] && startOfDay(trip.memories[0].happenedAt)),
-        },
-        select: mediaSelect,
-      });
-      // The first photo of a trip becomes its cover automatically.
-      if (!trip.coverMediaId) await tx.trip.update({ where: { id: trip.id }, data: { coverMediaId: photo.id } });
-      await finishUpload(tx, keys);
-      return photo;
+  const row = await storePicture(db, storage, actor, image, async (tx, columns) => {
+    const trip = await findTrip(tx); // again: the partner may have deleted it while the photo was on its way
+    const photo = await tx.mediaAsset.create({
+      data: {
+        ...columns,
+        tripId: trip.id,
+        memoryEntryId: input.memoryId,
+        takenAt: input.takenAt ?? (trip.memories[0] && startOfDay(trip.memories[0].happenedAt)),
+      },
+      select: mediaSelect,
     });
-    return toMediaDTO(row);
-  } catch (err) {
-    // If even this fails, the files are still marked and a later run deletes them.
-    await undoUpload(db, storage, keys).catch(() => {});
-    throw err;
-  }
+    // The first photo of a trip becomes its cover automatically.
+    if (!trip.coverMediaId) await tx.trip.update({ where: { id: trip.id }, data: { coverMediaId: photo.id } });
+    return photo;
+  });
+  return toMediaDTO(row);
 }
 
 export async function listMediaFor(

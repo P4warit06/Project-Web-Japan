@@ -124,6 +124,34 @@ export const requiredDay = z
   .min(1)
   .refine((v) => v.length === 10 && parseFloatingDate(v) !== null, "errors.invalid");
 
+/** The same, or empty: null. */
+export const optionalDay = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    if (v.length !== 10 || !parseFloatingDate(v)) ctx.addIssue({ code: "custom", message: "errors.invalid" });
+    return v;
+  });
+
+const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** A time as a time field sends it: "HH:mm" -> minutes after midnight. Empty: null. */
+export const optionalClock = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    const clock = CLOCK.exec(v);
+    if (!clock) {
+      ctx.addIssue({ code: "custom", message: "errors.invalid" });
+      return null;
+    }
+    return Number(clock[1]) * 60 + Number(clock[2]);
+  });
+
 export const requiredDate = z
   .string()
   .trim()

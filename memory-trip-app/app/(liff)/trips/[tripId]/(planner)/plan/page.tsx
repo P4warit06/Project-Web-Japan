@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { listBookings } from "@/features/bookings/service";
 import { createPlanItemAction, deletePlanItemAction, updatePlanItemAction } from "@/features/plan/actions";
 import { getPlan } from "@/features/plan/service";
 import { getTripHead } from "@/features/trips/service";
@@ -22,10 +23,11 @@ const single = (value: string | string[] | undefined) => (typeof value === "stri
 
 export default async function PlanPage({ params, searchParams }: Props) {
   const [{ tripId }, { add, edit }] = await Promise.all([params, searchParams]);
-  const [{ t, locale }, trip, plan, wishes, today] = await Promise.all([
+  const [{ t, locale }, trip, plan, bookings, wishes, today] = await Promise.all([
     getT(),
     getTripHead(tripId),
     getPlan(tripId),
+    listBookings(tripId),
     listWishNames(),
     getToday(),
   ]);
@@ -34,6 +36,7 @@ export default async function PlanPage({ params, searchParams }: Props) {
     <PlanDays
       trip={trip}
       items={plan.items}
+      bookings={bookings}
       places={plan.places}
       wishes={wishes}
       today={today}

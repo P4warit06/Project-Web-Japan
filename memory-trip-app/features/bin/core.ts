@@ -4,7 +4,6 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
-import { deletePhotoRows } from "@/features/media/files";
 import { oldestPhotoFirst } from "@/features/media/mapper";
 import type { Db } from "@/lib/db-client";
 import { holdBook, PATIENT } from "@/lib/db-lock";
@@ -24,6 +23,7 @@ const entrySelect = {
   kind: true,
   tripId: true,
   memoryId: true,
+  bookingId: true,
   title: true,
   memories: true,
   deletedAt: true,
@@ -42,13 +42,14 @@ async function toDTOs(db: Db, coupleSpaceId: string, rows: EntryRow[]): Promise<
   ]);
   const titles = new Map(trips.map((trip) => [trip.id, trip.title]));
   const titlesInBin = new Map(inBin.map((trip) => [trip.tripId, trip.title]));
-  return rows.map(({ id, kind, tripId, memoryId, title, memories, deletedAt, photos, _count }) => ({
+  return rows.map(({ id, kind, tripId, memoryId, bookingId, title, memories, deletedAt, photos, _count }) => ({
     id,
     kind: kind as BinKind, // a CHECK in the database allows nothing else
     tripId,
     tripTitle: titles.get(tripId) ?? titlesInBin.get(tripId) ?? "",
     needsTrip: kind !== "trip" && !titles.has(tripId),
     memory: memoryId ? { id: memoryId, title: title ?? "" } : null,
+    booking: bookingId ? { id: bookingId, title: title ?? "" } : null,
     memories,
     photos: _count.photos,
     some: photos.map((photo) => ({ id: photo.id, thumbUrl: binThumbUrl(photo.id) })),
@@ -142,12 +143,10 @@ export async function emptyOldBins(db: Db): Promise<void> {
 }
 
 /** Somebody leaves the book. The bin stays with the other one, without anything that is that person's alone. */
-export async function leaveBinFor(tx: Tx, { coupleSpaceId, userId }: Actor, deleteMyPhotos: boolean): Promise<void> {
-  if (deleteMyPhotos) {
-    await deletePhotoRows(tx, { coupleSpaceId, uploadedById: userId }, "BinPhoto");
-    await tx.binEntry.deleteMany({ where: { coupleSpaceId, kind: "photos", photos: { none: {} } } });
-  }
-  const entries = await tx.binEntry.findMany({ where: { coupleSpaceId, kind: { not: "photos" } }, select: { id: true, content: true } });
+export async function leaveBinFor(tx: Tx, { coupleSpaceId, userId }: Actor): Promise<void> {
+  // If that person wanted their photos to go, some entries may hold nothing any more.
+  await tx.binEntry.deleteMany({ where: { coupleSpaceId, kind: "photos", photos: { none: {} } } });
+  const entries = await tx.binEntry.findMany({ where: { coupleSpaceId, kind: { in: ["trip", "memory"] } }, select: { id: true, content: true } });
   for (const { id, content } of entries) {
     await tx.binEntry.update({ where: { id }, data: { content: withoutPerson(content, userId) } });
   }

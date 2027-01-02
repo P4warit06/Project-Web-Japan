@@ -3,10 +3,10 @@
 // (GPS location, camera serial) and any hidden payload are dropped.
 import sharp from "sharp";
 import { MediaError } from "./errors";
+import { longestSide, type PictureKind } from "./size";
 
 export const MAX_PIXELS = 48_000_000; // 48 megapixels covers current phone cameras
-export const FULL_MAX_SIDE = 2048;
-export const THUMB_MAX_SIDE = 480;
+const THUMB_SIDE = 480;
 
 export type ProcessedImage = {
   full: Buffer;
@@ -24,22 +24,25 @@ export function sniffImageType(b: Buffer): "jpeg" | "png" | "webp" | null {
   return null;
 }
 
-export async function processImage(input: Buffer): Promise<ProcessedImage> {
+export async function processImage(input: Buffer, kind: PictureKind = "photo"): Promise<ProcessedImage> {
   if (!sniffImageType(input)) throw new MediaError("errors.unsupportedImage", 415);
 
   try {
     const open = () => sharp(input, { limitInputPixels: MAX_PIXELS, failOn: "error" });
+    const { width, height } = await open().metadata();
+    const side = longestSide(kind, width, height);
 
     // rotate() with no argument applies the EXIF orientation. Output carries no metadata.
     const fullPipeline = open()
       .rotate()
-      .resize(FULL_MAX_SIDE, FULL_MAX_SIDE, { fit: "inside", withoutEnlargement: true })
+      .resize(side, side, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: 82 });
     const { data: full, info } = await fullPipeline.toBuffer({ resolveWithObject: true });
 
+    // Of a ticket the small picture shows the top: of a long one you would recognise nothing as a whole.
     const thumb = await open()
       .rotate()
-      .resize(THUMB_MAX_SIDE, THUMB_MAX_SIDE, { fit: "inside", withoutEnlargement: true })
+      .resize(THUMB_SIDE, THUMB_SIDE, { fit: kind === "ticket" ? "cover" : "inside", position: "top", withoutEnlargement: true })
       .webp({ quality: 78 })
       .toBuffer();
 
