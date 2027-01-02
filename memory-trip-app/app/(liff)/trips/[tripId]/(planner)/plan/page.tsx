@@ -8,6 +8,7 @@ import { listWishNames } from "@/features/wishes/service";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { PlanDays } from "@/components/planner/plan-days";
+import { ToAnchor } from "@/components/ui/to-anchor";
 
 type Props = {
   params: Promise<{ tripId: string }>;
@@ -33,18 +34,21 @@ export default async function PlanPage({ params, searchParams }: Props) {
   ]);
   if (!trip || !plan) notFound();
   return (
-    <PlanDays
-      trip={trip}
-      items={plan.items}
-      bookings={bookings}
-      places={plan.places}
-      wishes={wishes}
-      today={today}
-      t={t}
-      locale={locale}
-      actions={{ create: createPlanItemAction, update: updatePlanItemAction, remove: deletePlanItemAction }}
-      adding={single(add)}
-      editing={single(edit)}
-    />
+    <>
+      <PlanDays
+        trip={trip}
+        items={plan.items}
+        bookings={bookings}
+        places={plan.places}
+        wishes={wishes}
+        today={today}
+        t={t}
+        locale={locale}
+        actions={{ create: createPlanItemAction, update: updatePlanItemAction, remove: deletePlanItemAction }}
+        adding={single(add)}
+        editing={single(edit)}
+      />
+      <ToAnchor />
+    </>
   );
 }

@@ -14,12 +14,13 @@ Address: `https://<your-github-user>.github.io/Project-Web-Japan/` (for this rep
 | Photos | nine real CC0 photos of Japan attractions from Wikimedia Commons, shipped as small JPEG files (credits: `demo/public/photos/CREDITS.md`); your uploads are shrunk and kept in the browser (about 20 fit) | re-encoded, stored in R2, private |
 | Chat | the same rule-based bot and safety message, running in the browser; history kept in localStorage | same rules on the server, history in the database |
 | Bin | yes, for 30 days, in your browser. If the browser is full, a deletion makes room instead | yes, in the database and R2 |
+| Bookings | yes, but **no pictures of tickets**: nobody should put a real one into a public page | yes, with up to 3 pictures each |
 | Letters for later | **none** (nobody is there to open one) | yes |
 | Login, couple isolation, rate limits | **none** (nothing to protect: no server, no real data) | yes |
 
 Why not run the real app on GitHub Pages? Pages can only serve files ([About GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages)), and the real app needs a server for login, the database and photo processing. Next.js static export drops exactly those features ([Static Exports](https://nextjs.org/docs/app/guides/static-exports)).
 
-Do not put real personal photos or secrets in the demo. The page is public, and although your data never leaves your browser, a shared computer can read it.
+Do not put real personal photos, booking numbers or secrets in the demo. The page is public, and although your data never leaves your browser, a shared computer can read it.
 
 ## How it works
 

@@ -1,5 +1,6 @@
-// How fast is the app with 600 photos, a full wish list and a full letter box? Makes a book of its own in the LOCAL database and storage,
-// measures, and deletes the book again. Start the production build first (npm run build, npm start).
+// How fast is the app with 600 photos, all the bookings a trip can have, a full wish list and a full letter box? Makes a book of
+// its own in the LOCAL database and storage, measures, and deletes the book again. Start the production build first
+// (npm run build, npm start).
 //   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
 //   npm run load:check -- --keep             (leaves the book, prints its session cookie)
 // It refuses to run against anything that is not on this computer.
@@ -10,11 +11,14 @@ import { config } from "dotenv";
 import { SignJWT } from "jose";
 import sharp from "sharp";
 import { PrismaClient } from "../app/generated/prisma/client";
+import { addTicketFor, listBookingsFor } from "../features/bookings/core";
+import { BOOKING_KINDS, MAX_BOOKINGS, MAX_TICKETS } from "../features/bookings/types";
 import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTidyFor } from "../features/media/tidy";
 import { getTripFor } from "../features/trips/core";
 import { readTripToSaveFor } from "../features/offline/core";
+import { WITH_BOOKINGS } from "../features/offline/types";
 import { readBookFor } from "../features/privacy/export-data";
 import { blocksFor } from "../features/privacy/export-parts";
 import { leaveBookFor } from "../features/privacy/core";
@@ -65,6 +69,11 @@ async function makeBook() {
         Array.from({ length: 10 }, async (_, n) => createMediaFor(db, storage, actor, { tripId: id, memoryId: null, file: await photo(), takenAt: takenAt(done + n) })),
       );
     }
+  }
+  for (let i = 0; i < MAX_BOOKINGS; i++) {
+    const when = { day: new Date(Date.UTC(2026, 3, 1 + Math.floor(i / 4))), startsAt: 540 + i, number: `ABC${i}`, address: "68 Fukakusa Yabunouchicho, Kyoto" };
+    const booking = await db.booking.create({ data: { tripId: trips[0], kind: BOOKING_KINDS[i % BOOKING_KINDS.length], title: `Booking ${i + 1}`, ...when } });
+    await Promise.all(Array.from({ length: MAX_TICKETS }, async () => addTicketFor(db, storage, actor, { bookingId: booking.id, file: await photo() })));
   }
   const wishes = Array.from({ length: MAX_WISHES }, (_, i) => ({ id: `${book.id}-wish-${i}`, name: `Wish number ${i + 1}` }));
   const details = { coupleSpaceId: book.id, addedById: user.id, address: "68 Fukakusa Yabunouchicho, Kyoto", note: "Early in the morning there are few people. ".repeat(5) };
@@ -134,7 +143,7 @@ async function measurePage(what: string, path: string, cookie: string) {
   const [page] = calls;
   if (page.status !== 200) throw new Error(`${path} answered ${page.status}. Is the server running with the same .env.local?`);
   const html = gunzipSync(page.body).toString();
-  const photos = [...new Set([...html.matchAll(/<img[^>]*?src="(\/api\/media\/[^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&")))];
+  const photos = [...new Set([...html.matchAll(/<img[^>]*?src="(\/api\/(?:media|tickets)\/[^"]+)"/g)].map((m) => m[1].replaceAll("&amp;", "&")))];
   const sizes = await Promise.all(photos.map(async (src) => (await request("GET", src, cookie)).bytes));
   const total = sizes.reduce((sum, size) => sum + size, 0);
   console.log(`${what}: ${middle(calls.map((call) => call.ms))} ms, page ${kB(page.bytes)}, ${photos.length} photos ${kB(total)}`);
@@ -155,6 +164,7 @@ async function main() {
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
     await measure("Its photos, to tidy them", () => getTidyFor(db, coupleSpaceId, bigTrip));
+    await measure("All bookings it can have", () => listBookingsFor(db, coupleSpaceId, bigTrip));
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("A full letter box", () => listLettersFor(db, actor));
     await measure("The next letter, for the home page", () => nextLetterFor(db, actor));
@@ -171,11 +181,14 @@ async function main() {
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
     await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);
+    await measurePage("All bookings it can have", `/trips/${bigTrip}/bookings`, cookie);
     await measurePage("A full wish list", "/places/wishes", cookie);
     await measurePage("A full letter box", "/letters", cookie);
     await measurePage("Planning a trip with it", `/trips/${bigTrip}/plan?add`, cookie);
-    const copy = await request("POST", `/api/saved-trip/${bigTrip}`, cookie);
-    console.log(`That trip for the phone: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
+    for (const [what, query] of [["", ""], [", with its bookings", `?${WITH_BOOKINGS}=true`]]) {
+      const copy = await request("POST", `/api/saved-trip/${bigTrip}${query}`, cookie);
+      console.log(`That trip for the phone${what}: status ${copy.status}, ${copy.ms.toFixed(0)} ms, ${kB(copy.bytes)}`);
+    }
     const zip = await request("POST", `/api/export?block=${(await blocksFor(db, coupleSpaceId))[0]}`, cookie);
     console.log(`Download, part 1: status ${zip.status}, ${zip.ms.toFixed(0)} ms, ${kB(zip.bytes)}`);
     if (process.argv.includes("--keep")) console.log(`\nKept. Cookie: ${cookie}`);

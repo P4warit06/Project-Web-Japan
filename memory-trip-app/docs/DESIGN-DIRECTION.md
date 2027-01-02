@@ -74,6 +74,15 @@ A table full of small prints. Each has a pencil box in its corner; when it is ti
 - With a keyboard, Enter goes from a photo straight to the buttons, and Escape back to the same photo. Nobody has to walk past 500 photos.
 - What has the focus never hides behind the name of the day or the bar.
 
+## Bookings and tickets
+
+The bookings of a trip hang together like tickets on a strip: between two of them it is perforated. Each one shows the two ends of the way as stations on the line of the trip, with the day and the time. Beside them stands the booking number, the largest thing there: you read it out at a counter, with a suitcase in the other hand.
+
+- Which kind of booking it is, a word says, and no icon.
+- In the plan a booking stands among your own lines, by the clock. A tap leads to the booking itself.
+- What lies outside the days of the trip stands above all days. After moving a trip that is the one thing you must not miss.
+- One tap on the picture of a ticket fills the screen with it, on white, also in dark mode: a scanner needs a light edge around the code. Nothing lies on top of it, and the button to close stands below.
+
 ## The bin
 
 No picture of a bin anywhere. What you deleted lies there as you would find it in a box: a few prints on top of each other, a little askew, and next to them the name and the days that are left. The prints help to recognise a thing, the words say what it is.

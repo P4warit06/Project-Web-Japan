@@ -146,7 +146,13 @@ export function PlanBoard({
         if (note?.section === section.key) rows.splice(note.index, 0, <li key={NOTE_ID}>{noteText}</li>);
         const List = section.day ? "ol" : "ul"; // ideas have no order yet
         return (
-          <section key={section.key} id={section.isToday ? "today" : undefined} aria-labelledby={`plan-${section.key}`} className="relative pb-8">
+          // The link to today goes here, with the focus.
+          <section
+            key={section.key}
+            {...(section.isToday && { id: "today", tabIndex: -1 })}
+            aria-labelledby={`plan-${section.key}`}
+            className="relative pb-8"
+          >
             {section.day && <Track last={!sections[i + 1]?.day} />}
             <div className={timetable}>
               <Station day={section.day} isToday={section.isToday} />

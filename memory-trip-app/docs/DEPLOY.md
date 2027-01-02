@@ -119,6 +119,7 @@ node --env-file=.env.neon-preview --import tsx prisma/seed.ts
 - [ ] Sign in, create a trip, a place and a memory.
 - [ ] Upload a photo. In the Cloudflare dashboard, the object appears in the bucket under `<couple-id>/…webp`.
 - [ ] Copy the photo URL, open it in a private window: you must be sent to `/login` (not see the image).
+- [ ] Add a booking with a picture of an old ticket. Save the trip on your phone with the box for bookings ticked, switch on flight mode and open it. Let another phone scan the code from your screen.
 
 **Production**
 
@@ -144,7 +145,7 @@ Neon's pooled connections go through PgBouncer. Prisma's `pg` adapter against a 
 
 ## 7. Backups
 
-`npm run backup` copies the database and all photos, also those in the bin, into one folder on your computer. `npm run backup:restore` puts such a folder into an **empty** database and the photo storage. A backup holds everything private about two people, so read [Keep it safe](#keep-it-safe) before the first one.
+`npm run backup` copies the database and all photos, also those of tickets and those in the bin, into one folder on your computer. `npm run backup:restore` puts such a folder into an **empty** database and the photo storage. A backup holds everything private about two people, so read [Keep it safe](#keep-it-safe) before the first one.
 
 **How often?** After every trip, and once a month while you keep writing. Also before you apply a new migration.
 
@@ -212,14 +213,14 @@ Afterwards delete the database (`drop database restore_test`), and the photos in
    ```
 
 6. Put the new pooled string into `DATABASE_URL` in Vercel and deploy.
-7. **Things you deleted after the backup are back.** Delete them again, and then once more in the bin: trips, memories and photos. What was in the bin on the day of the backup is there again too, unless its 30 days are over. Also back are chats you had cleared, and messages you had taken back in LINE. **Look at your letters soon:** one you had taken back waits again, one you had changed has its old words, and both would open on their day. The restore itself ends all old sessions, invite codes and requests to delete the book, and the chatbot may use no memory until you allow it again. Everybody signs in once more.
+7. **Things you deleted after the backup are back.** Delete them again, and then once more in the bin: trips, bookings, memories and photos. What was in the bin on the day of the backup is there again too, unless its 30 days are over. Also back are chats you had cleared, and messages you had taken back in LINE. **Look at your letters soon:** one you had taken back waits again, one you had changed has its old words, and both would open on their day. The restore itself ends all old sessions, invite codes and requests to delete the book, and the chatbot may use no memory until you allow it again. Everybody signs in once more.
 8. **Photos you added after the backup are not in the book any more, but their files are still in R2.** The app cannot show or delete them. Look at the bucket in the Cloudflare dashboard: they are the files with a date before the restore, because the restore writes every photo of the book anew. Download what you want to keep, then delete them there.
 
 The keys and passwords from section 3 are not in the backup. That is what the password manager is for.
 
 ### Keep it safe
 
-- **Encrypt it.** Everybody who gets the folder can read both chats and see all photos. Two ways:
+- **Encrypt it.** Everybody who gets the folder can read both chats and see all photos and tickets. Two ways:
   - Save it on an external drive that is encrypted: [on a Mac](https://support.apple.com/guide/disk-utility/encrypt-protect-a-storage-device-password-dskutl35612/mac) (this erases the drive first), [on Windows](https://support.microsoft.com/en-us/windows/security/encryption/bitlocker-drive-encryption) (not with Windows Home).
   - Or pack it into one encrypted file with [age](https://github.com/FiloSottile/age). It asks for a password; leave it empty and it makes a good one. Then delete the folder.
 
