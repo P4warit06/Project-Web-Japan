@@ -1,5 +1,5 @@
-// How fast is the app with 600 photos, many hearts on them, all the bookings a trip can have, a full wish list and a full letter
-// box? Makes a book of its own in the LOCAL database and storage, measures, and deletes the book again. Start the production build first
+// How fast is the app with 600 photos, many hearts on them, more memories than fit into the book of a year, all the bookings a
+// trip can have, a full wish list and a full letter box? Makes a book of its own in the LOCAL database and storage, measures, and deletes the book again. Start the production build first
 // (npm run build, npm start).
 //   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
 //   npm run load:check -- --keep             (leaves the book, prints its session cookie)
@@ -14,6 +14,7 @@ import { PrismaClient } from "../app/generated/prisma/client";
 import { addTicketFor, listBookingsFor } from "../features/bookings/core";
 import { BOOKING_KINDS, MAX_BOOKINGS, MAX_TICKETS } from "../features/bookings/types";
 import { getTripBookFor } from "../features/book/core";
+import { MAX_BOOK_MEMORIES } from "../features/book/types";
 import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTidyFor } from "../features/media/tidy";
@@ -27,12 +28,14 @@ import { listLettersFor, nextLetterFor } from "../features/letters/core";
 import { MAX_LETTER_LENGTH, MAX_WAITING } from "../features/letters/types";
 import { listWishesFor } from "../features/wishes/core";
 import { MAX_WISHES } from "../features/wishes/types";
+import { getYearBookFor, getYearFor, listYearsFor } from "../features/years/core";
 import { LocalStorage } from "../lib/storage/local";
 import { isOnThisComputer } from "../lib/storage/where";
 
 config({ path: [".env.local", ".env"], quiet: true });
 
 const PHOTOS_PER_TRIP = [300, 100, 80, 60, 40, 20];
+const YEAR = 2026; // all photos and memories are from this one
 const { DATABASE_URL = "", NEXT_PUBLIC_APP_URL: SERVER = "", SESSION_SECRET = "", STORAGE_PROVIDER = "local" } = process.env;
 
 if (!isOnThisComputer(DATABASE_URL) || !isOnThisComputer(SERVER) || STORAGE_PROVIDER !== "local" || process.env.VERCEL || process.env.NODE_ENV === "production") {
@@ -65,12 +68,17 @@ async function makeBook() {
     trips.push(id);
     for (let done = 0; done < count; done += 10) {
       // Twenty photos a day, and every tenth photo without a date, as from a phone that leaves it out.
-      const takenAt = (n: number) => (n % 10 === 9 ? null : new Date(Date.UTC(2026, 3, 1 + Math.floor(n / 20), 8, n % 60)));
+      const takenAt = (n: number) => (n % 10 === 9 ? null : new Date(Date.UTC(YEAR, 3, 1 + Math.floor(n / 20), 8, n % 60)));
       await Promise.all(
         Array.from({ length: 10 }, async (_, n) => createMediaFor(db, storage, actor, { tripId: id, memoryId: null, file: await photo(), takenAt: takenAt(done + n) })),
       );
     }
   }
+  const content = "We got lost, and found the best noodles of the whole trip. ".repeat(6);
+  const memories = Array.from({ length: MAX_BOOK_MEMORIES + 50 }, (_, i) => ({
+    tripId: trips[1 + (i % (trips.length - 1))], authorId: user.id, title: `Memory ${i + 1}`, content, happenedAt: new Date(Date.UTC(YEAR, 3, 1 + (i % 28), 9 + (i % 12))),
+  }));
+  await db.memoryEntry.createMany({ data: memories });
   // Every second photo has a heart of one of them, every third one of the other: every sixth has both.
   const photos = await db.mediaAsset.findMany({ where: { coupleSpaceId: book.id }, select: { id: true }, orderBy: { seq: "asc" } });
   const loved = (every: number, userId: string) => photos.filter((_, n) => n % every === 0).map(({ id }) => ({ mediaId: id, userId }));
@@ -173,6 +181,10 @@ async function main() {
     await measure("Its photos, to tidy them", () => getTidyFor(db, actor, bigTrip));
     await measure("The book of that trip", () => getTripBookFor(db, actor, bigTrip));
     await measure("The book, only photos with a heart", () => getTripBookFor(db, actor, bigTrip, "any"));
+    const today = `${YEAR + 1}-01-01`;
+    await measure("The year of all these photos", () => getYearFor(db, coupleSpaceId, YEAR, today));
+    await measure("The years there are", () => listYearsFor(db, coupleSpaceId, today));
+    await measure("The book of that year", () => getYearBookFor(db, actor, YEAR, today));
     await measure("All bookings it can have", () => listBookingsFor(db, coupleSpaceId, bigTrip));
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("A full letter box", () => listLettersFor(db, actor));
@@ -191,6 +203,8 @@ async function main() {
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
     await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);
+    await measurePage("The year of all these photos", `/years/${YEAR}`, cookie);
+    await measurePage("The book of that year", `/years/${YEAR}/book`, cookie);
     await measurePage("All bookings it can have", `/trips/${bigTrip}/bookings`, cookie);
     await measurePage("A full wish list", "/places/wishes", cookie);
     await measurePage("A full letter box", "/letters", cookie);

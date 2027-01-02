@@ -83,6 +83,15 @@ A heart on a photo is a small sticker on the print, in the colour of the trip's 
 - No hearts in the trip book: what you chose is in it, and that says enough.
 - What lies on a photo (a heart, a box to tick, the date) grows with the letters. So with large letters there are fewer photos in a row. Otherwise it would hide them.
 
+## Our year
+
+The line once more, this time as long as a year: from January to December, with the colour of a trip on its days, and dots for what is still to come. One sentence below it says what there was. No charts, no tiles with large numbers, and nothing that compares the two of you.
+
+- A month shows its trips as they lie on the line. Where a trip comes from the month before or goes on into the next one, its line is cut open.
+- Of a trip, a month shows three memories and three photos at most: those with a heart first, then from as many days as it can. The rest is a number, and the name of the trip leads to everything.
+- What nobody can count stands at the end, with the way to change that: photos without a date, trips without dates.
+- On Home it is one quiet line, and only around New Year.
+
 ## Bookings and tickets
 
 The bookings of a trip hang together like tickets on a strip: between two of them it is perforated. Each one shows the two ends of the way as stations on the line of the trip, with the day and the time. Beside them stands the booking number, the largest thing there: you read it out at a counter, with a suitcase in the other hand.
@@ -118,6 +127,8 @@ The line of the trip is its binding. It starts on the cover at the first day, ru
 - Photos stand side by side at the same height and are never cut to fit. One upright photo alone keeps room beside it.
 - The end of a page never tears a photo, a title from its text, or a single line from its paragraph. So some pages end early.
 - Paper is always light, also in dark mode. The preview on screen is a sheet of that paper.
+- The book of a year has the year itself on its cover, as wide as the page, and below it a station for each trip. Then every trip begins on a page of its own, with its own line. Whose line comes from the year before, or goes on into the next one, starts or ends without a station.
+- What you leave out is struck through on the cover while you choose, and is not on the paper at all.
 
 ## Sample pictures in the demo
 

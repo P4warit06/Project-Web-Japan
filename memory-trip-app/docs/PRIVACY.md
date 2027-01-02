@@ -36,6 +36,8 @@ For the two people who use this book. It says what is stored, who can see it, ho
 
 Every picture is made new before it is stored. The hidden data in it, such as the place where the photo was taken and the type of the phone ([EXIF](https://en.wikipedia.org/wiki/Exif)), is left out. From a photo your browser reads one thing before that: **the day and time at which it was taken**. It is sent with the photo, so that photos stand on the right day. The place is never read and never sent.
 
+"Our year" and its book are put together from your trips, memories and photos each time you open them. Nothing about them is stored, and they do not say which of you wrote or photographed more.
+
 What you search for is not stored by the app. But the words are part of the address of the page, so they stay in the history of your browser, and [Vercel](https://vercel.com/legal/privacy-notice), the company that runs the site, sees them like every address you open. The search looks in trips, places, wishes, memories and tags, never in a booking, a chat or a letter.
 
 There are no ads, and the app has no tracking or statistics about you.
@@ -167,4 +169,4 @@ This is about what is gone for good: deleted in the bin, 30 days old, or never i
 - **Your browser** can keep photos you have looked at for up to a day. Logging out tells it to throw them away ([how](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data)); clearing the browser data does so in any case.
 - **A trip saved on a phone** is a copy, see [above](#a-trip-saved-on-your-phone).
 - **Copies made by hand:** whoever runs the app may keep [backups](DEPLOY.md#7-backups) of the database and the photos. The app does not know about them and cannot delete them. Ask that person, and agree on how long they are kept.
-- **ZIP files** that one of you has downloaded stay wherever they were saved. So do **trip books**, as a PDF file or on paper. Your browser makes them; the app does not know about them.
+- **ZIP files** that one of you has downloaded stay wherever they were saved. So do the **books of a trip or a year**, as a PDF file or on paper. Your browser makes them; the app does not know about them.

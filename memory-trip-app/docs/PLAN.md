@@ -457,11 +457,11 @@ Today a wrong "yes" deletes a trip with all its photos, for both of you and for 
 - **Verify:** nobody can give or take a heart for the other one; the same tap twice is one heart; turning the pages of a filtered gallery leaves nothing out; 5,000 photos stay quick; all of it works with a keyboard and a screen reader.
 
 ### M24 — Our year
-- [ ] **24.1** `/years/2026`, from the page with your trips: the trips, the days away, the memories and the photos of that year, month by month. Each day counts for its own year, so a trip over New Year is in both, with its own days. A day in two trips counts once.
-- [ ] **24.2** Only years with something in them are offered. Photos without a date belong to no year, because the app does not guess. The page says how many there are and leads to where you can give them a day.
-- [ ] **24.3** `/years/2026/book`: the year as a book to print, trip after trip, in the same way as the trip book: tick boxes, "Print or save as PDF", and the choice by hearts. Up to 200 memories and 300 photos. If there are more, those with a heart come first, and the page says what did not fit.
-- [ ] **24.4** From 26 December to 31 January, one line on the home page leads there: "Your 2026".
-- [ ] **24.5** The page does not compare the two of you: no "one wrote 40, the other 12", and no counting of moods.
+- [x] **24.1** `/years/2026`, from the page with your trips: the trips, the days away, the memories and the photos of that year, month by month. Each day counts for its own year, so a trip over New Year is in both, with its own days. A day in two trips counts once.
+- [x] **24.2** Only years with something in them are offered. Photos without a date belong to no year, because the app does not guess. The page says how many there are and leads to where you can give them a day.
+- [x] **24.3** `/years/2026/book`: the year as a book to print, trip after trip, in the same way as the trip book: tick boxes, "Print or save as PDF", and the choice by hearts. Up to 200 memories and 300 photos. If there are more, those with a heart come first, and the page says what did not fit.
+- [x] **24.4** From 26 December to 31 January, one line on the home page leads there: "Your 2026".
+- [x] **24.5** The page does not compare the two of you: no "one wrote 40, the other 12", and no counting of moods.
 - Not in it: sharing it with somebody else, music, video.
 - **Verify:** numbers checked by hand, with a trip over New Year, two trips at the same time, a trip without dates, and 29 February; nothing of another book; the largest yearbook prints, and no photo is cut or torn by the end of a page.
 
