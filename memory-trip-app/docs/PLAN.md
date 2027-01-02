@@ -378,7 +378,7 @@ Today a photo can join a memory only while it is uploaded, only photos without a
 - [x] **17.4** Write a new memory with these photos: title and words right there, the day comes from the photos.
 - [x] **17.5** Set their day together. The time a camera wrote stays, so the order within the day stays.
 - [x] **17.6** Delete them, after one question that says how many. The log gets a line for each photo. Files go the same safe way as today: marked first, so that none is forgotten.
-- Not in it: moving photos to another trip, a trash folder (deleted means deleted).
+- Not in it: moving photos to another trip, a trash folder (that comes with M21).
 - **Verify:** an id of another book or another trip changes nothing; two people tidying at the same moment lose nothing; a cover photo that is deleted leaves a trip without a cover, not a broken one; 500 photos stay quick on a slow phone; all of it works with a keyboard and a screen reader.
 
 ### M18 — Who paid what
@@ -410,6 +410,60 @@ Today a photo can join a memory only while it is uploaded, only photos without a
 - Not in it: photos in a letter, and the demo does not have this part (there is no second person to open it).
 - **The limit:** whoever runs the app can read the letters in the database, as with everything else. The page for writing says so.
 - **Verify:** before the day, the words are in no answer of the server to the partner, not with a changed clock, cookie or address, and not in any of the places above; time zones on both sides of midnight; taking back and opening at the same moment; each way of leaving.
+
+## 3f. Phase 8: undo a mistake, tickets at hand, the best photos, a look back
+
+Chosen by you on 2 January 2027: a bin for 30 days, bookings and tickets, favourite photos, our year. Not built yet. Nothing here needs a new company, a key or money. The demo gets all of it, except the pictures of tickets (see M22).
+
+Order: M21, M22, M23, M24. No part needs another one, so you can stop after any of them. The bin comes first: from then on a mistake can be undone, and what the later parts add is packed with it from the start. The hearts come before the year, because the yearbook chooses its photos by them.
+
+Each part brings its own [migration](https://www.prisma.io/docs/orm/prisma-migrate), which only adds, so nothing existing changes: `BinEntry` and `BinPhoto` for M21; `Booking` and `BookingPicture` for M22; `PhotoHeart` for M23; none for M24. Each part is finished only when its data is also in the download, the backup, the bin, the page for leaving, and [`PRIVACY.md`](PRIVACY.md). Only what lies in the bin stays out of the download. As everywhere, the server takes the book and the person from the session and checks every id that a browser sends ([why](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html)).
+
+### M21 — Bin for 30 days
+Today a wrong "yes" deletes a trip with all its photos, for both of you and for ever. A backup could help, but it brings back the whole book as it was, not one trip.
+- [ ] **21.1** Deleting a trip, a memory, a photo or many photos puts them into the bin. The question before it says so, instead of "This cannot be undone". Right after it, the page offers "Bring it back".
+- [ ] **21.2** `/bin`, from the settings and from that message: what is in it, with small pictures and the days that are left. "Bring back", "Delete for good" and "Empty the bin". Both of you see the same bin and can do all of this. What was deleted together comes back together.
+- [ ] **21.3** What comes back is the same as before: places, plan, packing list, budget, memories with the words and hearts of both, tags, the cover, and the same addresses, so old links work again. Only what the chatbot may use has to be allowed again. If the trip of a photo or a memory is in the bin too, the trip has to come back first, and the app says so.
+- [ ] **21.4** How: what you delete leaves the tables of the book and is packed into one entry ([JSON](https://developer.mozilla.org/en-US/docs/Glossary/JSON)). So no page, search, download or chatbot can show it by mistake. The other way, a mark "deleted" on every row, would need a filter in some 75 places of the code, and one forgotten filter would show a deleted photo. **Tried before writing this down:** a trip with plan, packing list and budget, one with 60 photos, and one with 2,060 photos and 303 memories came back exactly the same. The largest took 0.7 seconds.
+- [ ] **21.5** After 30 days it is gone for good. The server's clock counts: an entry that is too old is never shown, and the daily run deletes it with its files. "Delete for good" does the same at once. Files go the same safe way as today: marked first, so that none is forgotten.
+- [ ] **21.6** Leaving the book: the bin stays with your partner for the rest of its days, but without your name, without your own side of the memories and, if you tick that box, without your photos. If the whole book is deleted, the bin goes with it at once.
+- [ ] **21.7** The bin names nobody: it does not say who deleted something. The log knows, and on purpose no page shows it.
+- [ ] **21.8** A test asks the database itself which tables hang on a trip, a memory or a photo ([foreign keys](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-FK)), and fails if one of them is not packed. So a later part cannot be forgotten.
+- **A promise changes:** `PRIVACY.md` says today "Deleted means deleted. There is no trash folder." From then on it is: 30 days in the bin, or gone at once if one of you says so there. Until then, photos in the bin take up room in the storage.
+- Not in it: places, wishes, and lines of the plan, the packing list and the budget. They are quick to write again and are deleted at once, as today. So are letters and the chat, and that is on purpose: they belong to one person, and nobody should find them in a bin.
+- **Verify:** what is in the bin is in no page, count, search, download, saved trip, trip book or answer of the chatbot, and the normal address of a photo says "not found"; an id of another book brings back and deletes nothing; bringing back and deleting for good at the same moment: one of them wins, and no file is lost or left over; a photo that is still being uploaded while the trip is deleted; the backup has the photos of the bin; each way of leaving.
+
+### M22 — Bookings and tickets
+- [ ] **22.1** `/trips/[tripId]/bookings`, a fourth page next to the days, the packing list and the budget: flights, trains and buses, hotels, entrance tickets, and others. A name and the day, and if you like the times, the end, a booking number, an address and a note. Up to 50 for each trip.
+- [ ] **22.2** They stand in the plan on their day, by the clock, among your own lines. A hotel stands there twice: on the day you check in and on the day you check out. You write everything down once. Times are those on the ticket, as the clock shows there.
+- [ ] **22.3** If you move the dates of a trip, the plan moves along, but the bookings do not: a flight stays on its day. Those outside the trip then stand below the days, so that you notice.
+- [ ] **22.4** Up to 3 pictures of the ticket for each booking: a screenshot or a photo. They are no photos of the trip: not in the gallery, not in the trip book, not in the numbers. One tap shows a picture large and on white, for the scanner. Each time, its address asks for your sign-in, and the browser keeps no copy.
+- [ ] **22.5** They are in the saved trip, so they open without internet. When you save a trip, you choose whether bookings and tickets go along. The pictures are saved in the large size. **Tried before writing this down:** codes as on train tickets and boarding passes ([QR](https://en.wikipedia.org/wiki/QR_code), [Aztec](https://en.wikipedia.org/wiki/Aztec_Code), [PDF417](https://en.wikipedia.org/wiki/PDF417)), as a screenshot and as a photo of paper. A barcode reader could read all 8 from the large picture, but only 5 of 8 from the small one that the saved trip uses for photos.
+- [ ] **22.6** No PDF files. The server makes a new picture out of every upload, so that nothing hidden comes along ([why](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)), and it cannot do that with a PDF. Take a screenshot of the ticket instead: the form says so.
+- [ ] **22.7** A deleted booking goes into the bin, together with its pictures.
+- [ ] **22.8** To do by you, **after the first deploy**: save a trip with a ticket, switch on flight mode, open it, and let another phone scan the code from your screen. Keep the real ticket or the app of the airline as well: this is a second copy, not the only one.
+- **The risk you accept:** with a booking number and a last name, a stranger may see, change or cancel a flight ([how](https://www.techlicious.com/blog/boarding-pass-barcode-qr-code-reveals-personal-data)). The book is private, but the saved trip lies on the phone without a password of its own. So the form says: no passport and no card numbers. And after the trip, take it off the phone.
+- It stays out of the search, the chatbot, the log and the trip book. The download has the bookings and the pictures. The demo has bookings without pictures, so that nobody puts a real ticket into a public page.
+- Not in it: reading a booking from an e-mail or from a picture, reminders, gates and delays. That needs other companies.
+- **Verify:** a ticket of another book is "not found"; saved without bookings, the copy holds no number and no picture of them; a file that is no picture is refused; the codes can still be read after the upload; flights over midnight, a hotel over the end of a trip; two people writing at once lose nothing.
+
+### M23 — Favourite photos
+- [ ] **23.1** Each of you can put a heart on a photo: on its page, or on many at once while you tidy them. You see each other's hearts, as on the wish list.
+- [ ] **23.2** The gallery, of everything or of one trip, can show all photos, those with your heart, or those you both love.
+- [ ] **23.3** The trip book asks the same: all photos, those with a heart, or those you both love. Its limit of 300 then counts only these, so the best of a trip with 500 photos fit into it.
+- [ ] **23.4** Hearts come back from the bin with their photo. They leave the book with the one who gave them. The download says who loves which photo.
+- It stays out of the chatbot and the log.
+- Not in it: marks from 1 to 5, and a program that looks at your photos and picks "the best".
+- **Verify:** nobody can give or take a heart for the other one; the same tap twice is one heart; turning the pages of a filtered gallery leaves nothing out; 5,000 photos stay quick; all of it works with a keyboard and a screen reader.
+
+### M24 — Our year
+- [ ] **24.1** `/years/2026`, from the page with your trips: the trips, the days away, the memories and the photos of that year, month by month. Each day counts for its own year, so a trip over New Year is in both, with its own days. A day in two trips counts once.
+- [ ] **24.2** Only years with something in them are offered. Photos without a date belong to no year, because the app does not guess. The page says how many there are and leads to where you can give them a day.
+- [ ] **24.3** `/years/2026/book`: the year as a book to print, trip after trip, in the same way as the trip book: tick boxes, "Print or save as PDF", and the choice by hearts. Up to 200 memories and 300 photos. If there are more, those with a heart come first, and the page says what did not fit.
+- [ ] **24.4** From 26 December to 31 January, one line on the home page leads there: "Your 2026".
+- [ ] **24.5** The page does not compare the two of you: no "one wrote 40, the other 12", and no counting of moods.
+- Not in it: sharing it with somebody else, music, video.
+- **Verify:** numbers checked by hand, with a trip over New Year, two trips at the same time, a trip without dates, and 29 February; nothing of another book; the largest yearbook prints, and no photo is cut or torn by the end of a page.
 
 ---
 
