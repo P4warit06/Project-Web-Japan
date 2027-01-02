@@ -1,5 +1,5 @@
-// How fast is the app with 600 photos, all the bookings a trip can have, a full wish list and a full letter box? Makes a book of
-// its own in the LOCAL database and storage, measures, and deletes the book again. Start the production build first
+// How fast is the app with 600 photos, many hearts on them, all the bookings a trip can have, a full wish list and a full letter
+// box? Makes a book of its own in the LOCAL database and storage, measures, and deletes the book again. Start the production build first
 // (npm run build, npm start).
 //   npm run load:check                       (server: NEXT_PUBLIC_APP_URL)
 //   npm run load:check -- --keep             (leaves the book, prints its session cookie)
@@ -13,6 +13,7 @@ import sharp from "sharp";
 import { PrismaClient } from "../app/generated/prisma/client";
 import { addTicketFor, listBookingsFor } from "../features/bookings/core";
 import { BOOKING_KINDS, MAX_BOOKINGS, MAX_TICKETS } from "../features/bookings/types";
+import { getTripBookFor } from "../features/book/core";
 import { createMediaFor, listMediaFor } from "../features/media/core";
 import { deleteMarkedFiles } from "../features/media/files";
 import { getTidyFor } from "../features/media/tidy";
@@ -70,6 +71,10 @@ async function makeBook() {
       );
     }
   }
+  // Every second photo has a heart of one of them, every third one of the other: every sixth has both.
+  const photos = await db.mediaAsset.findMany({ where: { coupleSpaceId: book.id }, select: { id: true }, orderBy: { seq: "asc" } });
+  const loved = (every: number, userId: string) => photos.filter((_, n) => n % every === 0).map(({ id }) => ({ mediaId: id, userId }));
+  await db.photoHeart.createMany({ data: [...loved(2, user.id), ...loved(3, other.id)] });
   for (let i = 0; i < MAX_BOOKINGS; i++) {
     const when = { day: new Date(Date.UTC(2026, 3, 1 + Math.floor(i / 4))), startsAt: 540 + i, number: `ABC${i}`, address: "68 Fukakusa Yabunouchicho, Kyoto" };
     const booking = await db.booking.create({ data: { tripId: trips[0], kind: BOOKING_KINDS[i % BOOKING_KINDS.length], title: `Booking ${i + 1}`, ...when } });
@@ -88,7 +93,7 @@ async function makeBook() {
   for (const kind of [{ ...from, ...waits }, { ...to, ...waits }, { ...from, ...opened }, { ...to, ...opened }]) {
     await db.letter.createMany({ data: Array.from({ length: MAX_WAITING }, () => ({ ...letter, ...kind })) });
   }
-  await db.$executeRaw`ANALYZE "MediaAsset", "Letter"`;
+  await db.$executeRaw`ANALYZE "MediaAsset", "PhotoHeart", "Letter"`;
   return { actor, partner, bigTrip: trips[0] };
 }
 
@@ -161,9 +166,13 @@ async function main() {
     for (let page = 1; page < 20; page++) cursor = (await listMediaFor(db, actor, { cursor })).nextCursor!;
     await measure("Gallery, page 20", () => listMediaFor(db, actor, { cursor }));
     await explainPhotoQuery();
+    await measure("Gallery, what both love", () => listMediaFor(db, actor, { hearts: "both" }));
+    await explainPhotoQuery();
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
     await measure("Its photos, to tidy them", () => getTidyFor(db, actor, bigTrip));
+    await measure("The book of that trip", () => getTripBookFor(db, actor, bigTrip));
+    await measure("The book, only photos with a heart", () => getTripBookFor(db, actor, bigTrip, "any"));
     await measure("All bookings it can have", () => listBookingsFor(db, coupleSpaceId, bigTrip));
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("A full letter box", () => listLettersFor(db, actor));
@@ -178,6 +187,7 @@ async function main() {
     await measurePage("Home", "/", cookie);
     await measurePage("Gallery, page 1", "/gallery", cookie);
     await measurePage("Gallery, page 20", `/gallery?cursor=${cursor}`, cookie);
+    await measurePage("Gallery, what both love", "/gallery?hearts=both", cookie);
     await measurePage("Trip with 300 photos", `/trips/${bigTrip}`, cookie);
     await measurePage("Gallery of that trip", `/gallery?trip=${bigTrip}`, cookie);
     await measurePage("Tidying its photos", `/trips/${bigTrip}/photos`, cookie);

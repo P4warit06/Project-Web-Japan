@@ -74,6 +74,15 @@ A table full of small prints. Each has a pencil box in its corner; when it is ti
 - With a keyboard, Enter goes from a photo straight to the buttons, and Escape back to the same photo. Nobody has to walk past 500 photos.
 - What has the focus never hides behind the name of the day or the bar.
 
+## Hearts on photos
+
+A heart on a photo is a small sticker on the print, in the colour of the trip's line and with an edge of paper, so that it shows on a dark photo as well as on a light one. If you both love it, there are two, one half on top of the other. Whose heart it is, words say: on the page of the photo, and for a screen reader in the gallery too.
+
+- Three words above the gallery choose what lies there: all, with your heart, you both love. The trip book asks the same.
+- It is one button everywhere. On a memory and on a photo it has its name beside it. On a wish and at the lower edge while tidying, the heart stands alone.
+- No hearts in the trip book: what you chose is in it, and that says enough.
+- What lies on a photo (a heart, a box to tick, the date) grows with the letters. So with large letters there are fewer photos in a row. Otherwise it would hide them.
+
 ## Bookings and tickets
 
 The bookings of a trip hang together like tickets on a strip: between two of them it is perforated. Each one shows the two ends of the way as stations on the line of the trip, with the day and the time. Beside them stands the booking number, the largest thing there: you read it out at a counter, with a suitcase in the other hand.

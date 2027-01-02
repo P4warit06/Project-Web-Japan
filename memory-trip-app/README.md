@@ -1,6 +1,6 @@
 # Memory Trip
 
-A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year"), keeps letters from one to the other until the day they are for, and helps with the next trip (a wish list for both, a plan for each day, bookings with their tickets, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
+A private web app for one couple to keep trip memories: trips, places, written memories and photos. It finds them again (search, "this day last year", the photos you both love), keeps letters from one to the other until the day they are for, and helps with the next trip (a wish list for both, a plan for each day, bookings with their tickets, a packing list, a budget in yen and baht that knows who owes whom), and it makes a book of a trip, to print or to save as a PDF. A trip can be saved on the phone, to read it without internet. There is a chatbot: a simple program, or a real AI if you switch it on. Thai and English. Built to run inside LINE: sign in with LINE, and write to the bot in a LINE chat.
 
 | Guide | For |
 |---|---|

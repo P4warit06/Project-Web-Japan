@@ -6,6 +6,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 
 - Trips, plans, bookings, places, wishes, memories and photos belong to **both of you**. Both can see, change and delete them.
 - Your **side** of a memory that your partner wrote (your heart and your own words) is seen by both, but only you can change it. It goes with you if you leave.
+- A **heart** on a photo is seen by both, and only the one who gave it can take it back. It goes with that person too.
 - Your chat with the bot, and what you allow the bot to use, belong to **you alone**. The app never shows them to your partner.
 - A **letter** to your partner opens on the day you choose, and not before. Until your partner opens it, the app shows its words to you alone.
 - You can download everything, and you can leave at any time without asking.
@@ -19,6 +20,7 @@ For the two people who use this book. It says what is stored, who can see it, ho
 | Your name in the app and, if you sign in with LINE, your LINE user ID ([what that is](https://developers.line.biz/en/docs/messaging-api/getting-user-ids/)) | Database at [Neon](https://neon.com/security) |
 | Name and LINE user ID of somebody who has entered your invite code and waits for your "yes". Deleted with a "no" or a new code; after 7 days the request no longer counts and goes with the next invite | Database at Neon |
 | Trips, places, tags, memories and who wrote them, and what the other one adds to a memory | Database |
+| Which of you has put a heart on which photo | Database |
 | Plans for your trips: what to do on which day, the packing list and who takes what, the budget, who of you paid for what, and money that one of you gave back | Database |
 | Your bookings: what it is, when, the booking number, the address and a note | Database |
 | Your wish list: the places, who wrote them down, and who of you wants to go there | Database |
@@ -78,7 +80,7 @@ Two things are **left out on purpose**: clearing your chat, and changing what th
 
 *Settings → Your data → Bin.* After a wrong "yes" nothing is lost: the page that opens next has the button "Bring back", and the bin has it for 30 days.
 
-- **In it:** a trip with everything in it, a booking with the pictures of its tickets, a memory with the words and hearts of both (its photos stay in the trip), and photos. What was deleted together comes back together.
+- **In it:** a trip with everything in it, a booking with the pictures of its tickets, a memory with the words and hearts of both (its photos stay in the trip), and photos with the hearts on them. What was deleted together comes back together.
 - **Not in it:** a place, a wish, a line of the plan, the packing list or the budget, a single picture of a ticket, your chat, and letters. They are gone at once. Chat and letters belong to one of you alone, and nobody should find them in a bin.
 - **It comes back just as it was**, at the same address. Only one thing does not: what the chatbot may use. Everybody allows that again for themselves.
 - Both of you see the same bin, and both can bring things back or delete them for good. It does not say who deleted something.
@@ -124,7 +126,7 @@ Two things are **left out on purpose**: clearing your chat, and changing what th
 
 - `photos`: all photos as the app keeps them, one folder for each trip. A name begins with the date and time at which the photo was added ([UTC](https://en.wikipedia.org/wiki/Coordinated_Universal_Time)). The app makes large photos smaller when you add them (at most 2048 pixels on the long side), so keep your originals too
 - `tickets`, if there are any: the pictures of your tickets, one folder for each trip
-- `memories.txt`: trips, plans, places, memories and the wish list, to read
+- `memories.txt`: trips, plans, places, memories, the wish list, and who of you loves which photo, to read
 - `bookings.txt`, if there are any: your bookings with their numbers. They are not in `memories.txt`, so you can give that one and the photos to somebody else
 - `letters.txt`, if there are any: the letters you wrote, and those you have opened
 - `data.json`: the same for computer programs, and **your own** chat and bot settings
@@ -141,7 +143,7 @@ What lies in the bin is not in it: bring it back first if you want it. Your part
 
 *Settings → Your data → Leave or delete the book.* You do not need anyone's permission.
 
-- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on the wish list, the letters you have opened, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on. All of this is taken out of the bin too.
+- **Deleted at once:** your account, the link to your LINE account, your chat, what the bot may use, open invites to the book, your side of the memories your partner wrote, your hearts on photos and on the wish list, the letters you have opened, those you wrote that your partner has not opened yet, and in the budgets who paid for what and the money given back. So nobody who joins the book later owes anything for a trip they were not on. All of this is taken out of the bin too.
 - **Stays with your partner:** all trips, plans, bookings, places, wishes, memories and photos, and the bin for the rest of its days. The memories and wishes you wrote then have no name, and the packing list no longer says what was yours to take. The lines of the budgets stay, without names, and so do the letters of yours that your partner has opened. A letter to you that you have not opened stays with the one who wrote it. It never opens, also not for somebody who joins the book later. If you want, the photos and the pictures of tickets that you added are deleted too: at once and for good, also those in the bin.
 - If you are the only person in the book, the **whole book** is deleted.
 

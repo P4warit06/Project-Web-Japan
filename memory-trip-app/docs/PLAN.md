@@ -448,10 +448,10 @@ Today a wrong "yes" deletes a trip with all its photos, for both of you and for 
 - **Verify:** a ticket of another book is "not found"; saved without bookings, the copy holds no number and no picture of them; a file that is no picture is refused; the codes can still be read after the upload; flights over midnight, a hotel over the end of a trip; two people writing at once lose nothing.
 
 ### M23 — Favourite photos
-- [ ] **23.1** Each of you can put a heart on a photo: on its page, or on many at once while you tidy them. You see each other's hearts, as on the wish list.
-- [ ] **23.2** The gallery, of everything or of one trip, can show all photos, those with your heart, or those you both love.
-- [ ] **23.3** The trip book asks the same: all photos, those with a heart, or those you both love. Its limit of 300 then counts only these, so the best of a trip with 500 photos fit into it.
-- [ ] **23.4** Hearts come back from the bin with their photo. They leave the book with the one who gave them. The download says who loves which photo.
+- [x] **23.1** Each of you can put a heart on a photo: on its page, or on many at once while you tidy them. You see each other's hearts, as on the wish list.
+- [x] **23.2** The gallery, of everything or of one trip, can show all photos, those with your heart, or those you both love.
+- [x] **23.3** The trip book asks the same: all photos, those with a heart, or those you both love. Its limit of 300 then counts only these, so the best of a trip with 500 photos fit into it.
+- [x] **23.4** Hearts come back from the bin with their photo. They leave the book with the one who gave them. The download says who loves which photo.
 - It stays out of the chatbot and the log.
 - Not in it: marks from 1 to 5, and a program that looks at your photos and picks "the best".
 - **Verify:** nobody can give or take a heart for the other one; the same tap twice is one heart; turning the pages of a filtered gallery leaves nothing out; 5,000 photos stay quick; all of it works with a keyboard and a screen reader.
