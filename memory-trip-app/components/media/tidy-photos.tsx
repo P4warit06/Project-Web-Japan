@@ -6,12 +6,15 @@ import type { BinEntryDTO } from "@/features/bin/types";
 import { byDay } from "@/features/media/taken-at";
 import { MAX_PHOTOS_AT_ONCE, type TidyMemory, type TidyPhoto } from "@/features/media/types";
 import type { TripHead } from "@/features/trips/types";
+import { tryTranslate } from "@/lib/i18n";
 import { BringBack, type BringBackAction } from "@/components/bin/bring-back";
 import { binName, countLabel, formatDay, lineStyle } from "@/components/format";
 import { useLocale, useT } from "@/components/i18n/locale-provider";
 import { buttonClass } from "@/components/ui/button";
+import { HeartButton, useHeart } from "@/components/ui/heart-button";
 import { CloseIcon } from "@/components/ui/icons";
-import { useRefocus, useSave } from "@/components/ui/use-save";
+import { useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
+import { HeartMark } from "./heart-mark";
 import { DaySheet, DeleteSheet, MemorySheet, type TidyActions, type Whereabouts } from "./tidy-sheets";
 
 const QUESTIONS = ["memory", "day", "delete"] as const;
@@ -79,7 +82,7 @@ export function TidyPhotos({
     if (e.key !== "Enter" || !isBox(e.target)) return;
     e.preventDefault();
     lastBox.current = e.target;
-    bar.current?.querySelector<HTMLElement>("[data-question]")?.focus();
+    bar.current?.querySelector<HTMLElement>("[data-first] button")?.focus();
   };
   const toPhotos = (options?: FocusOptions) =>
     (lastBox.current?.isConnected ? lastBox.current : grid.current?.querySelector("input"))?.focus(options);
@@ -105,9 +108,10 @@ export function TidyPhotos({
   const days = useMemo(() => byDay(photos), [photos]);
   const titles = useMemo(() => new Map(memories.map(({ id, title }) => [id, title])), [memories]);
   const numbers = useMemo(() => new Map(photos.map(({ id }, i) => [id, i + 1])), [photos]);
-  const altOf = ({ id, memoryId }: TidyPhoto) => {
-    const alt = t("media.alt", { title: trip.title, n: numbers.get(id)! });
-    return memoryId ? t("tidy.inMemory", { photo: alt, memory: titles.get(memoryId) ?? "" }) : alt;
+  const altOf = ({ id, memoryId, loved }: TidyPhoto) => {
+    let photo = t("media.alt", { title: trip.title, n: numbers.get(id)! });
+    if (memoryId) photo = t("tidy.inMemory", { photo, memory: titles.get(memoryId) ?? "" });
+    return loved ? t("hearts.altYours", { photo }) : photo;
   };
 
   return (
@@ -137,6 +141,7 @@ export function TidyPhotos({
                     src={photo.thumbUrl}
                     alt={altOf(photo)}
                     inMemory={photo.memoryId !== null}
+                    loved={photo.loved}
                     eager={numbers.get(photo.id)! <= FIRST_ROWS}
                     ticked={ticked.has(photo.id)}
                     onTick={tick}
@@ -157,28 +162,7 @@ export function TidyPhotos({
           className="sticky bottom-[calc(var(--tab-h)+env(safe-area-inset-bottom))] z-10 -mx-4 border-t border-rule bg-paper px-4 py-2 md:mx-0 md:px-0 lg:bottom-0"
         >
           {chosen.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <button type="button" className="btn btn-ghost -ml-2 !gap-1.5 text-ink" onClick={closeBar}>
-                <CloseIcon className="h-5 w-5" />
-                <span className="tabular-nums">{count}</span>
-                <span className="text-accent max-sm:sr-only">{t("tidy.clear")}</span>
-              </button>
-              <div className="flex flex-wrap gap-1.5">
-                {QUESTIONS.map((own) => (
-                  <button
-                    key={own}
-                    type="button"
-                    data-question
-                    aria-haspopup="dialog"
-                    className={buttonClass(own === "delete" ? "quiet-danger" : "secondary", "min-w-11 !px-2.5 sm:!px-4")}
-                    onClick={() => setQuestion(own)}
-                  >
-                    {t(own === "delete" ? "common.delete" : `tidy.${own}`)}
-                  </button>
-                ))}
-              </div>
-              {chosen.length === MAX_PHOTOS_AT_ONCE && <p className="w-full text-[0.9375rem]">{t("tidy.most", { max: MAX_PHOTOS_AT_ONCE })}</p>}
-            </div>
+            <WithTicked photos={chosen} count={count} setHearts={actions.setHearts} onAsk={setQuestion} onClear={closeBar} />
           ) : (
             <div className="flex min-h-11 items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -214,6 +198,58 @@ export function TidyPhotos({
         <DaySheet {...sheet("day")} today={today} action={actions.setDay} />
         <DeleteSheet {...sheet("delete")} action={actions.remove} />
       </div>
+    </div>
+  );
+}
+
+/** What can be done with the ticked photos. A heart asks nothing and keeps the ticks: the next tap takes it back. */
+function WithTicked({
+  photos,
+  count,
+  setHearts,
+  onAsk,
+  onClear,
+}: {
+  photos: TidyPhoto[];
+  /** How many there are, in words. */
+  count: string;
+  setHearts: SaveAction;
+  onAsk: (question: Question) => void;
+  onClear: () => void;
+}) {
+  const t = useT();
+  const heart = useHeart(setHearts, photos.every((photo) => photo.loved));
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button type="button" className="btn btn-ghost mr-auto -ml-2 !gap-1.5 text-ink" onClick={onClear}>
+        <CloseIcon className="h-5 w-5" />
+        {/* On a phone only the number, so that everything stands in one row. */}
+        <span aria-hidden="true" className="tabular-nums sm:hidden">
+          {photos.length}
+        </span>
+        <span className="tabular-nums max-sm:sr-only">{count}</span>
+        <span className="text-accent max-sm:sr-only">{t("tidy.clear")}</span>
+      </button>
+      <div data-first>
+        <HeartButton heart={heart} name="photo" ids={photos.map(({ id }) => id)} label={t("hearts.yours")} iconOnly />
+      </div>
+      {QUESTIONS.map((question) => (
+        <button
+          key={question}
+          type="button"
+          aria-haspopup="dialog"
+          className={buttonClass(question === "delete" ? "quiet-danger" : "secondary", "min-w-11 !px-2.5 sm:!px-4")}
+          onClick={() => onAsk(question)}
+        >
+          {t(question === "delete" ? "common.delete" : `tidy.${question}`)}
+        </button>
+      ))}
+      {photos.length === MAX_PHOTOS_AT_ONCE && <p className="w-full text-[0.9375rem]">{t("tidy.most", { max: MAX_PHOTOS_AT_ONCE })}</p>}
+      {heart.error && (
+        <p role="alert" className="w-full font-medium text-danger">
+          {tryTranslate(t, heart.error)}
+        </p>
+      )}
     </div>
   );
 }
@@ -260,7 +296,7 @@ function Day({
           {t(allTicked ? "media.day.tickNone" : "media.day.tickAll")}
         </button>
       </div>
-      <ul className="tick-grid gap-1.5 pt-0.5 [--most:4] sm:gap-2 sm:[--most:6]">{children}</ul>
+      <ul className="photo-grid gap-1.5 pt-0.5 [--most:4] sm:gap-2 sm:[--most:6]">{children}</ul>
     </section>
   );
 }
@@ -271,6 +307,7 @@ const Tile = memo(function Tile({
   src,
   alt,
   inMemory,
+  loved,
   eager,
   ticked,
   onTick,
@@ -279,6 +316,7 @@ const Tile = memo(function Tile({
   src: string;
   alt: string;
   inMemory: boolean;
+  loved: boolean;
   eager: boolean;
   ticked: boolean;
   onTick: (ids: string[], on: boolean) => void;
@@ -292,6 +330,7 @@ const Tile = memo(function Tile({
         <span className="absolute top-0 left-0 flex bg-inherit p-1">
           <input type="checkbox" value={id} checked={ticked} onChange={(e) => onTick([id], e.target.checked)} className="h-5 w-5 outline-none" />
         </span>
+        {loved && <HeartMark className="absolute top-1.5 right-1.5" />}
         {inMemory && <Ring className="absolute right-2 bottom-2" />}
       </label>
     </li>

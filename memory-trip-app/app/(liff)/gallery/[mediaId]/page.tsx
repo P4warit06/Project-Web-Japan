@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteMediaAction, setPhotoDayAction, setTripCoverAction } from "@/features/media/actions";
+import { requireMember } from "@/features/auth/dal";
+import { deleteMediaAction, setPhotoDayAction, setPhotoHeartsAction, setTripCoverAction } from "@/features/media/actions";
 import { getMedia } from "@/features/media/service";
 import { getTrip } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
@@ -10,6 +11,7 @@ import { formatDate, lineStyle } from "@/components/format";
 import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
 import { PhotoDayForm } from "@/components/media/photo-day-form";
+import { PhotoHeart } from "@/components/media/photo-heart";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PhotoPage({ params }: Props) {
   const { mediaId } = await params;
-  const [{ t, locale }, media, today] = await Promise.all([getT(), getMedia(mediaId), getToday()]);
+  const [{ t, locale }, user, media, today] = await Promise.all([getT(), requireMember(), getMedia(mediaId), getToday()]);
   if (!media) notFound();
   // Is this photo the trip's current cover? (only the cover's thumbnail URL is exposed)
   const trip = await getTrip(media.tripId);
@@ -51,6 +53,7 @@ export default async function PhotoPage({ params }: Props) {
         </div>
       </div>
 
+      <PhotoHeart photo={media} me={user.id} action={setPhotoHeartsAction} />
       <PhotoDayForm id={media.id} takenAt={media.takenAt} today={today} action={setPhotoDayAction} />
       <p className="mt-1 text-[0.9375rem] text-soft">
         {t("media.addedOn", { date: formatDate(media.createdAt, locale) })}

@@ -74,6 +74,7 @@ async function fillTrip() {
   await db.place.update({ where: { id: s.a.place.id }, data: { latitude: 35.6762, longitude: -139.65031234567891, note: "n" } });
   await db.memoryEntry.update({ where: { id: memory }, data: { authorId: alex.userId, mood: "happy" } });
   await db.memorySide.create({ data: { memoryEntryId: memory, userId: sam.userId, heart: true, content: "ฉันก็อยู่ตรงนั้น" } });
+  await db.photoHeart.createMany({ data: ([[0, alex], [0, sam], [2, sam]] as const).map(([i, { userId }]) => ({ mediaId: photos[i], userId })) });
   await db.planItem.createMany({ data: [{ tripId: trip, title: "p", placeId: s.a.place.id, day: new Date("2026-03-02"), startsAt: 570 }, { tripId: trip, title: "idea" }] });
   await db.packingItem.create({ data: { tripId: trip, name: "socks", carrierId: sam.userId, packed: true } });
   await db.budgetItem.create({ data: { tripId: trip, name: "b", category: "food", currency: "JPY", planned: 100, spent: 120, paidById: alex.userId, paidForId: sam.userId } });
@@ -291,9 +292,9 @@ describe("everything else in the app", () => {
   /** What the pages, the search, the chatbot, the saved trip, the trip book and the download read. */
   async function everywhere(tripId: string) {
     const book = alex.coupleSpaceId;
-    const one = await Promise.all([getTripFor(db, book, tripId), readTripToSaveFor(db, book, tripId), getTripBookFor(db, book, tripId), getPlanFor(db, book, tripId), getBudgetFor(db, book, tripId), getPackingListFor(db, book, tripId), getTidyFor(db, book, tripId)]);
+    const one = await Promise.all([getTripFor(db, book, tripId), readTripToSaveFor(db, book, tripId), getTripBookFor(db, alex, tripId), getPlanFor(db, book, tripId), getBudgetFor(db, book, tripId), getPackingListFor(db, book, tripId), getTidyFor(db, alex, tripId)]);
     const all = await Promise.all([
-      listTripsFor(db, book), listMemoriesFor(db, book), listPlacesFor(db, book), listMediaFor(db, book), listTagsFor(db, book), getDashboardFor(db, book, "2026-03-02"),
+      listTripsFor(db, book), listMemoriesFor(db, book), listPlacesFor(db, book), listMediaFor(db, alex), listTagsFor(db, book), getDashboardFor(db, book, "2026-03-02"),
       searchFor(db, book, readSearch({ q: "Nara" })), searchFor(db, book, readSearch({ tag: "deer" })), readBookFor(db, alex), blocksFor(db, book), memoryNotesFor(db, alex), chatbotMemoriesFor(db, alex),
     ]);
     return { one, all };
@@ -315,7 +316,7 @@ describe("everything else in the app", () => {
     await deleteMemoryFor(db, alex, written.id);
     expect(await getMemoryFor(db, alex.coupleSpaceId, written.id)).toBeNull();
     await deletePhotosFor(db, alex, { tripId: "nara", ids: photos });
-    expect((await listMediaFor(db, alex.coupleSpaceId)).items).toEqual(before.all[3].items);
+    expect((await listMediaFor(db, alex)).items).toEqual(before.all[3].items);
     await deleteTripFor(db, alex, "nara");
     expect(await entries()).toHaveLength(3);
     expect(await everywhere("nara")).toEqual(before);
@@ -429,7 +430,7 @@ describe("two people at the same moment", () => {
     expect(await atOnce(() => bringBackFor(db, alex, back), () => deleteForGoodFor(db, sam, back))).toEqual([null, false]);
     expect(await atOnce(() => deleteForGoodFor(db, sam, gone), () => bringBackFor(db, alex, gone))).toEqual([true, "notFound"]);
     await deleteMarkedFiles(db, storage);
-    expect((await listMediaFor(db, alex.coupleSpaceId)).items).toMatchObject([{ id: saved }]);
+    expect((await listMediaFor(db, alex)).items).toMatchObject([{ id: saved }]);
     expect(await readMediaFileFor(db, storage, alex.coupleSpaceId, saved, "full")).not.toBeNull();
     expect([await db.binEntry.count(), await db.binPhoto.count(), (await storage.files()).length]).toEqual([0, 0, 2]);
   });

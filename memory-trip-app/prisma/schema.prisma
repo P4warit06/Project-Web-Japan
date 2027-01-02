@@ -13,35 +13,37 @@ datasource db {
 }
 
 model User {
-  id             String         @id @default(cuid())
+  id             String          @id @default(cuid())
   // Set when the user logs in through LINE (M7). Null for local/mock users.
-  lineUserId     String?        @unique
+  lineUserId     String?         @unique
   displayName    String
   avatarUrl      String?
   // Every session token carries this number. Signing out adds one, so a copied cookie stops working.
-  sessionVersion Int            @default(0)
+  sessionVersion Int             @default(0)
   // When this person was told that messages go to an AI company. Null again as soon as the simple program
   // has answered: before the next message goes there, the bot in LINE has to tell them once more.
   aiNoticeAt     DateTime?
-  createdAt      DateTime       @default(now())
+  createdAt      DateTime        @default(now())
   memberships    CoupleMember[]
   chats          ChatSession[]
   photos         MediaAsset[]
   aiMemories     AiMemory[]
   auditLogs      AuditLog[]
   packing        PackingItem[]
-  paid           BudgetItem[]   @relation("PaidBy")
-  paidForThem    BudgetItem[]   @relation("PaidFor")
+  paid           BudgetItem[]    @relation("PaidBy")
+  paidForThem    BudgetItem[]    @relation("PaidFor")
   paybacks       Payback[]
   memories       MemoryEntry[]
   memorySides    MemorySide[]
   wishes         Wish[]
   wishHearts     WishHeart[]
-  lettersFrom    Letter[]       @relation("LettersFrom")
-  lettersTo      Letter[]       @relation("LettersTo")
+  lettersFrom    Letter[]        @relation("LettersFrom")
+  lettersTo      Letter[]        @relation("LettersTo")
   photosInBin    BinPhoto[]
   tickets        Ticket[]
   ticketsInBin   BinTicket[]
+  photoHearts    PhotoHeart[]
+  heartsInBin    BinPhotoHeart[]
 }
 
 model CoupleSpace {
@@ -387,12 +389,26 @@ model MediaAsset {
   memory        MemoryEntry? @relation(fields: [memoryEntryId], references: [id], onDelete: SetNull)
   uploadedBy    User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
   coverFor      Trip[]       @relation("TripCover")
+  hearts        PhotoHeart[]
 
   // The order of the gallery and of a trip, read from the end: the newest first, those without a date before them.
   @@index([coupleSpaceId, takenAt, createdAt, id])
   @@index([tripId, takenAt, createdAt, id])
   @@index([memoryEntryId])
   @@index([uploadedById])
+}
+
+// ---- Favourite photos (M23) ----
+
+// "I love this photo." It belongs to that person alone and leaves the book with them, like the heart on a wish.
+model PhotoHeart {
+  mediaId String
+  userId  String
+  media   MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  user    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, userId])
+  @@index([userId])
 }
 
 // ---- The bin (M21) ----
@@ -430,7 +446,7 @@ model BinEntry {
 // stay where they are. The database refuses to delete an entry (or a book) that still has photos here, so nobody can
 // forget to mark their files first (deleteRowsWithFiles).
 model BinPhoto {
-  id            String    @id
+  id            String          @id
   entryId       String
   seq           Int
   coupleSpaceId String
@@ -446,14 +462,26 @@ model BinPhoto {
   height        Int
   takenAt       DateTime?
   createdAt     DateTime
-  entry         BinEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
-  uploadedBy    User?     @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  entry         BinEntry        @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  uploadedBy    User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  hearts        BinPhotoHeart[]
 
   @@index([entryId])
   @@index([uploadedById])
 }
 
-// The same for the picture of a ticket.
+// A heart on a photo in the bin. It comes back with the photo, unless whoever gave it has left the book.
+model BinPhotoHeart {
+  mediaId String
+  userId  String
+  photo   BinPhoto @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([mediaId, userId])
+  @@index([userId])
+}
+
+// The picture of a ticket in the bin, in the same way as a photo.
 model BinTicket {
   id            String   @id
   entryId       String

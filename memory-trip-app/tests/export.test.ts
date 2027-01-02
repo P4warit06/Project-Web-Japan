@@ -80,11 +80,11 @@ describe("what is in the ZIP", () => {
       places: [{ name: "Place A", address: null, note: null, latitude: null, longitude: null }],
       plan: [], bookings: [], packing: [], budget: { bahtPer100Yen: null, items: [], paybacks: [] },
       memories: [{ title: "Memory A", content: "text", happenedAt: "2026-03-01T10:00", mood: null, tags: ["food"], writtenBy: null, sides: [], photos: [photos[0]] }],
-      photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48 })),
+      photos: photos.map((file, i) => ({ file, takenAt: i === 0 ? "2026-03-01" : null, addedAt: stored[i].createdAt.toISOString(), width: 64, height: 48, lovedBy: [] })),
     }]);
     expect(data.wishes).toEqual([]);
     const text = files.get("memories.txt")!.toString();
-    expect(text).not.toContain("Wish list"); // no heading without anything below it
+    for (const heading of ["Wish list", "Photos with a heart"]) expect(text).not.toContain(heading); // not without anything below it
     for (const part of ["Kyoto / Nara", "Place A", "Memory A", "food", photos[0]]) expect(text).toContain(part);
   });
 
@@ -154,6 +154,16 @@ describe("what is in the ZIP", () => {
     const text = files.get("memories.txt")!.toString();
     expect(text).toMatch(/={40}\nWish list\n\n- Teshima, Kagawa, book before ❤ User A, Sam\n- Arita\n- Nara ❤ User A\n$/);
     expect(text).not.toContain("Not ours");
+  });
+
+  it("says who loves which photo", async () => {
+    const photos = [await upload(), await upload(), await upload()];
+    await db.photoHeart.createMany({ data: [{ mediaId: photos[0].id, userId: partner.id }, ...[user!.id, partner.id].map((userId) => ({ mediaId: photos[2].id, userId }))] });
+    const files = openZip(await bytes());
+    const [trip] = JSON.parse(files.get("data.json")!.toString()).trips;
+    expect(trip.photos.map((photo: { lovedBy: string[] }) => photo.lovedBy)).toEqual([["Sam"], [], ["User A", "Sam"]]);
+    const [first, , third] = trip.photos.map((photo: { file: string }) => photo.file);
+    expect(files.get("memories.txt")!.toString()).toContain(`\n\nPhotos with a heart\n- ${first} ❤ Sam\n- ${third} ❤ User A, Sam\n`);
   });
 
   it("holds the bookings in a file of their own, and the pictures of their tickets as they are stored", async () => {

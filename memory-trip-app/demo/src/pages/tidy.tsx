@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { readShow, TidyView } from "@/components/media/tidy-view";
-import { bringBackAction, deletePhotosAction, putIntoMemoryAction, setPhotoDayAction, writeMemoryWithAction } from "../actions";
+import { bringBackAction, deletePhotosAction, putIntoMemoryAction, setPhotoDayAction, setPhotoHeartsAction, writeMemoryWithAction } from "../actions";
 import { getTidy, getTrip } from "../data";
 import { useLocation } from "../router";
 import { NotFound, today, useTitle, useView } from "../view";
@@ -22,6 +22,7 @@ export function TidyPage({ tripId }: { tripId: string }) {
         putInto: putIntoMemoryAction,
         writeMemory: writeMemoryWithAction,
         setDay: setPhotoDayAction,
+        setHearts: setPhotoHeartsAction,
         remove: deletePhotosAction,
         bringBack: bringBackAction,
       }}

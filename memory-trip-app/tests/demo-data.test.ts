@@ -10,6 +10,7 @@ import * as d from "../demo/src/data";
 import { createSeed } from "../demo/src/seed";
 import { matchRoute, parseHash } from "../demo/src/router";
 import { parseForm } from "@/features/common/form";
+import type { Hearts } from "@/features/media/types";
 import { addDays, arrangePlan } from "@/features/plan/days";
 import { MAX_PLAN_ITEMS, type PlanItemInput } from "@/features/plan/types";
 import { readSearch } from "@/features/search/schema";
@@ -38,6 +39,7 @@ describe("sample data", () => {
     for (const line of [...s.packing, ...s.budget, ...s.bookings]) expect(tripIds.has(line.tripId)).toBe(true);
     const people = new Set([null, ...d.DEMO_PEOPLE.map((person) => person.id)]);
     expect(s.packing.every((item) => people.has(item.carrierId))).toBe(true);
+    expect(s.media.every((m) => m.lovedBy.every((by) => people.has(by)))).toBe(true);
     for (const t of s.trips) {
       if (t.coverMediaId) expect(s.media.some((m) => m.id === t.coverMediaId && m.tripId === t.id)).toBe(true);
     }
@@ -401,7 +403,7 @@ describe("two sides of a memory", () => {
 
 describe("the day of a photo", () => {
   const added = (s: d.DemoState, id: string, memoryId: string | null, takenAt: string | null) =>
-    d.addMedia(s, { id, tripId: "kyoto", memoryId, width: 4, height: 3, takenAt, createdAt: "2026-06-01T10:00:00.000Z", thumbUrl: "data:image/jpeg;base64,AA==", fullUrl: "data:image/jpeg;base64,AA==" })!;
+    d.addMedia(s, { id, tripId: "kyoto", memoryId, width: 4, height: 3, takenAt, lovedBy: [], createdAt: "2026-06-01T10:00:00.000Z", thumbUrl: "data:image/jpeg;base64,AA==", fullUrl: "data:image/jpeg;base64,AA==" })!;
   const taken = (s: d.DemoState, id: string) => s.media.find((m) => m.id === id)?.takenAt;
 
   it("comes from the photo, or else from its memory", () => {
@@ -421,6 +423,39 @@ describe("the day of a photo", () => {
   it("puts photos in order: newest day first on the trip page, those without a day before them", () => {
     const s = added(added(createSeed(), "x", null, null), "y", null, "2027-01-01T09:15:00.000Z");
     expect(d.getTrip(s, "kyoto")!.media.slice(0, 2).map((m) => m.id)).toEqual(["x", "y"]);
+  });
+});
+
+describe("hearts on photos", () => {
+  const s = createSeed();
+  const names = (state: d.DemoState, id: string) => d.getMedia(state, id)!.hearts.map((person) => person.name);
+
+  it("are given and taken for oneself, on many photos at once", () => {
+    expect([names(s, "m-kyoto-2"), names(s, "m-kyoto-3")]).toEqual([[], ["Sam"]]);
+    const on = d.setPhotoHearts(s, ["m-kyoto-2", "m-kyoto-3", "gone"], true)!;
+    expect([names(on, "m-kyoto-2"), names(on, "m-kyoto-3"), names(on, "m-osaka-2")]).toEqual([["Alex"], ["Alex", "Sam"], []]);
+    expect(d.setPhotoHearts(on, ["m-kyoto-3"], true)).toEqual(on); // the same tap twice
+    expect(names(d.setPhotoHearts(on, ["m-kyoto-2", "m-kyoto-3"], false)!, "m-kyoto-3")).toEqual(["Sam"]);
+    expect(d.setPhotoHearts(s, ["gone"], true)).toBeNull();
+  });
+
+  it("choose what the gallery, the page for tidying and the book show", () => {
+    const some = (hearts?: Hearts, tripId?: string) => d.listMedia(s, tripId, hearts).map((m) => m.id);
+    const [mine, sams, both] = [some("mine"), d.listMedia(s, undefined, "any").filter((m) => m.hearts.some((p) => p.id === "sam")).map((m) => m.id), some("both")];
+    expect(both).toEqual(mine.filter((id) => sams.includes(id)));
+    expect(new Set([...mine, ...sams])).toEqual(new Set(some("any")));
+    expect([some("any").length, both.length, mine.length].every((n) => n > 0 && n < s.media.length)).toBe(true);
+    expect(some("both", "kyoto")).toEqual(["m-kyoto-6", "m-kyoto-1"]);
+    expect(d.getTidy(s, "kyoto").photos.filter((m) => m.loved).map((m) => m.id)).toEqual(some("mine", "kyoto"));
+    const inBook = (hearts?: Hearts) => d.getTripBook(d.setCover(s, "kyoto", "m-kyoto-2")!, "kyoto", hearts)!;
+    expect([inBook().photoCount, inBook("any").photoCount, inBook("both").photoCount]).toEqual([5, 4, 2]);
+    expect(inBook("both").cover!.photos[0].id).toBe("m-kyoto-2");
+  });
+
+  it("come back with their photo from the bin", () => {
+    const without = bin.deleteTrip(s, "kyoto", stamp("x"))!;
+    expect(d.getMedia(without, "m-kyoto-1")).toBeNull();
+    expect(names(bin.bringBack(without, "x", NOW) as d.DemoState, "m-kyoto-1")).toEqual(["Alex", "Sam"]);
   });
 });
 
@@ -585,6 +620,7 @@ describe("loading saved data", () => {
     expect(d.parseState({ ...createSeed(), version: 1 })).toBeNull(); // old generated-art data starts again
     expect(d.parseState({ ...createSeed(), trips: "nope" })).toBeNull();
     for (const wishes of [undefined, "nope", [null], [{ id: "w", name: "x" }]]) expect(d.parseState({ ...createSeed(), wishes })).toBeNull();
+    expect(d.parseState({ ...createSeed(), media: [{ ...createSeed().media[0], lovedBy: undefined }] })).toBeNull();
   });
 
   it("looks at what is in the bin just as closely", () => {
@@ -598,10 +634,14 @@ describe("loading saved data", () => {
     expect(d.parseState({ ...createSeed(), bin: undefined })).toBeNull();
   });
 
-  it("keeps what was written before there were a bin and bookings, without any", () => {
-    const { bin: inBin, bookings, ...rest } = createSeed();
+  it("keeps what was written before there were a bin, bookings and hearts on photos, without any", () => {
+    const { bin: inBin, bookings, media, ...rest } = createSeed();
     expect([inBin.length, bookings.length > 0]).toEqual([0, true]);
-    expect(d.parseState(JSON.parse(JSON.stringify({ ...rest, version: 5 })))).toEqual({ ...rest, version: d.STATE_VERSION, bin: [], bookings: [] });
+    const old = media.map(({ lovedBy, ...m }) => (lovedBy.length > 9 ? { ...m, lovedBy } : m));
+    expect(old.some((m) => "lovedBy" in m)).toBe(false);
+    const now = d.parseState(JSON.parse(JSON.stringify({ ...rest, media: old, version: 5 })));
+    expect(now).toEqual({ ...rest, media: media.map((m) => ({ ...m, lovedBy: [] })), version: d.STATE_VERSION, bin: [], bookings: [] });
+    expect(d.parseState({ ...rest, version: 5 })).toBeNull();
   });
 
   it("keeps what was written before there was a planner, with an empty one", () => {

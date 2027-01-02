@@ -56,10 +56,10 @@ describe("the page", () => {
     const undated = await photo({ memoryId: s.a.memory.id });
     await photo({ tripId: other.tripId });
     await photo({ who: s.b });
-    const view = (only?: "loose" | "undated") => getTidyFor(db, s.a.space.id, s.a.trip.id, { only });
+    const view = (only?: "loose" | "undated") => getTidyFor(db, actor(), s.a.trip.id, { only });
     const all = await view();
     expect(all.photos.map((p) => p.id)).toEqual([undated, loose]); // as in the gallery: without a date first
-    expect(all.photos[1]).toEqual({ id: loose, memoryId: null, takenAt: "2026-03-01T10:00:00.000Z", thumbUrl: `/api/media/${loose}?size=thumb` });
+    expect(all.photos[1]).toEqual({ id: loose, memoryId: null, takenAt: "2026-03-01T10:00:00.000Z", thumbUrl: `/api/media/${loose}?size=thumb`, loved: false });
     expect(all).toMatchObject({ nextCursor: null, counts: { all: 2, loose: 1, undated: 1 }, memories: [{ id: s.a.memory.id, title: "Memory A" }] });
     expect((await view("loose")).photos.map((p) => p.id)).toEqual([loose]);
     expect((await view("undated")).photos.map((p) => p.id)).toEqual([undated]);
@@ -67,7 +67,7 @@ describe("the page", () => {
 
   it("SECURITY: shows nothing of another book", async () => {
     await photo({ who: s.b, memoryId: s.b.memory.id });
-    expect(await getTidyFor(db, s.a.space.id, s.b.trip.id)).toEqual({ photos: [], nextCursor: null, counts: { all: 0, loose: 0, undated: 0 }, memories: [] });
+    expect(await getTidyFor(db, actor(), s.b.trip.id)).toEqual({ photos: [], nextCursor: null, counts: { all: 0, loose: 0, undated: 0 }, memories: [] });
   });
 
   it("goes on after the first 500", async () => {
@@ -75,9 +75,9 @@ describe("the page", () => {
       coupleSpaceId: s.a.space.id, tripId: s.a.trip.id, storageKey: `many${i}`, thumbnailKey: `many${i}-t`, mimeType: "image/webp", sizeBytes: 1, width: 4, height: 3,
     });
     await db.mediaAsset.createMany({ data: Array.from({ length: TIDY_PAGE_SIZE + 3 }, (_, i) => row(i)) });
-    const first = await getTidyFor(db, s.a.space.id, s.a.trip.id, { only: "loose" });
+    const first = await getTidyFor(db, actor(), s.a.trip.id, { only: "loose" });
     expect(first.photos).toHaveLength(TIDY_PAGE_SIZE);
-    const rest = await getTidyFor(db, s.a.space.id, s.a.trip.id, { only: "loose", cursor: first.nextCursor! });
+    const rest = await getTidyFor(db, actor(), s.a.trip.id, { only: "loose", cursor: first.nextCursor! });
     expect(rest).toMatchObject({ nextCursor: null, counts: { all: TIDY_PAGE_SIZE + 3 } });
     expect(new Set([...first.photos, ...rest.photos].map((p) => p.id)).size).toBe(TIDY_PAGE_SIZE + 3);
   });

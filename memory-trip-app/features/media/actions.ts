@@ -8,8 +8,8 @@ import { idField, parseForm } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
 import { db } from "@/lib/db";
 import { safeReturnTo } from "@/lib/security/origin";
-import { deleteMediaFor, setPhotoDayFor, setTripCoverFor } from "./core";
-import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema } from "./schema";
+import { deleteMediaFor, setPhotoDayFor, setPhotoHeartsFor, setTripCoverFor } from "./core";
+import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema, photoHeartsSchema } from "./schema";
 import { deleteMarkedFilesLater } from "./service";
 import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor, type TidyProblem } from "./tidy";
 import type { TidyFormState } from "./types";
@@ -53,6 +53,17 @@ export async function setPhotoDayAction(_prev: FormState, formData: FormData): P
   const parsed = parsePhotos(photoDaySchema, formData);
   if (!parsed.ok) return parsed.state;
   const found = await setPhotoDayFor(db, coupleSpaceId, parsed.data.photo, parsed.data.day);
+  if (!found) return { ok: false, formError: "errors.notFound" };
+  refresh();
+  return { ok: true };
+}
+
+/** One's own hearts. Fields: photo (its id, once for each photo), on ("true" or "false"). Stays on the page. */
+export async function setPhotoHeartsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  const parsed = parsePhotos(photoHeartsSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  const found = await setPhotoHeartsFor(db, { coupleSpaceId, userId }, parsed.data.photo, parsed.data.on);
   if (!found) return { ok: false, formError: "errors.notFound" };
   refresh();
   return { ok: true };

@@ -9,7 +9,7 @@ import * as budgetForms from "@/features/budget/schema";
 import { BUDGET_PROBLEMS, type BudgetProblem } from "@/features/budget/types";
 import { idField, parseForm as parseServerForm, rawFormValues } from "@/features/common/form";
 import type { FormState } from "@/features/common/types";
-import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema } from "@/features/media/schema";
+import { deletePhotosSchema, intoMemorySchema, memoryWithSchema, parsePhotos, photoDaySchema, photoHeartsSchema } from "@/features/media/schema";
 import type { TidyFormState } from "@/features/media/types";
 import { createMemorySchema, deleteSchema as deleteMemorySchema, heartSchema, sideSchema, updateMemorySchema } from "@/features/memories/schema";
 import * as packingForms from "@/features/packing/schema";
@@ -273,6 +273,12 @@ export async function setPhotoDayAction(_prev: FormState, formData: FormData): P
   const parsed = parsePhotos(photoDaySchema, formData);
   if (!parsed.ok) return parsed.state;
   return saveChange(data.setPhotoDay(demoStore.get(), parsed.data.photo, parsed.data.day));
+}
+
+export async function setPhotoHeartsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parsePhotos(photoHeartsSchema, formData);
+  if (!parsed.ok) return parsed.state;
+  return saveChange(data.setPhotoHearts(demoStore.get(), parsed.data.photo, parsed.data.on));
 }
 
 export async function putIntoMemoryAction(_prev: TidyFormState, formData: FormData): Promise<TidyFormState> {

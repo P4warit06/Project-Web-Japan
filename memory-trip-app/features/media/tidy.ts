@@ -24,12 +24,13 @@ export type TidyProblem = "notFound" | "moved";
 
 export async function getTidyFor(
   db: Db,
-  coupleSpaceId: string,
+  actor: Actor,
   tripId: string,
   opts: { only?: StillToTidy; cursor?: string } = {},
 ): Promise<TidyDTO> {
+  const { coupleSpaceId, userId } = actor;
   const [page, known, memories] = await Promise.all([
-    listMediaFor(db, coupleSpaceId, { ...opts, tripId, size: TIDY_PAGE_SIZE }),
+    listMediaFor(db, actor, { ...opts, tripId, size: TIDY_PAGE_SIZE }),
     // Counts the rows, and for these two columns the ones that are not null.
     db.mediaAsset.count({ where: { tripId, coupleSpaceId }, select: { _all: true, memoryEntryId: true, takenAt: true } }),
     db.memoryEntry.findMany({
@@ -39,7 +40,9 @@ export async function getTidyFor(
     }),
   ]);
   return {
-    photos: page.items.map(({ id, memoryId, takenAt, thumbUrl }) => ({ id, memoryId, takenAt, thumbUrl })),
+    photos: page.items.map(({ id, memoryId, takenAt, thumbUrl, hearts }) => ({
+      id, memoryId, takenAt, thumbUrl, loved: hearts.some((person) => person.id === userId),
+    })),
     nextCursor: page.nextCursor,
     counts: { all: known._all, loose: known._all - known.memoryEntryId, undated: known._all - known.takenAt },
     memories: memories.map((memory) => ({ ...memory, happenedAt: memory.happenedAt.toISOString() })),

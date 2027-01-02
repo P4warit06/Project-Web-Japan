@@ -155,15 +155,15 @@ async function main() {
   const { coupleSpaceId } = actor;
   try {
     console.log("\nReading the data, without the network:");
-    await measure("Gallery, page 1", () => listMediaFor(db, coupleSpaceId));
+    await measure("Gallery, page 1", () => listMediaFor(db, actor));
     await explainPhotoQuery();
     let cursor: string | undefined;
-    for (let page = 1; page < 20; page++) cursor = (await listMediaFor(db, coupleSpaceId, { cursor })).nextCursor!;
-    await measure("Gallery, page 20", () => listMediaFor(db, coupleSpaceId, { cursor }));
+    for (let page = 1; page < 20; page++) cursor = (await listMediaFor(db, actor, { cursor })).nextCursor!;
+    await measure("Gallery, page 20", () => listMediaFor(db, actor, { cursor }));
     await explainPhotoQuery();
     await measure("Trip with 300 photos", () => getTripFor(db, coupleSpaceId, bigTrip));
     await explainPhotoQuery();
-    await measure("Its photos, to tidy them", () => getTidyFor(db, coupleSpaceId, bigTrip));
+    await measure("Its photos, to tidy them", () => getTidyFor(db, actor, bigTrip));
     await measure("All bookings it can have", () => listBookingsFor(db, coupleSpaceId, bigTrip));
     await measure("A full wish list", () => listWishesFor(db, coupleSpaceId));
     await measure("A full letter box", () => listLettersFor(db, actor));

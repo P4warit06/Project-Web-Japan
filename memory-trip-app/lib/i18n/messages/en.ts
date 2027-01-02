@@ -345,7 +345,7 @@ export const en = {
   "data.leave.body": "Your account is deleted. The book stays with {partner}.",
   "data.leave.button": "Leave the book",
   "data.leave.dialog": "Leave the book?",
-  "data.leave.goes": "Your account, your sign-in with LINE, your chat, what the chatbot may use, your side of the memories, with your hearts and words, and your hearts on the wish list. In the budgets: who paid what, and the money given back. The letters you have opened, and those you wrote that your partner has not opened yet.",
+  "data.leave.goes": "Your account, your sign-in with LINE, your chat, what the chatbot may use, your side of the memories, with your hearts and words, and your hearts on photos and on the wish list. In the budgets: who paid what, and the money given back. The letters you have opened, and those you wrote that your partner has not opened yet.",
   "data.leave.stays": "All trips, places, bookings, wishes, memories and photos, whoever added them, what lies in the bin, and without your name the letters of yours that were opened.",
   "data.leave.staysChoice": "All trips, places, bookings, wishes, memories and photos, whoever added them, what lies in the bin, and without your name the letters of yours that were opened. Your own photos stay too, unless you tick the box below.",
   "data.leave.photos": "Also delete the {photos} I added. Those of tickets and those in the bin count too.",
@@ -829,6 +829,24 @@ export const en = {
   "saved.without": "The bookings and tickets are not in it.",
   "saved.page.noRoom": "No room for all pictures of tickets. Missing here: {list}. Open the app to see them while you have internet.",
   "saved.page.noPicture": "The picture of this ticket is not in this copy.",
+
+  // M23: favourite photos
+  "hearts.love": "Love it",
+  "hearts.theirs": "{name} loves it.",
+  "hearts.both": "You both love it.",
+  "hearts.yours": "Your heart",
+  "hearts.alt": "{photo}, loved by {names}",
+  "hearts.altYours": "{photo}, with your heart",
+  "hearts.show.all": "All",
+  "hearts.show.mine": "With your heart",
+  "hearts.show.any": "With a heart",
+  "hearts.show.both": "You both love",
+  "hearts.none.mine": "No photo with your heart yet",
+  "hearts.none.any": "No photo with a heart yet",
+  "hearts.none.both": "No photo yet that you both love",
+  "hearts.how": "Open a photo and tap “Love it”. For many at once, tidy the photos of a trip: tick them, then tap the heart.",
+  "hearts.photos": "Photos with a heart",
+  "hearts.inBook": "Photos in the book",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

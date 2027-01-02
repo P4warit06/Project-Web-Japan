@@ -39,6 +39,9 @@ export async function seedCouple(db: Db, key: string) {
   return { user, space, trip, place, memory };
 }
 
+/** The person and their book, as the code of the app is told who somebody is. */
+export const actorOf = ({ user, space }: { user: { id: string }; space: { id: string } }) => ({ coupleSpaceId: space.id, userId: user.id });
+
 /** Two separate books, so that a test can try to reach from one into the other. */
 export async function seedTwoCouples(db: Db) {
   return { a: await seedCouple(db, "A"), b: await seedCouple(db, "B") };

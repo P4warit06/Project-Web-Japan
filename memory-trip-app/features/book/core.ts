@@ -1,6 +1,8 @@
 // Reads a trip for its book (see places/core.ts for the design notes).
 import type { Db } from "@/lib/db-client";
-import { mediaSelect, oldestPhotoFirst, toMediaDTO } from "@/features/media/mapper";
+import type { Actor } from "@/features/audit/core";
+import { mediaSelect, oldestPhotoFirst, toMediaDTO, withHearts } from "@/features/media/mapper";
+import type { Hearts } from "@/features/media/types";
 import { toVoices, voicesSelect } from "@/features/memories/core";
 import { placeSelect, toPlaceDTO } from "@/features/places/core";
 import { dateOnly } from "@/features/trips/core";
@@ -9,7 +11,14 @@ import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS, type TripBook } from "./types";
 
 const oldestFirst = [{ createdAt: "asc" }, { id: "asc" }] as const;
 
-export async function getTripBookFor(db: Db, coupleSpaceId: string, tripId: string): Promise<TripBook | null> {
+/** `hearts`: only photos with these. The cover stays: somebody has chosen it for the whole trip. */
+export async function getTripBookFor(
+  db: Db,
+  { coupleSpaceId, userId }: Actor,
+  tripId: string,
+  hearts?: Hearts,
+): Promise<TripBook | null> {
+  const where = hearts && withHearts(hearts, userId);
   const trip = await db.trip.findFirst({
     where: { id: tripId, coupleSpaceId },
     select: {
@@ -27,8 +36,8 @@ export async function getTripBookFor(db: Db, coupleSpaceId: string, tripId: stri
         take: MAX_BOOK_MEMORIES,
       },
       // Those of a memory first: if there are too many, the book does without some of the others.
-      media: { select: mediaSelect, orderBy: [{ memoryEntryId: { sort: "asc", nulls: "last" } }, ...oldestPhotoFirst], take: MAX_BOOK_PHOTOS },
-      _count: { select: { memories: true, media: true } },
+      media: { where, select: mediaSelect, orderBy: [{ memoryEntryId: { sort: "asc", nulls: "last" } }, ...oldestPhotoFirst], take: MAX_BOOK_PHOTOS },
+      _count: { select: { memories: true, media: where ? { where } : true } },
     },
   });
   return (

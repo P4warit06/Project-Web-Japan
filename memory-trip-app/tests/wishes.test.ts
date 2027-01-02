@@ -236,7 +236,7 @@ describe("taking a wish into a trip", () => {
     const id = await wish(alex);
     await takeWishFor(db, book, id, tripId);
     expect((await readTripToSaveFor(db, book, tripId))?.trip.places.map((place) => place.name)).toContain(museum.name);
-    expect(JSON.stringify(await getTripBookFor(db, book, tripId))).toContain(museum.name);
+    expect(JSON.stringify(await getTripBookFor(db, actor(alex), tripId))).toContain(museum.name);
   });
 
   it("a double tap, or both tapping at once, makes one place and not two", async () => {

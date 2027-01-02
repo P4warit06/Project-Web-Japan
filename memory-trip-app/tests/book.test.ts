@@ -4,7 +4,7 @@ import { getTripBookFor } from "@/features/book/core";
 import { isEmptyBook, photoRows, toBook, type BookSource } from "@/features/book/layout";
 import { MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS } from "@/features/book/types";
 import type { MediaDTO } from "@/features/media/types";
-import { addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
+import { actorOf, addPartner, resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const photo = (id: string, width = 1200, height = 800, memoryId: string | null = null, takenAt: string | null = null): MediaDTO => ({
   id, tripId: "t", memoryId, width, height, thumbUrl: `/${id}/thumb`, fullUrl: `/${id}/full`, takenAt, createdAt: "2026-01-01T00:00:00.000Z",
@@ -126,7 +126,7 @@ describe("reading it from the database", () => {
     await db.mediaAsset.createMany({ data: [media("2026-03-01"), cover] });
     await db.trip.update({ where: { id: s.a.trip.id }, data: { coverMediaId: cover.id, startDate: new Date("2026-02-01"), endDate: new Date("2026-03-01") } });
 
-    const book = (await getTripBookFor(db, s.a.space.id, s.a.trip.id))!;
+    const book = (await getTripBookFor(db, actorOf(s.a), s.a.trip.id))!;
     expect(book.people).toEqual(["User A", "Sam"]);
     expect(book.days.map((day) => [day.day, day.number, day.memories[0].title])).toEqual([["2026-02-01", 1, "Early"], ["2026-03-01", 29, "Memory A"]]);
     expect(book.cover!.photos[0].id).toBe(cover.id);
@@ -142,7 +142,7 @@ describe("reading it from the database", () => {
     const first = await db.memoryEntry.findFirstOrThrow({ where: { tripId, title: "0" } });
     await db.mediaAsset.createMany({ data: [...Array.from({ length: MAX_BOOK_PHOTOS + 1 }, () => media("2026-01-01")), media("2026-06-02", first.id), media("2026-06-01", first.id)] });
 
-    const book = (await getTripBookFor(db, s.a.space.id, tripId))!;
+    const book = (await getTripBookFor(db, actorOf(s.a), tripId))!;
     expect(book.missing).toEqual({ memories: 5, photos: 3 });
     expect(book.days.flatMap((day) => day.memories)).toHaveLength(MAX_BOOK_MEMORIES);
     expect(idsOf(book.days[0].memories[0].rows)).toEqual([[`m${n}`, `m${n - 1}`]]); // oldest first

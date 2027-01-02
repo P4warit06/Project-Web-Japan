@@ -17,7 +17,7 @@ import type { TripBook } from "@/features/book/types";
 import { chooseMemories, tripDays, tripForMemory, yearWindows } from "@/features/dashboard/days";
 import type { Dashboard, PastMemory } from "@/features/dashboard/types";
 import { byNewest, byOldest } from "@/features/media/taken-at";
-import type { MediaDTO, MediaWithTrip, StillToTidy, TidyDTO } from "@/features/media/types";
+import type { Hearts, MediaDTO, MediaWithTrip, StillToTidy, TidyDTO } from "@/features/media/types";
 import type { MemoryDTO, Mood } from "@/features/memories/types";
 import { MAX_PACKING_ITEMS, type PackingItemDTO, type PackingListDTO, type PackingProblem } from "@/features/packing/types";
 import type { PlaceDTO, PlaceWithTrip } from "@/features/places/types";
@@ -55,7 +55,8 @@ export type MemoryRec = {
   sides: { userId: string; heart: boolean; content: string | null }[];
   createdAt: string;
 };
-export type MediaRec = MediaDTO;
+/** `lovedBy`: the ids of those who gave it a heart. */
+export type MediaRec = MediaDTO & { lovedBy: string[] };
 export type PlanItemRec = Omit<PlanItemDTO, "place"> & { placeId: string | null; createdAt: string };
 /** Without pictures of tickets: this browser has no room for them, and nobody should put a real ticket into a demo. */
 export type BookingRec = Omit<BookingDTO, "tickets"> & { createdAt: string };
@@ -81,7 +82,7 @@ export type DemoState = {
 };
 
 // 3: the trip planner, 4: photos have a date, memories an author and a second side, 5: who paid what, the wish list,
-// 6: the bin, bookings
+// 6: the bin, bookings, hearts on photos
 export const STATE_VERSION = 6 as const;
 export const emptyState = (): DemoState => ({
   version: STATE_VERSION, trips: [], places: [], memories: [], media: [], plan: [], bookings: [], packing: [], budget: [], paybacks: [], wishes: [], bin: [],
@@ -89,6 +90,7 @@ export const emptyState = (): DemoState => ({
 
 /** The two people of the demo's book. The first one is the person who looks at it. */
 export const DEMO_PEOPLE: Person[] = [{ id: "alex", name: "Alex" }, { id: "sam", name: "Sam" }];
+const ME = DEMO_PEOPLE[0].id;
 
 // ---- small helpers ----------------------------------------------------------
 
@@ -166,7 +168,7 @@ export function getTrip(s: DemoState, id: string): TripDetail | null {
   };
 }
 
-export function getTripBook(s: DemoState, id: string): TripBook | null {
+export function getTripBook(s: DemoState, id: string, hearts?: Hearts): TripBook | null {
   const trip = getTrip(s, id);
   if (!trip) return null;
   return toBook({
@@ -174,7 +176,7 @@ export function getTripBook(s: DemoState, id: string): TripBook | null {
     people: DEMO_PEOPLE.map((p) => p.name),
     cover: trip.media.find((m) => m.thumbUrl === trip.coverThumbUrl) ?? null,
     memories: trip.memories.toReversed(),
-    media: trip.media.toReversed(),
+    media: s.media.filter((m) => m.tripId === id && hasHearts(m, hearts)).sort(byOldest),
   });
 }
 
@@ -227,16 +229,27 @@ export function search(s: DemoState, { words, tag, mood }: SearchQuery): SearchR
   };
 }
 
-export function listMedia(s: DemoState, tripId?: string): MediaWithTrip[] {
+const mediaWithTrip = (s: DemoState, m: MediaRec): MediaWithTrip => ({
+  ...m,
+  tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "",
+  hearts: DEMO_PEOPLE.filter(({ id }) => m.lovedBy.includes(id)),
+});
+
+/** What `withHearts` asks the database for. */
+function hasHearts({ lovedBy }: MediaRec, hearts: Hearts | undefined): boolean {
+  return !hearts || { mine: lovedBy.includes(ME), any: lovedBy.length > 0, both: lovedBy.length === DEMO_PEOPLE.length }[hearts];
+}
+
+export function listMedia(s: DemoState, tripId?: string, hearts?: Hearts): MediaWithTrip[] {
   return s.media
-    .filter((m) => !tripId || m.tripId === tripId)
+    .filter((m) => (!tripId || m.tripId === tripId) && hasHearts(m, hearts))
     .sort(byNewest)
-    .map((m) => ({ ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" }));
+    .map((m) => mediaWithTrip(s, m));
 }
 
 export function getMedia(s: DemoState, id: string): MediaWithTrip | null {
   const m = s.media.find((x) => x.id === id);
-  return m ? { ...m, tripTitle: s.trips.find((t) => t.id === m.tripId)?.title ?? "" } : null;
+  return m ? mediaWithTrip(s, m) : null;
 }
 
 /** As in the real app, but on one page, and nobody else tidies at the same moment. */
@@ -244,7 +257,7 @@ export function getTidy(s: DemoState, tripId: string, only?: StillToTidy): TidyD
   const all = s.media.filter((m) => m.tripId === tripId).sort(byNewest);
   const lists = { all, loose: all.filter((m) => !m.memoryId), undated: all.filter((m) => !m.takenAt) };
   return {
-    photos: lists[only ?? "all"],
+    photos: lists[only ?? "all"].map((m) => ({ ...m, loved: m.lovedBy.includes(ME) })),
     nextCursor: null,
     counts: { all: all.length, loose: lists.loose.length, undated: lists.undated.length },
     memories: s.memories.filter((m) => m.tripId === tripId).sort(byDesc((m) => m.happenedAt)),
@@ -399,10 +412,9 @@ export function updateMemory(s: DemoState, id: string, input: MemoryInput): { st
 
 /** One's own side of a memory somebody else wrote (the same rules as `changeSideFor`). */
 export function changeSide(s: DemoState, id: string, change: { heart: boolean } | { content: string | null }): DemoState | null {
-  const me = DEMO_PEOPLE[0].id;
   const memory = s.memories.find((m) => m.id === id);
-  if (!memory || memory.authorId === me) return null;
-  const old = memory.sides.find((side) => side.userId === me) ?? { userId: me, heart: false, content: null };
+  if (!memory || memory.authorId === ME) return null;
+  const old = memory.sides.find((side) => side.userId === ME) ?? { userId: ME, heart: false, content: null };
   const mine = { ...old, ...change };
   const sides = [...memory.sides.filter((side) => side !== old), ...(mine.heart || mine.content !== null ? [mine] : [])];
   return { ...s, memories: s.memories.map((m) => (m.id === id ? { ...m, sides } : m)) };
@@ -423,6 +435,13 @@ export function setPhotoDay(s: DemoState, ids: string[], day: Date | null): Demo
   if (!s.media.some((m) => ids.includes(m.id))) return null;
   const from = (m: MediaRec) => (day ? `${day.toISOString().slice(0, 10)}${m.takenAt?.slice(10) ?? "T00:00:00.000Z"}` : null);
   return { ...s, media: s.media.map((m) => (ids.includes(m.id) ? { ...m, takenAt: from(m) } : m)) };
+}
+
+/** One's own hearts, on one photo or on many. */
+export function setPhotoHearts(s: DemoState, ids: string[], on: boolean): DemoState | null {
+  if (!s.media.some((m) => ids.includes(m.id))) return null;
+  const lovedBy = (m: MediaRec) => [...m.lovedBy.filter((by) => by !== ME), ...(on ? [ME] : [])];
+  return { ...s, media: s.media.map((m) => (ids.includes(m.id) ? { ...m, lovedBy: lovedBy(m) } : m)) };
 }
 
 // ---- many photos of one trip at once (the same rules as features/media/tidy.ts) ----
@@ -453,8 +472,7 @@ export function setCover(s: DemoState, tripId: string, mediaId: string | null): 
 /** The new state, or why it can not be saved. Whoever writes a wish down wants to go there. */
 export function createWish(s: DemoState, input: PlaceInput, { id, now }: Stamp): DemoState | WishProblem {
   if (s.wishes.length >= MAX_WISHES) return "wishes.full";
-  const me = DEMO_PEOPLE[0].id;
-  return { ...s, wishes: [...s.wishes, { ...input, id, addedById: me, hearts: [me], createdAt: now }] };
+  return { ...s, wishes: [...s.wishes, { ...input, id, addedById: ME, hearts: [ME], createdAt: now }] };
 }
 
 export function updateWish(s: DemoState, id: string, input: PlaceInput): DemoState | WishProblem {
@@ -465,8 +483,7 @@ export function updateWish(s: DemoState, id: string, input: PlaceInput): DemoSta
 export function setWishHeart(s: DemoState, id: string, on: boolean): DemoState | WishProblem {
   const wish = s.wishes.find((w) => w.id === id);
   if (!wish) return "wishes.gone";
-  const me = DEMO_PEOPLE[0].id;
-  const hearts = [...wish.hearts.filter((by) => by !== me), ...(on ? [me] : [])];
+  const hearts = [...wish.hearts.filter((by) => by !== ME), ...(on ? [ME] : [])];
   return { ...s, wishes: s.wishes.map((w) => (w === wish ? { ...w, hearts } : w)) };
 }
 
@@ -632,7 +649,7 @@ const isImageUrl = (v: unknown) =>
 
 /** What somebody has written in an older version stays. Version 2 had no planner yet, version 3 neither dates of photos
  *  nor a second side of a memory, version 4 did not know who paid and had no wish list, and version 5 had neither a
- *  bin nor bookings. */
+ *  bin nor bookings nor hearts on photos. */
 function upgraded(raw: object): Partial<DemoState> {
   let s = raw as Partial<Omit<DemoState, "version">> & { version?: number };
   if (s.version === 2 && isArr(s.trips)) {
@@ -650,7 +667,9 @@ function upgraded(raw: object): Partial<DemoState> {
   if (s.version === 4 && isArr(s.budget)) {
     s = { ...s, version: 5, budget: s.budget.map((x) => ({ ...x, paidById: null, paidForId: null })), paybacks: [], wishes: [] };
   }
-  if (s.version === 5) s = { ...s, version: STATE_VERSION, bookings: [], bin: [] };
+  if (s.version === 5 && isArr(s.media)) {
+    s = { ...s, version: STATE_VERSION, bookings: [], bin: [], media: s.media.map((m) => ({ ...m, lovedBy: [] })) };
+  }
   return s as Partial<DemoState>;
 }
 
@@ -663,7 +682,7 @@ function areLists<T extends Partial<Lists>>(s: T | undefined): s is T & Lists {
     s.memories.every(
       (m) => m && typeof m.id === "string" && typeof m.tripId === "string" && isArr(m.tags) && isArr(m.sides) && typeof m.happenedAt === "string",
     ) &&
-    s.media.every((m) => m && typeof m.id === "string" && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl)) &&
+    s.media.every((m) => m && typeof m.id === "string" && isArr(m.lovedBy) && isImageUrl(m.thumbUrl) && isImageUrl(m.fullUrl)) &&
     [s.plan, s.bookings, s.packing, s.budget, s.paybacks].every(
       (list) => isArr(list) && list.every((x) => x && typeof x.id === "string" && typeof x.tripId === "string"),
     )

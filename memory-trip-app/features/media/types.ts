@@ -1,4 +1,5 @@
 // Photo contract shared by backend and frontend.
+import type { Person } from "@/features/auth/types";
 import type { FormState, MessageKeyString } from "@/features/common/types";
 import type { MemoryDTO } from "@/features/memories/types";
 
@@ -20,7 +21,10 @@ export type MediaDTO = {
   fullUrl: string;
 };
 
-/** So many photos can get a day, go into a memory or be deleted in one go. */
+/** Which photos to show: with one's own heart, with the heart of anybody, or with those of both. */
+export type Hearts = "mine" | "any" | "both";
+
+/** So many photos can get a day or a heart, go into a memory or be deleted in one go. */
 export const MAX_PHOTOS_AT_ONCE = 200;
 
 /** Photos that still need something: they are in no memory, or nobody has said from which day they are. */
@@ -30,7 +34,10 @@ export type StillToTidy = (typeof STILL_TO_TIDY)[number];
 /** So many photos stand on one page for tidying. */
 export const TIDY_PAGE_SIZE = 500;
 /** Only what that page needs of a photo: there are many of them. */
-export type TidyPhoto = Pick<MediaDTO, "id" | "memoryId" | "takenAt" | "thumbUrl">;
+export type TidyPhoto = Pick<MediaDTO, "id" | "memoryId" | "takenAt" | "thumbUrl"> & {
+  /** Has it the heart of the person who looks at it? */
+  loved: boolean;
+};
 export type TidyMemory = Pick<MemoryDTO, "id" | "title" | "happenedAt">;
 export type TidyDTO = {
   photos: TidyPhoto[];
@@ -45,7 +52,11 @@ export const NO_MEMORY = "none";
 /** `memoryId`: the memory that has just been written for the photos. `entryId`: where in the bin they are now. */
 export type TidyFormState = FormState & { memoryId?: string; entryId?: string };
 
-export type MediaWithTrip = MediaDTO & { tripTitle: string };
+export type MediaWithTrip = MediaDTO & {
+  tripTitle: string;
+  /** Who loves it. */
+  hearts: Person[];
+};
 
 /** Response body of an upload (multipart/form-data): POST /api/media and POST /api/tickets. */
 export type UploadResponse = { ok: true } | { ok: false; error: MessageKeyString; status: number };

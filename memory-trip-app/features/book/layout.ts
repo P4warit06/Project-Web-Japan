@@ -63,6 +63,7 @@ export type BookSource = TripHead & {
 };
 
 export function toBook(trip: BookSource): TripBook {
+  const photoCount = trip.counts?.photos ?? trip.media.length;
   const memories = trip.memories.slice(0, MAX_BOOK_MEMORIES);
   const media = trip.media.slice(0, MAX_BOOK_PHOTOS);
   const photosOf = (memoryId: string) => media.filter((photo) => photo.memoryId === memoryId);
@@ -96,10 +97,8 @@ export function toBook(trip: BookSource): TripBook {
     days,
     places: trip.places.map(({ id, name, address, note }) => ({ id, name, address, note })),
     morePhotos: photosFrom(undefined),
-    missing: {
-      memories: (trip.counts?.memories ?? trip.memories.length) - memories.length,
-      photos: (trip.counts?.photos ?? trip.media.length) - media.length,
-    },
+    photoCount,
+    missing: { memories: (trip.counts?.memories ?? trip.memories.length) - memories.length, photos: photoCount - media.length },
   };
 }
 

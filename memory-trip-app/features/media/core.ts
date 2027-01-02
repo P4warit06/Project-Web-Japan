@@ -1,6 +1,7 @@
 // Photo data logic. Pure of Next.js: db, storage and the couple space are arguments, so tests
 // can prove tenant isolation and that files are really removed.
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { personSelect, toPerson, type PersonRow } from "@/features/auth/members";
 import { putPhotosIntoBin } from "@/features/bin/pack";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import type { Page } from "@/features/common/types";
@@ -11,14 +12,20 @@ import type { StorageProvider } from "@/lib/storage/types";
 import { MediaError } from "./errors";
 import { storePicture } from "./files";
 import { processImage } from "./image";
-import { mediaSelect, newestPhotoFirst, toMediaDTO } from "./mapper";
+import { mediaSelect, newestPhotoFirst, toMediaDTO, withHearts } from "./mapper";
 import { startOfDay } from "./taken-at";
-import type { MediaDTO, MediaWithTrip, StillToTidy } from "./types";
+import type { Hearts, MediaDTO, MediaWithTrip, StillToTidy } from "./types";
 
-const withTrip = { ...mediaSelect, trip: { select: { title: true } } } as const;
+const withTrip = {
+  ...mediaSelect,
+  trip: { select: { title: true } },
+  hearts: { select: { user: personSelect }, orderBy: { userId: "asc" } },
+} as const;
 
-function toMediaWithTrip(row: Parameters<typeof toMediaDTO>[0] & { trip: { title: string } }): MediaWithTrip {
-  return { ...toMediaDTO(row), tripTitle: row.trip.title };
+type RowWithTrip = Parameters<typeof toMediaDTO>[0] & { trip: { title: string }; hearts: { user: PersonRow }[] };
+
+function toMediaWithTrip(row: RowWithTrip): MediaWithTrip {
+  return { ...toMediaDTO(row), tripTitle: row.trip.title, hearts: row.hearts.map(({ user }) => toPerson(user)) };
 }
 
 /** Validates, re-encodes and stores one photo. Throws MediaError for expected failures. */
@@ -59,8 +66,8 @@ export async function createMediaFor(
 
 export async function listMediaFor(
   db: Db,
-  coupleSpaceId: string,
-  opts: { tripId?: string; cursor?: string; only?: StillToTidy; size?: number } = {},
+  { coupleSpaceId, userId }: Actor,
+  opts: { tripId?: string; cursor?: string; only?: StillToTidy; hearts?: Hearts; size?: number } = {},
 ): Promise<Page<MediaWithTrip>> {
   const size = opts.size ?? PAGE_SIZE;
   const where = {
@@ -68,11 +75,15 @@ export async function listMediaFor(
     ...(opts.tripId ? { tripId: opts.tripId } : {}),
     ...(opts.only === "loose" ? { memoryEntryId: null } : {}),
     ...(opts.only === "undated" ? { takenAt: null } : {}),
+    ...(opts.hearts ? withHearts(opts.hearts, userId) : {}),
   };
+  // Without the filters: since the page before, this photo may have lost its heart or found its memory. What comes
+  // after it is still the same.
   const last = opts.cursor
-    ? await db.mediaAsset.findFirst({ where: { id: opts.cursor, ...where }, select: { id: true, takenAt: true, createdAt: true } })
+    ? await db.mediaAsset.findFirst({ where: { id: opts.cursor, coupleSpaceId }, select: { id: true, takenAt: true, createdAt: true } })
     : undefined;
   if (last === null) return { items: [], nextCursor: null };
+  if (last && opts.only === "undated") last.takenAt = null; // where it was in this list
   const rows = await db.mediaAsset.findMany({
     where: last ? { AND: [where, olderThan(last)] } : where,
     select: withTrip,
@@ -99,6 +110,19 @@ export async function setPhotoDayFor(db: Db, coupleSpaceId: string, ids: string[
     return tx.$executeRaw`
       UPDATE "MediaAsset" SET "takenAt" = ${day.toISOString().slice(0, 10)}::date + COALESCE("takenAt"::time, time '00:00')
       WHERE "id" = ANY(${ids}) AND "coupleSpaceId" = ${coupleSpaceId}`;
+  });
+}
+
+/** One's own hearts, on one photo or on many: nobody can give or take one for somebody else. Returns how many of the
+ *  photos were found in this couple space. */
+export async function setPhotoHeartsFor(db: Db, { coupleSpaceId, userId }: Actor, ids: string[], on: boolean): Promise<number> {
+  return db.$transaction(async (tx) => {
+    await holdBook(tx, coupleSpaceId);
+    const photos = await tx.mediaAsset.findMany({ where: { id: { in: ids }, coupleSpaceId }, select: { id: true } });
+    const mine = photos.map(({ id }) => ({ mediaId: id, userId }));
+    if (on) await tx.photoHeart.createMany({ data: mine, skipDuplicates: true });
+    else await tx.photoHeart.deleteMany({ where: { userId, mediaId: { in: photos.map(({ id }) => id) } } });
+    return photos.length;
   });
 }
 

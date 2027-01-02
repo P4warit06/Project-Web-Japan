@@ -1,4 +1,4 @@
-import type { MediaDTO } from "@/features/media/types";
+import type { MediaDTO, MediaWithTrip } from "@/features/media/types";
 import type { TFunction } from "@/lib/i18n";
 import { Stagger } from "@/components/motion/reveal";
 import { PrintTile } from "./print-tile";
@@ -36,6 +36,9 @@ export function Photo({
 
 const FIRST_ROWS = 6; // two rows on a phone
 
+/** With its trip and its hearts only where a page shows them. */
+export type GridPhoto = MediaDTO & Partial<Pick<MediaWithTrip, "tripTitle" | "hearts">>;
+
 /** Grid of photo prints linking to the photo page. Alt text comes from titles. */
 export function PhotoGrid({
   items,
@@ -45,7 +48,7 @@ export function PhotoGrid({
   atTop = false,
   from = 0,
 }: {
-  items: (MediaDTO & { tripTitle?: string })[];
+  items: GridPhoto[];
   t: TFunction;
   /** Alt text base for photos that carry no tripTitle of their own (trip or memory title). */
   altTitle?: string;
@@ -55,15 +58,20 @@ export function PhotoGrid({
   /** How many photos of the same page stand before this grid. */
   from?: number;
 }) {
+  const altOf = ({ tripTitle = altTitle, hearts = [] }: GridPhoto, n: number) => {
+    const photo = t("media.alt", { title: tripTitle, n });
+    return hearts.length > 0 ? t("hearts.alt", { photo, names: hearts.map(({ name }) => name).join(" & ") }) : photo;
+  };
   return (
-    <Stagger className="grid grid-cols-3 gap-3 md:grid-cols-4">
+    <Stagger className="photo-grid gap-3 [--most:3] md:[--most:4]">
       {items.map((m, i) => (
         <PrintTile
           key={m.id}
           media={m}
           index={i}
           eager={atTop && from + i < FIRST_ROWS}
-          alt={t("media.alt", { title: m.tripTitle ?? altTitle, n: from + i + 1 })}
+          alt={altOf(m, from + i + 1)}
+          hearts={m.hearts?.length}
           badge={coverThumbUrl && m.thumbUrl === coverThumbUrl ? t("media.cover.badge") : undefined}
         />
       ))}

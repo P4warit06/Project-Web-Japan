@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { idInAddress } from "@/features/common/form";
 import { openLetterAction } from "@/features/letters/actions";
-import { getPartner, listLetters } from "@/features/letters/service";
+import { getPartner } from "@/features/auth/dal";
+import { listLetters } from "@/features/letters/service";
 import { getT } from "@/lib/i18n/server";
 import { LetterBox } from "@/components/letter/letter-box";
 import { LinkButton } from "@/components/ui/button";

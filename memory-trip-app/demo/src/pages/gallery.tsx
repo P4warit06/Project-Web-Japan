@@ -2,17 +2,16 @@ import Link from "next/link";
 import { formatDate, lineStyle } from "@/components/format";
 import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
+import { GALLERY_HEARTS, GalleryView } from "@/components/media/gallery-view";
+import { readHearts } from "@/components/media/heart-choice";
 import { PhotoDayForm } from "@/components/media/photo-day-form";
-import { PhotoDays } from "@/components/media/photo-days";
-import { tidyHref } from "@/components/media/tidy-view";
+import { PhotoHeart } from "@/components/media/photo-heart";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonClass } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { deleteMediaAction, setPhotoDayAction, setTripCoverAction } from "../actions";
-import { getMedia, getTrip, listMedia } from "../data";
+import { deleteMediaAction, setPhotoDayAction, setPhotoHeartsAction, setTripCoverAction } from "../actions";
+import { DEMO_PEOPLE, getMedia, getTrip, listMedia } from "../data";
 import { useLocation } from "../router";
 import { NotFound, today, useTitle, useView } from "../view";
 import { Binned } from "./bin";
@@ -24,34 +23,11 @@ export function GalleryPage() {
   const tripId = query.get("trip") || undefined;
   const trip = tripId ? getTrip(s, tripId) : null;
   if (tripId && !trip) return <NotFound />;
-  const items = listMedia(s, tripId);
+  const hearts = readHearts(GALLERY_HEARTS, query.get("hearts"));
   return (
     <>
       <Binned />
-      <PageHeader title={t("nav.gallery")}>
-        {trip && (
-          <p className="mt-1 text-soft">
-            {t("gallery.filteredBy", { title: trip.title })}{" "}
-            <Link href="/gallery" className="mr-4 inline-flex min-h-11 items-center text-accent underline underline-offset-2">
-              {t("gallery.showAll")}
-            </Link>
-            {items.length > 0 && (
-              <Link href={tidyHref(trip.id)} className="inline-flex min-h-11 items-center text-accent underline underline-offset-2">
-                {t("tidy.openTrip")}
-              </Link>
-            )}
-          </p>
-        )}
-      </PageHeader>
-      {items.length === 0 ? (
-        <EmptyState
-          title={t("gallery.empty.title")}
-          body={t("gallery.empty.body")}
-          action={{ href: trip ? `/trips/${trip.id}` : "/trips", label: trip ? trip.title : t("nav.trips") }}
-        />
-      ) : (
-        <PhotoDays items={items} t={t} locale={locale} level={2} atTop />
-      )}
+      <GalleryView items={listMedia(s, tripId, hearts)} trip={trip} hearts={hearts} alone={false} t={t} locale={locale} />
     </>
   );
 }
@@ -75,6 +51,7 @@ export function PhotoPage({ mediaId }: { mediaId: string }) {
         </div>
       </div>
 
+      <PhotoHeart photo={media} me={DEMO_PEOPLE[0].id} action={setPhotoHeartsAction} />
       <PhotoDayForm id={media.id} takenAt={media.takenAt} today={today()} action={setPhotoDayAction} />
       <p className="mt-1 text-[0.9375rem] text-soft">{t("media.addedOn", { date: formatDate(media.createdAt, locale) })}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-5">

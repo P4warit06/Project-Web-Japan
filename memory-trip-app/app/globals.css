@@ -520,11 +520,11 @@ h3 {
     }
   }
 
-  /* Photos to tick, at most `--most` in a row. With large letters the boxes grow too: then there are fewer in a row, or
-     the boxes would hide the photos. */
-  .tick-grid {
+  /* Photos, at most `--most` in a row, with gaps of up to 0.75rem. What lies on a photo (its date, a heart, a box to tick)
+     grows with the letters: with large ones there are fewer photos in a row, or it would hide them. */
+  .photo-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(max(3.75rem, 100% / var(--most) - 0.5rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(3.5rem, 100% / var(--most) - 0.75rem), 1fr));
   }
 
   /* A photo to tick. Ticked: the white of its print takes the colour of what is active. */

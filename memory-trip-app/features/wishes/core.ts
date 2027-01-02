@@ -3,7 +3,7 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import type { Actor } from "@/features/audit/core";
-import type { Person } from "@/features/auth/types";
+import { personSelect, toPerson, type PersonRow } from "@/features/auth/members";
 import { onlyChanges } from "@/features/common/form-values";
 import { detailsSelect, type PlaceInput } from "@/features/places/core";
 import type { PlaceDetails } from "@/features/places/types";
@@ -12,20 +12,15 @@ import { MAX_WISHES, type WishDTO, type WishName, type WishProblem } from "./typ
 
 type Tx = Prisma.TransactionClient;
 
-const person = { select: { id: true, displayName: true } } as const;
-
 export const wishSelect = {
   ...detailsSelect,
-  addedBy: person,
-  hearts: { select: { user: person }, orderBy: { userId: "asc" } },
+  addedBy: personSelect,
+  hearts: { select: { user: personSelect }, orderBy: { userId: "asc" } },
 } as const;
 
 export const newestWishFirst = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.WishOrderByWithRelationInput[];
 
-type PersonRow = { id: string; displayName: string };
 type WishRow = PlaceDetails & { addedBy: PersonRow | null; hearts: { user: PersonRow }[] };
-
-const toPerson = ({ id, displayName }: PersonRow): Person => ({ id, name: displayName });
 
 export const toWishDTO = ({ addedBy, hearts, ...details }: WishRow): WishDTO => ({
   ...details,

@@ -6,9 +6,10 @@ import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
 import { whoWants } from "@/components/format";
 import { MapLink, PlaceText } from "@/components/place/place-parts";
+import { useHeart } from "@/components/ui/heart-button";
 import { HeartIcon } from "@/components/ui/icons";
 import { LineHead } from "@/components/ui/line-head";
-import { firstError, useRefocus, useSave } from "@/components/ui/use-save";
+import { useRefocus } from "@/components/ui/use-save";
 import { TakeForm, type TripChoice } from "./take-form";
 import type { WishActions } from "./wish-list";
 
@@ -38,10 +39,7 @@ export function WishLine({
   const t = useT();
   const opener = useRef<HTMLAnchorElement>(null);
   const refocus = useRefocus(opener);
-  const heart = useSave(actions.setHeart);
-  const wasOn = wish.hearts.some(({ id }) => id === me);
-  const isOn = heart.pending !== wasOn; // changes at the tap, and back if saving fails
-  const error = heart.pending ? undefined : firstError(heart.state);
+  const { form, isOn, next, error } = useHeart(actions.setHeart, wish.hearts.some(({ id }) => id === me));
   const who = whoWants(t, wish, { id: me, wants: isOn });
 
   const open = (event: React.MouseEvent) => {
@@ -52,9 +50,9 @@ export function WishLine({
 
   return (
     <li id={`wish-${wish.id}`} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-1 border-b border-rule py-4">
-      <form {...heart.form}>
+      <form {...form}>
         <input type="hidden" name="id" value={wish.id} />
-        <input type="hidden" name="on" value={String(!wasOn)} />
+        <input type="hidden" name="on" value={next} />
         <button
           type="submit"
           aria-pressed={isOn}

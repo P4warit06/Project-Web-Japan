@@ -9,7 +9,7 @@ import { countWishes } from "@/features/wishes/service";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { BackLink } from "@/components/ui/back-link";
-import { lineStyle } from "@/components/format";
+import { galleryHref, lineStyle } from "@/components/format";
 import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
 import { PhotoDays } from "@/components/media/photo-days";
@@ -103,7 +103,7 @@ export default async function TripPage({ params, searchParams }: Props) {
               </Link>
               {trip.media.length > GRID_LIMIT && (
                 <Link
-                  href={`/gallery?trip=${encodeURIComponent(trip.id)}`}
+                  href={galleryHref({ tripId: trip.id })}
                   className="inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
                 >
                   {t("media.viewAll")}

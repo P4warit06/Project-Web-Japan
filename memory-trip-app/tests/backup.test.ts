@@ -124,7 +124,7 @@ describe.skipIf(spawnSync("pg_dump", ["--version"]).error)("backup and restore",
     const { folder } = await backup(url, photos, join(dir, "old"));
     const withoutTable = (...names: string[]) =>
       postgres("pg_dump", ["--format=custom", `--file=${join(folder, "database.dump")}`, ...names.map((name) => `--exclude-table="${name}"`)], connectionEnv(url));
-    withoutTable("BinPhoto", "BinTicket", "BinEntry", "Ticket", "Booking");
+    withoutTable("PhotoHeart", "BinPhotoHeart", "BinPhoto", "BinTicket", "BinEntry", "Ticket", "Booking");
     expect(await restore(emptyUrl.href, new LocalStorage(join(dir, "restored-old")), folder)).toMatchObject({ files: 2, missing: [], people: ["User A", "User B"] });
     withoutTable("MediaAsset");
     postgres("psql", ["-Xqc", `drop database "${emptyName}"`, "-c", `create database "${emptyName}"`], connectionEnv(url));

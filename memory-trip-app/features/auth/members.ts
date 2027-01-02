@@ -6,8 +6,13 @@ import type { Person } from "./types";
 
 export type CurrentUser = { id: string; displayName: string; coupleSpaceId: string };
 
-const memberSelect = { coupleSpaceId: true, user: { select: { id: true, displayName: true } } } as const;
-type MemberRow = { coupleSpaceId: string; user: { id: string; displayName: string } };
+/** For `select`: somebody of the book, as `toPerson` needs them. */
+export const personSelect = { select: { id: true, displayName: true } } as const;
+export type PersonRow = { id: string; displayName: string };
+export const toPerson = ({ id, displayName }: PersonRow): Person => ({ id, name: displayName });
+
+const memberSelect = { coupleSpaceId: true, user: personSelect } as const;
+type MemberRow = { coupleSpaceId: string; user: PersonRow };
 const toCurrentUser = ({ coupleSpaceId, user }: MemberRow): CurrentUser => ({ ...user, coupleSpaceId });
 
 /** The person a session cookie belongs to, or null if they have signed out since it was made. */
@@ -27,7 +32,7 @@ export async function memberByLineId(db: Db, lineUserId: string): Promise<Curren
 /** The one or two people of the book, the owner first. */
 export async function peopleOf(db: Db | Prisma.TransactionClient, coupleSpaceId: string): Promise<Person[]> {
   const rows = await db.coupleMember.findMany({ where: { coupleSpaceId }, orderBy: { role: "asc" }, select: memberSelect });
-  return rows.map(({ user }) => ({ id: user.id, name: user.displayName }));
+  return rows.map(({ user }) => toPerson(user));
 }
 
 /** Are all of them in this book? Null stands for both people, so there is nobody to look for. */

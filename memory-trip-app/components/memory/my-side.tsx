@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { MAX_SIDE_LENGTH, type MemorySide } from "@/features/memories/types";
 import { tryTranslate } from "@/lib/i18n";
 import { useT } from "@/components/i18n/locale-provider";
-import { HeartIcon } from "@/components/ui/icons";
+import { HeartButton, useHeart } from "@/components/ui/heart-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { firstError, useRefocus, useSave, type SaveAction } from "@/components/ui/use-save";
 import { SideText } from "./side-parts";
@@ -19,10 +19,9 @@ export function MySide({ memoryId, side, save, setHeart }: { memoryId: string; s
     setOpen(false);
     refocus();
   };
-  const heart = useSave(setHeart);
+  const heart = useHeart(setHeart, Boolean(side?.heart));
   const words = useSave(save, { onSaved: close });
-  const hasHeart = heart.pending !== Boolean(side?.heart); // changes at the tap, and back if saving fails
-  const error = (heart.pending ? undefined : firstError(heart.state)) ?? (words.pending ? undefined : firstError(words.state));
+  const error = heart.error ?? (words.pending ? undefined : firstError(words.state));
   const text = side?.content ?? "";
 
   return (
@@ -61,14 +60,7 @@ export function MySide({ memoryId, side, save, setHeart }: { memoryId: string; s
         </form>
       )}
       <div className="flex flex-wrap gap-3">
-        <form {...heart.form}>
-          <input type="hidden" name="id" value={memoryId} />
-          <input type="hidden" name="on" value={String(!side?.heart)} />
-          <button type="submit" aria-pressed={hasHeart} className="btn btn-secondary">
-            <HeartIcon className={`h-5 w-5 ${hasHeart ? "fill-[var(--line)] text-[var(--line)]" : ""}`} />
-            {t("side.heart")}
-          </button>
-        </form>
+        <HeartButton heart={heart} ids={[memoryId]} label={t("side.heart")} />
         {!open && (
           <button ref={opener} type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
             {t(text ? "side.change" : "side.write")}

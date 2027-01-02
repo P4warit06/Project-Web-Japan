@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { STILL_TO_TIDY, type StillToTidy, type TidyDTO } from "@/features/media/types";
 import type { TripHead } from "@/features/trips/types";
 import type { TFunction } from "@/lib/i18n";
+import { ChipLinks } from "@/components/ui/chip-links";
 import { PageHeader } from "@/components/ui/page-header";
 import { TidyPhotos } from "./tidy-photos";
 import type { TidyActions } from "./tidy-sheets";
@@ -32,17 +32,14 @@ export function TidyView({
     <>
       <PageHeader title={t("tidy.title")} back={{ href: `/trips/${trip.id}`, label: trip.title }} />
       {counts.all > 0 && (
-        <nav aria-label={t("tidy.show")}>
-          <ul className="flex flex-wrap gap-2">
-            {[undefined, ...STILL_TO_TIDY].map((choice) => (
-              <li key={choice ?? "all"}>
-                <Link href={tidyHref(trip.id, choice)} aria-current={choice === only ? "true" : undefined} className="chip tabular-nums">
-                  {t(`tidy.show.${choice ?? "all"}`, { count: counts[choice ?? "all"] })}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <ChipLinks
+          label={t("tidy.show")}
+          links={[undefined, ...STILL_TO_TIDY].map((choice) => ({
+            href: tidyHref(trip.id, choice),
+            name: t(`tidy.show.${choice ?? "all"}`, { count: counts[choice ?? "all"] }),
+            isCurrent: choice === only,
+          }))}
+        />
       )}
       <TidyPhotos
         trip={trip}

@@ -33,8 +33,8 @@ describe("trips", () => {
     expect(await getTripHeadFor(db, s.a.space.id, s.a.trip.id)).toMatchObject({ title: "Trip A" });
   });
   it("cannot print another couple's trip", async () => {
-    expect(await getTripBookFor(db, s.a.space.id, s.b.trip.id)).toBeNull();
-    expect(await getTripBookFor(db, s.a.space.id, s.a.trip.id)).toMatchObject({ title: "Trip A", people: ["User A"] });
+    expect(await getTripBookFor(db, actorA(), s.b.trip.id)).toBeNull();
+    expect(await getTripBookFor(db, actorA(), s.a.trip.id)).toMatchObject({ title: "Trip A", people: ["User A"] });
   });
   it("cannot update another couple's trip", async () => {
     expect(await updateTripFor(db, s.a.space.id, s.b.trip.id, tripInput)).toBe(false);

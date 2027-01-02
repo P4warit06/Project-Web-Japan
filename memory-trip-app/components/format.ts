@@ -11,6 +11,7 @@ import type { BookingKind } from "@/features/bookings/types";
 import { bookingHref } from "@/features/bookings/urls";
 import type { Currency } from "@/features/budget/types";
 import type { LetterHead } from "@/features/letters/types";
+import type { Hearts } from "@/features/media/types";
 import type { WishDTO } from "@/features/wishes/types";
 
 function tag(locale: Locale): string {
@@ -229,7 +230,13 @@ export function binHref({ kind, tripId, memory, booking, photos, some }: BinEntr
   if (memory) return `/memories/${memory.id}`;
   if (booking) return bookingHref(tripId, booking.id);
   if (kind === "trip") return `/trips/${tripId}`;
-  return photos === 1 && some[0] ? `/gallery/${some[0].id}` : `/gallery?trip=${encodeURIComponent(tripId)}`;
+  return photos === 1 && some[0] ? `/gallery/${some[0].id}` : galleryHref({ tripId });
+}
+
+/** The gallery: everything, or only the photos of one trip, or only those with hearts. */
+export function galleryHref({ tripId, hearts }: { tripId?: string; hearts?: Hearts }): string {
+  const query = new URLSearchParams({ ...(tripId && { trip: tripId }), ...(hearts && { hearts }) }).toString();
+  return query ? `/gallery?${query}` : "/gallery";
 }
 
 export function mapsHref(place: {

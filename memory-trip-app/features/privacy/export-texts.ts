@@ -77,12 +77,13 @@ export function dataJson(book: ExportedBook, exportedAt: Date): string {
         sides: memory.sides.map(({ name, heart, content }) => ({ from: name, heart, text: content })),
         photos: memory.photoFiles,
       })),
-      photos: photos.map(({ file, takenAt, createdAt, width, height }) => ({
+      photos: photos.map(({ file, takenAt, createdAt, width, height, lovedBy }) => ({
         file,
         takenAt: takenAt && withoutMidnight(takenAt.toISOString().slice(0, 19)),
         addedAt: createdAt.toISOString(),
         width,
         height,
+        lovedBy,
       })),
     })),
     wishes: book.wishes.map(({ name, address, note, latitude, longitude, addedBy, hearts }) => ({
@@ -133,11 +134,12 @@ export function lettersText({ letters }: ExportedBook, { t, locale }: Language):
 }
 
 const titled = (title: string, details?: string) => joined(["=".repeat(40), title, details], "\n");
+const heartsOf = (names: string[]) => names.length > 0 && `❤ ${names.join(", ")}`;
 const placeLine = (place: { name: string; address: string | null; note: string | null }) => joined([place.name, place.address, place.note], ", ");
 
 function wishesText({ wishes }: ExportedBook, { t }: Language): string | null {
   if (wishes.length === 0) return null;
-  const lines = wishes.map(({ hearts, ...wish }) => `- ${joined([placeLine(wish), hearts.length > 0 && `❤ ${hearts.map((person) => person.name).join(", ")}`], " ")}`);
+  const lines = wishes.map(({ hearts, ...wish }) => `- ${joined([placeLine(wish), heartsOf(hearts.map((person) => person.name))], " ")}`);
   return joined([titled(t("wishes.title")), lines.join("\n")]);
 }
 
@@ -156,12 +158,14 @@ function tripText(trip: ExportedTrip, language: Language): string {
     const sides = memory.sides.map(({ name, heart, content }) => joined([t("side.of", { name }), heart && "❤", content], "\n"));
     return joined([joined(heading, "\n"), memory.content, ...sides, joined(details, "\n")]);
   });
+  const loved = trip.photos.filter((photo) => photo.lovedBy.length > 0).map((photo) => `- ${photo.file} ${heartsOf(photo.lovedBy)}`);
   return joined([
     titled(trip.title, joined([from, to], " – ")),
     trip.description,
     places.length > 0 && `${t("trips.places")}\n${places.join("\n")}`,
     ...plannerTexts(trip, language),
     ...memories,
+    loved.length > 0 && `${t("hearts.photos")}\n${loved.join("\n")}`,
   ]);
 }
 

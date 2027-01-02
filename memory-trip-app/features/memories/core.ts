@@ -3,6 +3,7 @@ import type { Prisma } from "@/app/generated/prisma/client";
 import type { Db } from "@/lib/db-client";
 import { holdBook } from "@/lib/db-lock";
 import { recordAudit, type Actor } from "@/features/audit/core";
+import { personSelect, toPerson, type PersonRow } from "@/features/auth/members";
 import { putMemoryIntoBin } from "@/features/bin/pack";
 import { PAGE_SIZE, toPage } from "@/features/common/pagination";
 import { onlyChanges } from "@/features/common/form-values";
@@ -20,17 +21,17 @@ export type MemoryInput = {
 
 /** Who wrote a memory, and what the other one adds to it. */
 export const voicesSelect = {
-  author: { select: { id: true, displayName: true } },
-  sides: { select: { heart: true, content: true, user: { select: { id: true, displayName: true } } }, orderBy: { userId: "asc" } },
+  author: personSelect,
+  sides: { select: { heart: true, content: true, user: personSelect }, orderBy: { userId: "asc" } },
 } as const;
 
 type VoicesRow = {
-  author: { id: string; displayName: string } | null;
-  sides: { heart: boolean; content: string | null; user: { id: string; displayName: string } }[];
+  author: PersonRow | null;
+  sides: { heart: boolean; content: string | null; user: PersonRow }[];
 };
 
 export const toVoices = ({ author, sides }: VoicesRow): Pick<MemoryDTO, "author" | "sides"> => ({
-  author: author && { id: author.id, name: author.displayName },
+  author: author && toPerson(author),
   sides: sides.map(({ heart, content, user }): MemorySide => ({ userId: user.id, name: user.displayName, heart, content })),
 });
 

@@ -38,13 +38,16 @@ export async function preparePhotos(
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
 ): Promise<{ urls: string[]; failed: number }> {
-  const waiting = [...book.querySelectorAll<HTMLImageElement>("img[data-paper]")].filter(isInBook);
-  const total = waiting.length;
+  const begun = new Set<HTMLImageElement>();
+  /** Asked again for each photo: meanwhile somebody may tick a part again or choose other photos for the book. */
+  const waiting = () => [...book.querySelectorAll<HTMLImageElement>("img[data-paper]")].filter((photo) => !begun.has(photo) && isInBook(photo));
   const urls: string[] = [];
   let [done, failed] = [0, 0];
-  onProgress(0, total);
+  const report = () => onProgress(done, begun.size + waiting().length);
+  report();
   const work = async () => {
-    for (let photo = waiting.shift(); photo && !signal.aborted; photo = waiting.shift()) {
+    for (let [photo] = waiting(); photo && !signal.aborted; [photo] = waiting()) {
+      begun.add(photo);
       try {
         urls.push(await prepare(photo));
         delete photo.dataset.failed;
@@ -52,7 +55,8 @@ export async function preparePhotos(
         photo.dataset.failed = "";
         failed += 1;
       }
-      onProgress(++done, total);
+      done += 1;
+      report();
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));

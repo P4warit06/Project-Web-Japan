@@ -178,7 +178,7 @@ describe("before its day", () => {
     const shared = async () => JSON.stringify(await Promise.all([
       getDashboardFor(db, coupleSpaceId, DAY),
       searchFor(db, coupleSpaceId, readSearch({ q: "suitcase" })),
-      getTripBookFor(db, coupleSpaceId, tripId),
+      getTripBookFor(db, alex, tripId),
       readTripToSaveFor(db, coupleSpaceId, tripId),
       db.auditLog.findMany(),
       ...[alex, sam].flatMap((who) => [listMessagesFor(db, who), recentTurnsFor(db, who, 20, true), memoryNotesFor(db, who)]),

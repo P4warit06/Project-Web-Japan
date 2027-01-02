@@ -5,8 +5,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { isDevLoginAllowed } from "./dev-login";
-import { memberBySession, type CurrentUser } from "./members";
+import { memberBySession, peopleOf, type CurrentUser } from "./members";
 import { readSession } from "./session";
+import type { Person } from "./types";
 
 export type { CurrentUser } from "./members";
 
@@ -21,6 +22,12 @@ export async function requireMember(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   return user;
+}
+
+/** The other one in the book, or null as long as there is nobody. */
+export async function getPartner(): Promise<Person | null> {
+  const { id: userId, coupleSpaceId } = await requireMember();
+  return (await peopleOf(db, coupleSpaceId)).find(({ id }) => id !== userId) ?? null;
 }
 
 /** Dev-only: users the login page may offer. [] unless the mock login is allowed (see dev-login.ts). */

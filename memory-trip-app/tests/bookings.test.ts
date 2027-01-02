@@ -243,7 +243,7 @@ describe("the database", () => {
     it("are no photos: not in the gallery, not in the trip, not among the numbers", async () => {
       const ticket = await addTicket(await add());
       expect(ticket).toEqual({ id: ticket.id, width: 64, height: 48, thumbUrl: `/api/tickets/${ticket.id}?size=thumb`, fullUrl: `/api/tickets/${ticket.id}` });
-      expect((await listMediaFor(db, book)).items).toEqual([]);
+      expect((await listMediaFor(db, alex)).items).toEqual([]);
       expect(await getTripFor(db, book, trip)).toMatchObject({ media: [], coverThumbUrl: null });
       const row = await db.ticket.findFirstOrThrow();
       expect(await getPhotoTotalsFor(db, alex)).toEqual({ count: 0, bytes: row.sizeBytes, mine: 1 });

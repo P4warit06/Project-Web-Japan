@@ -20,6 +20,7 @@ export type TidyActions = {
   putInto: SaveAction<TidyFormState>;
   writeMemory: SaveAction<TidyFormState>;
   setDay: SaveAction;
+  setHearts: SaveAction;
   remove: SaveAction<TidyFormState>;
   bringBack: BringBackAction;
 };

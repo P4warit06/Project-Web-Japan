@@ -62,6 +62,7 @@ async function handleUpload(body: BodyInit | null | undefined): Promise<Response
       createdAt: new Date().toISOString(),
       thumbUrl: thumb.url,
       fullUrl: full.url,
+      lovedBy: [],
     };
     const next = addMedia(demoStore.get(), media);
     if (!next) return fail("errors.notFound", 404);

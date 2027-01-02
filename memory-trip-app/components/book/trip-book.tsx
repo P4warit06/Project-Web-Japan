@@ -1,8 +1,10 @@
 import type { BookDay, BookMemory, PhotoRow, TripBook } from "@/features/book/types";
 import { isEmptyBook } from "@/features/book/layout";
+import type { Hearts } from "@/features/media/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 import { countLabel, formatClock, formatDate, formatDay, lineStyle } from "@/components/format";
+import { HeartChoice, NoHearts } from "@/components/media/heart-choice";
 import { SideName } from "@/components/memory/side-parts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,22 +13,38 @@ import "./book.css";
 
 const BOOK_ID = "book";
 
+/** Which photos the book can take instead of all of them. */
+export const BOOK_HEARTS = ["any", "both"] as const satisfies Hearts[];
+
 type Words = { t: TFunction; locale: Locale };
 
 /** On the page a preview, on paper the book. Its one idea: the line of the trip starts on the cover at the first day,
  *  runs through every page, and ends on the last page at the last day. */
-export function TripBookPage({ book, t, locale }: { book: TripBook } & Words) {
+export function TripBookPage({ book, hearts, t, locale }: { book: TripBook; hearts?: Hearts } & Words) {
   const missing = (["memories", "photos"] as const).filter((what) => book.missing[what] > 0);
+  const hrefOf = (choice?: Hearts) => `/trips/${book.id}/book${choice ? `?hearts=${choice}` : ""}`;
   return (
     <>
       <div className="print:hidden">
         <PageHeader title={t("book.title")} back={{ href: `/trips/${book.id}`, label: book.title }} />
+        {(hearts || book.photoCount > 0) && (
+          <div className="mb-6">
+            <HeartChoice label={t("hearts.inBook")} choices={BOOK_HEARTS} current={hearts} alone={book.people.length < 2} hrefOf={hrefOf} t={t} />
+          </div>
+        )}
+        {hearts && book.photoCount === 0 && (
+          <div className="mb-6">
+            <NoHearts hearts={hearts} allHref={hrefOf()} t={t} />
+          </div>
+        )}
         {isEmptyBook(book) ? (
-          <EmptyState
-            title={t("book.empty.title")}
-            body={t("book.empty.body")}
-            action={{ href: `/memories/new?trip=${encodeURIComponent(book.id)}`, label: t("memories.new") }}
-          />
+          !hearts && (
+            <EmptyState
+              title={t("book.empty.title")}
+              body={t("book.empty.body")}
+              action={{ href: `/memories/new?trip=${encodeURIComponent(book.id)}`, label: t("memories.new") }}
+            />
+          )
         ) : (
           <div className="mb-8 flex flex-col gap-3">
             <p>{t("book.intro")}</p>
@@ -180,11 +198,12 @@ function Keep({ title, showTitle = false, side = false, t }: { title: string; sh
   );
 }
 
-/** The preview shows small files. PrintBook puts better ones in their place before the book is printed (print-photos.ts). */
+/** The preview shows small files. PrintBook puts better ones in their place before the book is printed (print-photos.ts).
+ *  They are made for their row: with other photos beside them they start again. */
 function Photos({ rows, title, t }: { rows: PhotoRow[]; title: string; t: TFunction }) {
   const before = rows.map((_, i) => rows.slice(0, i).reduce((n, row) => n + row.photos.length, 0));
   return rows.map(({ photos, spare }, i) => (
-    <div key={photos[0].id} className="book-row">
+    <div key={photos.map(({ id }) => id).join(" ")} className="book-row">
       {photos.map(({ id, thumbUrl, paperUrl, side, ratio }, j) => (
         <span key={id} className="book-photo" style={{ flexGrow: ratio, aspectRatio: ratio }}>
           {/* plain <img>: photos need the session cookie, see Photo in components/media/photo.tsx */}

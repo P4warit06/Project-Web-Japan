@@ -27,9 +27,11 @@ const moveBack = (tx: Tx, { table, inBin, columns }: typeof PHOTOS, entryId: str
     WITH gone AS (DELETE FROM ${inBin} WHERE "entryId" = ${entryId} RETURNING ${columns})
     INSERT INTO ${table} (${columns}) SELECT ${columns} FROM gone`;
 
-/** Moves photos of a trip (all of them, or only some) into an entry. */
+/** Moves photos of a trip (all of them, or only some) into an entry, and the hearts on them. */
 export async function movePhotosIntoBin(tx: Tx, entryId: string, tripId: string, ids?: string[]): Promise<void> {
+  const hearts = await tx.photoHeart.findMany({ where: { media: { tripId, ...(ids && { id: { in: ids } }) } } });
   await moveIntoBin(tx, PHOTOS, entryId, Prisma.sql`"tripId" = ${tripId} AND ${ids ? Prisma.sql`"id" = ANY(${ids})` : Prisma.sql`true`}`);
+  await tx.binPhotoHeart.createMany({ data: hearts });
 }
 
 /** Moves them back into their trip, which has to be there. Each goes into the memory it was in, if that is there too. */
@@ -37,7 +39,9 @@ export async function movePhotosBack(tx: Tx, entryId: string): Promise<void> {
   await tx.$executeRaw`
     UPDATE "BinPhoto" p SET "memoryEntryId" = NULL
     WHERE "entryId" = ${entryId} AND NOT EXISTS (SELECT 1 FROM "MemoryEntry" m WHERE m."id" = p."memoryEntryId" AND m."tripId" = p."tripId")`;
+  const hearts = await tx.binPhotoHeart.findMany({ where: { photo: { entryId } } });
   await moveBack(tx, PHOTOS, entryId);
+  await tx.photoHeart.createMany({ data: hearts });
 }
 
 /** Moves the pictures of these bookings into an entry. */

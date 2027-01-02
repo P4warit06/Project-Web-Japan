@@ -42,6 +42,8 @@ export type TripBook = {
   places: Pick<PlaceDTO, "id" | "name" | "address" | "note">[];
   /** Photos that belong to no memory and have no date. */
   morePhotos: PhotoRow[];
+  /** How many photos the trip has: all of them, or those with the hearts that were asked for. */
+  photoCount: number;
   /** What did not fit into the book (MAX_BOOK_MEMORIES, MAX_BOOK_PHOTOS). */
   missing: { memories: number; photos: number };
 };

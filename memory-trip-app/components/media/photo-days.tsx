@@ -1,9 +1,8 @@
 import { byDay } from "@/features/media/taken-at";
-import type { MediaDTO } from "@/features/media/types";
 import type { TFunction } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 import { formatDay } from "@/components/format";
-import { PhotoGrid } from "./photo";
+import { PhotoGrid, type GridPhoto } from "./photo";
 
 /** Photos under the day on which they were taken. */
 export function PhotoDays({
@@ -14,7 +13,7 @@ export function PhotoDays({
   atTop = false,
   ...grid
 }: {
-  items: (MediaDTO & { tripTitle?: string })[];
+  items: GridPhoto[];
   t: TFunction;
   locale: Locale;
   /** Of the headings, so that they fit under the one above them. */

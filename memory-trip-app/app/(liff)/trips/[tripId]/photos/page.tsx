@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { bringBackAction } from "@/features/bin/actions";
 import { idInAddress } from "@/features/common/form";
-import { deletePhotosAction, putIntoMemoryAction, setPhotoDayAction, writeMemoryWithAction } from "@/features/media/actions";
+import { deletePhotosAction, putIntoMemoryAction, setPhotoDayAction, setPhotoHeartsAction, writeMemoryWithAction } from "@/features/media/actions";
 import { getTidy } from "@/features/media/service";
 import { getTripHead } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
@@ -37,6 +37,7 @@ export default async function TidyPage({ params, searchParams }: Props) {
           putInto: putIntoMemoryAction,
           writeMemory: writeMemoryWithAction,
           setDay: setPhotoDayAction,
+          setHearts: setPhotoHeartsAction,
           remove: deletePhotosAction,
           bringBack: bringBackAction,
         }}

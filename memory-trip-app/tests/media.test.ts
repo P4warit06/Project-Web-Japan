@@ -86,8 +86,8 @@ describe("SECURITY: one couple cannot touch another couple's photos", () => {
     expect(await readMediaFileFor(db, storage, b, mine.id, "full")).toBeNull();
     expect(await readMediaFileFor(db, storage, b, mine.id, "thumb")).toBeNull();
     expect(await getMediaFor(db, b, mine.id)).toBeNull();
-    expect((await listMediaFor(db, b)).items).toEqual([]);
-    expect(await listMediaFor(db, b, { cursor: mine.id })).toEqual({ items: [], nextCursor: null });
+    expect((await listMediaFor(db, actorB)).items).toEqual([]);
+    expect(await listMediaFor(db, actorB, { cursor: mine.id })).toEqual({ items: [], nextCursor: null });
     expect(await deleteMediaFor(db, actorB, mine.id)).toBeNull();
     expect(await setTripCoverFor(db, b, s.b.trip.id, mine.id)).toBe(false);
     expect(await setTripCoverFor(db, b, s.a.trip.id, null)).toBe(false);
@@ -132,9 +132,9 @@ describe("list", () => {
   it("lists newest first with the trip title, filtered by trip", async () => {
     const first = await upload();
     const second = await upload();
-    const page = await listMediaFor(db, s.a.space.id);
+    const page = await listMediaFor(db, ctxA());
     expect(page.items.map((m) => m.id)).toEqual([second.id, first.id]);
     expect(page.items[0].tripTitle).toBe("Trip A");
-    expect((await listMediaFor(db, s.a.space.id, { tripId: s.b.trip.id })).items).toEqual([]);
+    expect((await listMediaFor(db, ctxA(), { tripId: s.b.trip.id })).items).toEqual([]);
   });
 });

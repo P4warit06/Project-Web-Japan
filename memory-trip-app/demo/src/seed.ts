@@ -30,12 +30,14 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     tripId: string,
     memoryId: string | null,
     when: string,
+    lovedBy: string[] = [],
     portrait = false,
   ): MediaRec => {
     const [w, h] = portrait ? [720, 960] : [960, 720];
     const base = `${import.meta.env.BASE_URL}photos/${id}`;
-    return { id, tripId, memoryId, width: w, height: h, takenAt: at(when), createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg` };
+    return { id, tripId, memoryId, width: w, height: h, takenAt: at(when), createdAt: at(when), thumbUrl: `${base}-thumb.jpg`, fullUrl: `${base}.jpg`, lovedBy };
   };
+  const both = ["alex", "sam"];
 
   const lastYear = yearsEarlier(today, 1);
 
@@ -157,15 +159,15 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
   ];
 
   const media: MediaRec[] = [
-    photo("m-kyoto-1", "kyoto", "mem-kyoto-1", "2026-03-29T06:40"),
+    photo("m-kyoto-1", "kyoto", "mem-kyoto-1", "2026-03-29T06:40", both),
     photo("m-kyoto-2", "kyoto", "mem-kyoto-1", "2026-03-29T07:05"),
-    photo("m-kyoto-3", "kyoto", "mem-kyoto-2", "2026-03-31T16:20", true),
-    photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00"),
-    photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00"),
-    photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30"),
+    photo("m-kyoto-3", "kyoto", "mem-kyoto-2", "2026-03-31T16:20", ["sam"], true),
+    photo("m-kyoto-4", "kyoto", "mem-kyoto-2", "2026-03-31T17:00", ["alex"]),
+    photo("m-kyoto-6", "kyoto", "mem-kyoto-3", "2026-04-01T22:00", both),
+    photo("m-osaka-1", "osaka", "mem-osaka-1", "2025-11-14T19:30", ["alex"]),
     { ...photo("m-osaka-2", "osaka", null, "2025-11-15T12:00"), takenAt: null }, // as from a phone that leaves the date out
-    photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", true),
-    photo("m-kyoto-5", "gion", "mem-gion-1", `${lastYear}T21:45`),
+    photo("m-hokkaido-1", "hokkaido", "mem-hokkaido-1", "2025-01-10T18:10", both, true),
+    photo("m-kyoto-5", "gion", "mem-gion-1", `${lastYear}T21:45`, ["sam"]),
   ];
 
   // `day` 0 is the first day of the trip, null is an idea without a day. One day is still empty.
@@ -230,7 +232,6 @@ export function createSeed(today = todayIn(Intl.DateTimeFormat().resolvedOptions
     { id: "back-1", tripId: "tokyo", fromId: "sam", currency: "THB", amount: 2_000_00, createdAt: at("2026-04-25T09:00") },
   ];
 
-  const both = ["alex", "sam"];
   const wishes: WishRec[] = [
     { id: "wish-teshima", name: "พิพิธภัณฑ์ศิลปะเทชิมะ", address: "Karato, Teshima, Kagawa", note: "ทั้งห้องมีแค่หยดน้ำกับแสง ต้องจองล่วงหน้า", latitude: 34.4897, longitude: 134.0915, addedById: "sam", hearts: both, createdAt: at("2026-05-02T21:10") },
     { id: "wish-kinosaki", name: "คิโนซากิออนเซ็น", address: "Kinosaki, Toyooka, Hyogo", note: "ใส่ยูกาตะเดินไปแช่ให้ครบทั้งเจ็ดบ่อ", latitude: 35.6264, longitude: 134.813, addedById: "alex", hearts: both, createdAt: at("2026-04-25T20:00") },

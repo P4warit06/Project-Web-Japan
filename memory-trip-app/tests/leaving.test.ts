@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { recordAudit, type Actor } from "@/features/audit/core";
 import { memberBySession } from "@/features/auth/members";
-import { createMediaFor } from "@/features/media/core";
+import { bringBackFor } from "@/features/bin/core";
+import { createMediaFor, deleteMediaFor, listMediaFor, setPhotoHeartsFor } from "@/features/media/core";
 import { deleteMarkedFiles } from "@/features/media/files";
 import {
   agreeToBookDeletionFor,
@@ -77,6 +78,8 @@ const rowsLeft = async () => {
     db.payback.count({ where: { tripId: s.a.trip.id } }),
     db.wish.count({ where: { coupleSpaceId } }),
     db.wishHeart.count({ where: { userId: { in: [owner.userId, partner.userId] } } }),
+    db.photoHeart.count({ where: { userId: { in: [owner.userId, partner.userId] } } }),
+    db.binPhotoHeart.count({ where: { userId: { in: [owner.userId, partner.userId] } } }),
     db.letter.count({ where: { coupleSpaceId } }),
   ]);
   return counts.reduce((sum, n) => sum + n, 0);
@@ -113,6 +116,16 @@ describe("leaving", () => {
       { name: "Arita", addedBy: mine, hearts: [mine] },
       { name: "Teshima", addedBy: null, hearts: [mine] },
     ]);
+  });
+
+  it("takes the hearts on photos along, also in the bin, and leaves those of the other one", async () => {
+    const [kept, binned] = [await upload(owner), await upload(partner)].map(({ id }) => id);
+    for (const actor of [owner, partner]) expect(await setPhotoHeartsFor(db, actor, [kept, binned], true)).toBe(2);
+    const entryId = (await deleteMediaFor(db, owner, binned))!;
+    expect(await leaveBookFor(db, partner, STAYS)).toBe("left");
+    expect(await bringBackFor(db, owner, entryId)).toBeNull();
+    const mine = [{ id: owner.userId, name: "User A" }];
+    expect((await listMediaFor(db, owner)).items.map(({ id, hearts }) => [id, hearts]).sort()).toEqual([[kept, mine], [binned, mine]].sort());
   });
 
   it("makes the partner the owner when the owner leaves", async () => {

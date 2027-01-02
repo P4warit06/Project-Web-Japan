@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createLetterAction } from "@/features/letters/actions";
 import { daysToChoose } from "@/features/letters/days";
-import { getPartner } from "@/features/letters/service";
+import { getPartner } from "@/features/auth/dal";
 import { getT } from "@/lib/i18n/server";
 import { getToday } from "@/lib/today";
 import { LetterForm } from "@/components/letter/letter-form";

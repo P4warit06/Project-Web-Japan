@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { m } from "motion/react";
+import { lineStyle } from "@/components/format";
 import { itemVariants } from "@/components/motion/reveal";
+import { HeartMark } from "./heart-mark";
 import { Imprint } from "./imprint";
 import type { MediaDTO } from "@/features/media/types";
 
@@ -14,19 +16,23 @@ export function PrintTile({
   alt,
   eager,
   badge,
+  hearts = 0,
 }: {
-  media: Pick<MediaDTO, "id" | "thumbUrl" | "fullUrl" | "width" | "height" | "takenAt">;
+  media: Pick<MediaDTO, "id" | "tripId" | "thumbUrl" | "fullUrl" | "width" | "height" | "takenAt">;
   index: number;
   alt: string;
   /** Load at once instead of when scrolled near: for photos visible from the start. */
   eager: boolean;
   /** Text of the "cover" badge, when this photo is the trip cover. */
   badge?: string;
+  /** How many love it. */
+  hearts?: number;
 }) {
   const tilt = index % 2 === 0 ? -1.2 : 1.2;
   return (
     <m.li
       className="print"
+      style={lineStyle(media.tripId)}
       variants={itemVariants}
       whileHover={{ y: -5, rotate: tilt, scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
@@ -47,6 +53,7 @@ export function PrintTile({
           className="block h-full w-full object-cover"
         />
         <Imprint takenAt={media.takenAt} />
+        {hearts > 0 && <HeartMark count={hearts} className="absolute top-1.5 right-1.5" />}
       </Link>
       {badge && (
         <span className="pointer-events-none absolute top-0 left-0 bg-ink px-2 py-0.5 text-xs font-semibold text-paper">

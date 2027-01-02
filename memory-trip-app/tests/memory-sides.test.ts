@@ -164,7 +164,7 @@ describe("where it is seen", () => {
   it("is in the trip book and in the download", async () => {
     await say(sam, "I loved the rain.");
     await love(sam, true);
-    const memory = (await getTripBookFor(db, alex.coupleSpaceId, tripId))!.days.flatMap((day) => day.memories).find((m) => m.id === id);
+    const memory = (await getTripBookFor(db, alex, tripId))!.days.flatMap((day) => day.memories).find((m) => m.id === id);
     expect(memory).toMatchObject({ author: { name: "Alex" }, sides: [{ name: "Sam", heart: true, content: "I loved the rain." }] });
 
     const book = await readBookFor(db, alex);

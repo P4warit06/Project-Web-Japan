@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idField, parseForm, wasField } from "@/features/common/form";
+import { idField, parseForm, switchField, wasField } from "@/features/common/form";
 import { createMemorySchema } from "@/features/memories/schema";
 import { readDay } from "./taken-at";
 import { MAX_PHOTOS_AT_ONCE, NO_MEMORY } from "./types";
@@ -19,6 +19,8 @@ export const photoDaySchema = z.object({
     return day;
   }),
 });
+
+export const photoHeartsSchema = z.object({ photo, on: switchField });
 
 /** `was`: for each photo that was in a memory when the page was loaded, in which one. */
 const ticked = { tripId: idField, photo, was: wasField(z.record(idField, idField)) };

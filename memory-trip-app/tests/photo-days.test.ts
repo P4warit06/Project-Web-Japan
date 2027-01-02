@@ -16,7 +16,7 @@ import { getTripFor } from "@/features/trips/core";
 import { MemoryRateLimiter } from "@/lib/security/rate-limit";
 import { LocalStorage } from "@/lib/storage/local";
 import { makeJpeg } from "./support/images";
-import { resetDb, seedTwoCouples, testDb } from "./support/db";
+import { actorOf, resetDb, seedTwoCouples, testDb } from "./support/db";
 
 const NOW = new Date("2026-12-31T12:00:00Z");
 const blob = (bytes: Uint8Array) => new Blob([new Uint8Array(bytes)]);
@@ -161,7 +161,7 @@ describe("upload", () => {
 
   it("gives a photo without a date the day of its memory, but believes the camera more", async () => {
     const upload = async (takenAt: Date | null) =>
-      createMediaFor(db, storage, { coupleSpaceId: s.a.space.id, userId: s.a.user.id }, { tripId: s.a.trip.id, memoryId: s.a.memory.id, file: await makeJpeg(40, 30), takenAt });
+      createMediaFor(db, storage, actorOf(s.a), { tripId: s.a.trip.id, memoryId: s.a.memory.id, file: await makeJpeg(40, 30), takenAt });
     expect((await upload(null)).takenAt).toBe("2026-03-01T00:00:00.000Z");
     expect((await upload(new Date("2026-03-02T09:00:00Z"))).takenAt).toBe("2026-03-02T09:00:00.000Z");
   });
@@ -173,7 +173,7 @@ describe("the order", () => {
     const late = await row("2026-04-02T08:00:00", { createdAt: "2026-06-01T00:00:00Z" });
     const unknown = await row(null);
     const newestFirst = [unknown, late, early];
-    expect((await listMediaFor(db, s.a.space.id)).items.map((m) => m.id)).toEqual(newestFirst);
+    expect((await listMediaFor(db, actorOf(s.a))).items.map((m) => m.id)).toEqual(newestFirst);
     const media = (await getTripFor(db, s.a.space.id, s.a.trip.id))!.media;
     expect(media.map((m) => m.id)).toEqual(newestFirst);
     expect(media.toReversed().toSorted(byNewest)).toEqual(media); // the demo sorts the same way
@@ -198,7 +198,7 @@ describe("the order", () => {
     const seen: string[] = [];
     let cursor: string | undefined;
     do {
-      const page = await listMediaFor(db, s.a.space.id, { cursor });
+      const page = await listMediaFor(db, actorOf(s.a), { cursor });
       seen.push(...page.items.map((m) => m.id));
       cursor = page.nextCursor ?? undefined;
     } while (cursor && seen.length < 200);
@@ -210,7 +210,7 @@ describe("the order", () => {
 
   it("begins with nothing after a cursor of another book", async () => {
     await row(null);
-    expect(await listMediaFor(db, s.a.space.id, { cursor: await row(null, { who: s.b }) })).toEqual({ items: [], nextCursor: null });
+    expect(await listMediaFor(db, actorOf(s.a), { cursor: await row(null, { who: s.b }) })).toEqual({ items: [], nextCursor: null });
   });
 });
 

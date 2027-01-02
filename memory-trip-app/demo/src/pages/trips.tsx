@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
-import { lineStyle } from "@/components/format";
+import { galleryHref, lineStyle } from "@/components/format";
 import { Imprint } from "@/components/media/imprint";
 import { Photo } from "@/components/media/photo";
 import { PhotoDays } from "@/components/media/photo-days";
@@ -155,7 +155,7 @@ export function TripPage({ tripId }: { tripId: string }) {
               </Link>
               {trip.media.length > GRID_LIMIT && (
                 <Link
-                  href={`/gallery?trip=${encodeURIComponent(trip.id)}`}
+                  href={galleryHref({ tripId: trip.id })}
                   className="inline-flex min-h-11 items-center px-2 text-accent underline underline-offset-2"
                 >
                   {t("media.viewAll")}

@@ -5,7 +5,7 @@ import { addTicketFor, createBookingFor, deleteBookingFor, deleteTicketFor, upda
 import { addDays } from "@/features/dashboard/days";
 import { bringBackFor, deleteForGoodFor, emptyBinFor, emptyOldBins } from "@/features/bin/core";
 import { createLetterFor, deleteLetterFor, openLetterFor, updateLetterFor } from "@/features/letters/core";
-import { createMediaFor, deleteMediaFor, setPhotoDayFor, setTripCoverFor } from "@/features/media/core";
+import { createMediaFor, deleteMediaFor, setPhotoDayFor, setPhotoHeartsFor, setTripCoverFor } from "@/features/media/core";
 import { MediaError } from "@/features/media/errors";
 import { deletePhotosFor, putIntoMemoryFor, writeMemoryWithFor } from "@/features/media/tidy";
 import { changeSideFor, createMemoryFor, deleteMemoryFor, updateMemoryFor } from "@/features/memories/core";
@@ -76,6 +76,7 @@ const nowhere = { put: async () => {}, get: async () => null, delete: async () =
 export const changes: Record<string, (b: Book, by?: Db) => Promise<unknown>> = {
   "deletes the trip": (b, by = second) => deleteTripFor(by, b.sam, b.trip.id),
   "deletes a photo": (b, by = second) => deleteMediaFor(by, b.sam, b.photo),
+  "loves all photos": (b, by = second) => setPhotoHeartsFor(by, b.sam, ticked(b).ids, true),
   "chooses the cover": (b, by = second) => setTripCoverFor(by, b.coupleSpaceId, b.trip.id, b.photo),
   "deletes the memory": (b, by = second) => deleteMemoryFor(by, b.sam, b.memory.id),
   "deletes the place": (b, by = second) => deletePlaceFor(by, b.sam, b.place.id),
