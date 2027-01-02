@@ -847,6 +847,26 @@ export const en = {
   "hearts.how": "Open a photo and tap “Love it”. For many at once, tidy the photos of a trip: tick them, then tap the heart.",
   "hearts.photos": "Photos with a heart",
   "hearts.inBook": "Photos in the book",
+
+  // M24: our year
+  "count.daysAway.one": "{count} day away",
+  "count.daysAway.other": "{count} days away",
+  "year.title": "{year}",
+  "year.soFar": "so far",
+  "year.open": "Year by year",
+  "year.away": "{days} on {trips}.",
+  "year.trips": "You were on {trips}.",
+  "year.kept": "You kept {what}.",
+  "year.and": "{a} and {b}",
+  "year.undated": "These photos have no date, so they count in no year. Give them a day:",
+  "year.noDates": "These trips have no dates, so nobody can count their days. Add them:",
+  "year.empty.title": "Nothing from {year}",
+  "year.empty.body": "Trips, memories and photos with a date in this year appear here.",
+  "year.lookBack": "Your {year}",
+  "year.book.open": "Make a book of {year}",
+  "year.book.title": "A book of {year}",
+  "year.book.file": "Our {year}",
+  "year.book.missing": "This year is too large for one book, so what has a heart came first. Left out: {list}.",
 } satisfies Record<string, string>;
 
 export type MessageKey = keyof typeof en;

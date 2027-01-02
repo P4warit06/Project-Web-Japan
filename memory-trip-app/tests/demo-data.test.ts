@@ -499,6 +499,39 @@ describe("tidying photos", () => {
   });
 });
 
+describe("the year", () => {
+  const TODAY = "2026-12-28"; // the night in Gion was on 28 December 2025, and Tokyo is still to come
+  const s = createSeed(TODAY);
+  const photosIn = (hearts?: Hearts) =>
+    d.getYearBook(s, 2026, TODAY, hearts).trips.flatMap((t) => t.days.flatMap((day) => [...day.memories.flatMap((m) => m.rows), ...day.photos].flatMap((row) => row.photos.map(({ id }) => id))));
+
+  it("counts the samples like the real app", () => {
+    expect(d.listYears(s, TODAY)).toEqual([2026, 2025]);
+    const year = d.getYear(s, 2026, TODAY);
+    expect(year).toMatchObject({ until: TODAY, counts: { trips: 1, daysAway: 7, memories: 3, photos: 5 }, spans: [{ tripId: "kyoto", first: "2026-03-28", last: "2026-04-03" }], noDates: [], undated: [] });
+    expect(year.months.map(({ month, daysAway, stops }) => [month, daysAway, stops.map(({ memories, photos }) => [memories.total, photos.total])])).toEqual([["2026-03", 4, [[2, 4]]], ["2026-04", 3, [[1, 1]]]]);
+    // Of four photos three are shown: those with a heart.
+    expect(year.months[0].stops[0].photos.items.map((m) => [m.id, m.hearts.length])).toEqual([["m-kyoto-1", 2], ["m-kyoto-3", 1], ["m-kyoto-4", 1]]);
+    expect(d.getYear(s, 2025, TODAY)).toMatchObject({ until: null, counts: { trips: 3, daysAway: 6, memories: 4, photos: 3 }, undated: [{ id: "osaka", photos: 1 }] });
+  });
+
+  it("makes a book of it, also with only the photos that have hearts", () => {
+    const book = d.getYearBook(s, 2026, TODAY);
+    expect(book).toMatchObject({ year: 2026, people: ["Alex", "Sam"], photoCount: 5, missing: { memories: 0, photos: 0 }, trips: [{ id: "kyoto", cover: null }] });
+    expect(book.trips[0].days.map(({ number, memories }) => [number, memories.map((m) => m.id)])).toEqual([[2, ["mem-kyoto-1"]], [4, ["mem-kyoto-2"]], [5, ["mem-kyoto-3"]]]);
+    expect(photosIn()).toEqual(["m-kyoto-1", "m-kyoto-2", "m-kyoto-3", "m-kyoto-4", "m-kyoto-6"]);
+    expect(photosIn("both")).toEqual(["m-kyoto-1", "m-kyoto-6"]);
+  });
+
+  it("leads to it from the home page around New Year, and not with a trip that lies in the bin", () => {
+    const lookBack = (state: d.DemoState, today: string) => d.dashboard(state, today).lookBack;
+    expect(lookBack(s, TODAY)).toEqual({ year: 2026, spans: [{ tripId: "kyoto", first: "2026-03-28", last: "2026-04-03" }] });
+    expect(lookBack(s, "2026-12-25")).toBeNull();
+    const without = bin.deleteTrip(s, "kyoto", stamp("bin"))!;
+    expect([lookBack(without, TODAY), d.getYear(without, 2026, TODAY).months, d.listYears(without, TODAY)]).toEqual([null, [], [2025]]);
+  });
+});
+
 describe("bookings", () => {
   const s = createSeed("2028-02-10"); // Tokyo: 4 to 8 March
   const input: BookingInput = { kind: "train", title: "To Nikko", day: "2028-03-07", startsAt: 540, endDay: null, endsAt: 681, number: null, address: null, note: null };

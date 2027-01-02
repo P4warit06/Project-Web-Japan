@@ -43,10 +43,15 @@ describe("the days of a year", () => {
   it("counts only days that are not still to come", () => {
     const trips = [trip("now", "2026-04-01", "2026-04-10"), trip("ahead", "2026-08-01", "2026-08-05")];
     const year = arrange(2026, "2026-04-03", trips);
-    expect(year).toMatchObject({ isGoingOn: true, counts: { trips: 1, daysAway: 3 } });
+    expect(year).toMatchObject({ until: "2026-04-03", counts: { trips: 1, daysAway: 3 } });
     expect(year.months[0].stops[0].days).toEqual({ first: "2026-04-01", last: "2026-04-03" });
     expect(arrange(2026, "2026-03-31", trips).months).toEqual([]);
-    expect(arrange(2026, "2027-01-01", trips)).toMatchObject({ isGoingOn: false, counts: { trips: 2, daysAway: 15 } });
+    expect(arrange(2026, "2027-01-01", trips)).toMatchObject({ until: null, counts: { trips: 2, daysAway: 15 } });
+  });
+
+  it("come in the order of time, whatever the order of the list: on the line a trip lies on top of one that began before", () => {
+    const trips = [trip("side", "2026-04-03", "2026-04-05"), trip("long", "2026-04-01", "2026-04-10")];
+    expect(spansIn(2026, trips, "2027-01-01").map(({ tripId }) => tripId)).toEqual(["long", "side"]);
   });
 
   it("counts a trip without an end date as one day", () => {
@@ -144,6 +149,12 @@ describe("what to show of many", () => {
     expect(ids(choose(things, 4))).toEqual(["1-0", "one", "both", "3-0"]);
   });
 
+  it("gives the next turn to a day that has nothing yet, also if others were chosen for their hearts", () => {
+    const things = [...day(1, 3), thing("loved", "a", "2026-04-01T20:00", { hearts: 1 }), ...day(2, 3), ...day(3, 1)];
+    expect(ids(choose(things, 3))).toEqual(["loved", "2-0", "3-0"]);
+    expect(ids(choose(things, 5))).toEqual(["1-0", "loved", "2-0", "2-1", "3-0"]);
+  });
+
   it("takes a photo of a memory before one without, but not before one with a heart", () => {
     const things = [thing("loose", "a", "2026-04-01T08:00", { isLoose: true }), thing("story", "a", "2026-04-01T09:00", { isLoose: false }), thing("loved", "a", "2026-04-01T10:00", { isLoose: true, hearts: 1 })];
     expect(ids(choose(things, 1))).toEqual(["loved"]);
@@ -159,7 +170,8 @@ describe("which years there are", () => {
     expect(yearsWithSomething([], [], "2027-01-02")).toEqual([]);
   });
 
-  it("do not count a part of a trip that is still to come", () => {
+  it("do not count a trip, or a part of it, that is still to come", () => {
+    expect(yearsWithSomething([trip("a", "2026-08-01", "2026-08-05")], [], "2026-07-31")).toEqual([]);
     expect(yearsWithSomething([trip("a", "2026-12-30", "2027-01-02")], [], "2026-12-31")).toEqual([2026]);
   });
 
@@ -221,9 +233,9 @@ describe("read from the database", () => {
     await addPhotos(row("p-last", "new-year", "2026-12-31T23:59"), row("p-first", "new-year", "2027-01-01T00:00"), row("p-none", "new-year", null));
 
     const [old, fresh] = [await yearOf(2026), await yearOf(2027)];
-    expect(old).toMatchObject({ isGoingOn: false, counts: { trips: 1, daysAway: 2, memories: 1, photos: 1 }, undated: [{ id: "new-year", photos: 1 }] });
+    expect(old).toMatchObject({ until: null, counts: { trips: 1, daysAway: 2, memories: 1, photos: 1 }, undated: [{ id: "new-year", photos: 1 }] });
     expect(old.months).toMatchObject([{ month: "2026-12", stops: [{ memories: { items: [{ title: "About last" }] }, photos: { items: [{ id: "p-last", tripTitle: "Trip new-year" }] } }] }]);
-    expect(fresh).toMatchObject({ isGoingOn: true, counts: { trips: 1, daysAway: 2, memories: 1, photos: 1 } });
+    expect(fresh).toMatchObject({ until: TODAY, counts: { trips: 1, daysAway: 2, memories: 1, photos: 1 } });
     expect(fresh.months).toMatchObject([{ month: "2027-01", stops: [{ memories: { items: [{ id: "first" }] }, photos: { items: [{ id: "p-first" }] } }] }]);
     expect((await yearOf(2025)).months).toEqual([]);
   });
@@ -250,13 +262,25 @@ describe("read from the database", () => {
     expect(await listYearsFor(db, alex.coupleSpaceId, TODAY)).toEqual([2024, 2022, 2020]);
   });
 
-  it("offers the year on the home page only around New Year, also if it has nothing but one photo", async () => {
+  it("offers the year on the home page only around New Year, also if it has nothing but one photo or one memory", async () => {
     await addTrip("t", null);
     await addPhotos(row("p", "t", "2026-07-01T10:00"));
     const lookBackOn = async (today: string) => (await getDashboardFor(db, alex.coupleSpaceId, today)).lookBack;
     expect(await lookBackOn("2026-12-26")).toEqual({ year: 2026, spans: [] });
     expect(await lookBackOn("2026-12-25")).toBeNull();
     expect(await lookBackOn("2028-01-15")).toBeNull(); // 2027 has nothing
+    await addMemory("m", "t", "2027-07-01T10:00");
+    expect(await lookBackOn("2028-01-15")).toEqual({ year: 2027, spans: [] });
+  });
+
+  it("shows the memories that the other one loves first, and not those with only a few words from them", async () => {
+    await addTrip("t", "2026-04-01", "2026-04-09");
+    for (const day of [1, 2, 3, 4]) await addMemory(`m${day}`, "t", `2026-04-0${day}T10:00`);
+    const shown = async () => (await yearOf(2026)).months[0].stops[0].memories.items.map(({ id }) => id);
+    await db.memorySide.create({ data: { memoryEntryId: "m4", userId: sam.userId, heart: false, content: "I was tired" } });
+    expect(await shown()).toEqual(["m1", "m2", "m3"]);
+    await db.memorySide.updateMany({ data: { heart: true } });
+    expect(await shown()).toEqual(["m1", "m2", "m4"]);
   });
 
   it("shows the photos with the most hearts first, whoever gave them", async () => {
@@ -306,6 +330,15 @@ describe("read from the database", () => {
       expect(await withCover("undated")).toEqual(["undated", ["told", "loose"]]);
       expect(await withCover("old")).toEqual(["old", ["told", "loose"]]); // its memory is in the book, but the photo is from another year
       expect(await withCover(null)).toEqual([null, ["told", "loose"]]);
+    });
+
+    it("is not empty with a cover alone, but it is with nothing except names of trips", async () => {
+      await addTrip("t", "2026-04-01", "2026-04-05");
+      await addPhotos(row("undated", "t", null));
+      const isEmpty = async () => isEmptyYearBook(await getYearBookFor(db, alex, 2026, TODAY));
+      expect(await isEmpty()).toBe(true);
+      await db.trip.update({ where: { id: "t" }, data: { coverMediaId: "undated" } });
+      expect(await isEmpty()).toBe(false);
     });
 
     it("can have only photos with hearts, and the trips of the others stay with their memories", async () => {

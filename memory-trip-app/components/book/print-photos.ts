@@ -8,9 +8,11 @@ import { canvasOf, toJpeg } from "@/components/media/resize";
 const AT_ONCE = 2;
 const QUALITY = 0.85;
 
-/** The parts of the book that somebody has not unticked. */
+/** Whether nobody has unticked the part around it, nor the whole trip in the book of a year. */
 const isInBook = (photo: HTMLElement) =>
-  photo.closest("[data-part]")?.querySelector<HTMLInputElement>("[data-keep]")?.checked !== false;
+  [["[data-part]", "[data-keep]"], ["[data-trip-part]", "[data-keep-trip]"]].every(
+    ([part, box]) => photo.closest(part)?.querySelector<HTMLInputElement>(box)?.checked !== false,
+  );
 
 async function prepare(photo: HTMLImageElement): Promise<string> {
   const { paper = "", side } = photo.dataset;

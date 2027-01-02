@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getTripBook } from "@/features/book/service";
 import { getTripHead } from "@/features/trips/service";
 import { getT } from "@/lib/i18n/server";
-import { BOOK_HEARTS, TripBookPage } from "@/components/book/trip-book";
+import { BOOK_HEARTS } from "@/components/book/book-frame";
+import { TripBookPage } from "@/components/book/trip-book";
 import { readHearts } from "@/components/media/heart-choice";
 
 type Props = { params: Promise<{ tripId: string }>; searchParams: Promise<{ hearts?: string | string[] }> };

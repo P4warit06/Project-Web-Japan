@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
+import { LookBackLink } from "@/components/home/look-back";
 import { MemoryDaySection } from "@/components/home/memory-day";
 import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -72,6 +73,7 @@ export function HomePage() {
         <>
           {data.tripDays && <TripCountdown trip={data.tripDays} t={t} />}
           {data.memoryDay && <MemoryDaySection day={data.memoryDay} t={t} locale={locale} />}
+          {data.lookBack && <LookBackLink lookBack={data.lookBack} t={t} locale={locale} />}
           <section aria-labelledby="latest-trips">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="latest-trips" className="text-lg font-semibold">

@@ -14,8 +14,8 @@ type TripName = Pick<TripHead, "id" | "title">;
 
 /** What a month has of a trip. `Photo`: see `arrangeYear`. */
 export type YearStop<Photo = MediaWithTrip> = {
-  trip: TripName;
-  /** Null: no day of the trip is in this month, only something that was written or photographed for it. */
+  trip: TripHead;
+  /** Its days in this month. Null: there are none, only something that was written or photographed for it. */
   days: Days | null;
   memories: Found<Pick<MemoryDTO, "id" | "title">>;
   photos: Found<Photo>;
@@ -31,8 +31,8 @@ export type YearMonth<Photo = MediaWithTrip> = {
 
 export type YearDTO<Photo = MediaWithTrip> = {
   year: number;
-  /** It is not over yet: this is how it looks so far. */
-  isGoingOn: boolean;
+  /** Today, while the year is not over: this is how it looks so far. */
+  until: string | null;
   counts: { trips: number; daysAway: number; memories: number; photos: number };
   spans: Span[];
   /** Only those with something in them. */

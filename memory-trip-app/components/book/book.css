@@ -1,4 +1,4 @@
-/* The trip book. On the page it is one long sheet, on paper A4 pages.
+/* The book of a trip or a year. On the page it is one long sheet, on paper A4 pages.
    https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Paged_media
    A row of photos and a heading with its first lines are never torn apart by the end of a page. */
 
@@ -100,7 +100,7 @@
   /* Not `balance`: Chrome then breaks Thai words in two. */
   text-wrap: pretty;
 }
-.book-cover .book-about {
+.book .book-about {
   margin-bottom: 1rem;
   line-height: 1.85;
 }
@@ -109,6 +109,59 @@
 }
 .book-end {
   padding-top: 1.5rem;
+}
+
+/* ---------- The book of a year: its trips as stations on the cover, then each with its own line ---------- */
+.book-cover-year {
+  padding-left: 0;
+}
+.book-cover-year::before {
+  content: none;
+}
+/* Four digits as wide as the page. */
+.book-year {
+  margin-bottom: 1.5rem;
+  font-size: min(36vw, 15.5rem);
+  line-height: 1;
+}
+.book-stations {
+  padding-left: var(--beside);
+}
+.book-station {
+  padding-bottom: 1rem;
+}
+/* To the next one. */
+.book-station:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: var(--ring);
+  bottom: 0;
+  left: calc((var(--ring) - var(--line-w)) / 2 - var(--beside));
+  width: var(--line-w);
+  background: var(--rule);
+}
+.book-station a {
+  display: flex;
+  width: fit-content;
+  min-height: 2.75rem;
+  align-items: center;
+}
+.book-station a:hover {
+  text-decoration: underline;
+}
+.book-station[data-kept="false"] a {
+  color: var(--soft);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+.book-stop > p {
+  line-height: var(--ring);
+}
+.book-trip {
+  padding-top: 3rem;
+}
+.book-trip-front {
+  padding-bottom: 1rem;
 }
 
 /* ---------- Days and memories ---------- */
@@ -208,6 +261,16 @@
     text-decoration: line-through;
   }
 }
+[data-trip-part]:has([data-keep-trip]:not(:checked)) {
+  :is(.book-trip-body, .book-end) {
+    display: none;
+  }
+  .book-name {
+    color: var(--soft);
+    font-weight: 400;
+    text-decoration: line-through;
+  }
+}
 
 /* ---------- On paper ---------- */
 @media print {
@@ -239,6 +302,53 @@
   .book-cover .book-people {
     margin-top: auto;
     font-size: 14pt;
+  }
+  .book-year {
+    margin-bottom: 12mm;
+    font-size: 212pt;
+  }
+  .book-station {
+    break-inside: avoid;
+    padding-bottom: 6mm;
+  }
+  /* About twenty trips fit on the cover like this. Inside a flex box Chrome would not make the two columns equally long. */
+  .book-cover:has(.book-stations-many) {
+    display: block;
+  }
+  .book-stations-many {
+    --line-w: 1.1mm;
+    --ring: 5mm;
+    --beside: 9mm;
+    columns: 2;
+    column-gap: 8mm;
+    font-size: 9pt;
+
+    .book-station {
+      padding-bottom: 3mm;
+    }
+    .book-title {
+      font-size: 11.5pt;
+      line-height: 1.4;
+    }
+  }
+  .book-station a {
+    min-height: 0;
+  }
+  .book-station[data-kept="true"]:not(:has(~ [data-kept="true"]))::after {
+    content: none;
+  }
+  .book-trip {
+    break-before: page;
+    padding-top: 0;
+  }
+  .book-trip-body > .book-day:first-child {
+    padding-top: 7mm;
+  }
+  .book-trip-front {
+    padding-bottom: 7mm;
+  }
+  .book-trip .book-name {
+    font-size: 26pt;
   }
   .book-heading {
     font-size: 17pt;
@@ -279,8 +389,11 @@
     visibility: hidden;
   }
   .book-keep,
+  .book-trip-bare,
+  .book-station:not([data-kept="true"]),
   [data-side-part]:has([data-keep-side]:not(:checked)),
   [data-part]:has([data-keep]:not(:checked)),
+  [data-trip-part]:has([data-keep-trip]:not(:checked)),
   .book-day:not(:has([data-keep]:checked)) {
     display: none;
   }

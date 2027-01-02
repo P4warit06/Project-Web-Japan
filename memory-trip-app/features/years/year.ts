@@ -49,7 +49,7 @@ export function spansIn(year: number, trips: TripHead[], today: string): Span[] 
 
 const daysOf = ({ first, last }: Days) => Array.from({ length: dayNumber(first, last) }, (_, i) => addDays(first, i));
 
-/** Nobody has more to look back on. It also keeps the list short after a typing mistake, such as a trip from 0202 to 2026. */
+/** Of one trip. It keeps the list short after a typing mistake, such as a trip from 0202 to 2026. */
 const MOST_YEARS = 60;
 
 /** The years with something in them, the latest first. `dated`: those of the memories and photos. */
@@ -60,10 +60,7 @@ export function yearsWithSomething(trips: TripHead[], dated: number[], today: st
     const last = yearOf(earlier(span.last, today));
     return Array.from({ length: Math.min(MOST_YEARS, last - yearOf(span.first) + 1) }, (_, i) => last - i);
   });
-  return [...new Set([...ofTrips, ...dated])]
-    .filter((year) => readYear(String(year)) !== null)
-    .sort((a, b) => b - a)
-    .slice(0, MOST_YEARS);
+  return [...new Set([...ofTrips, ...dated])].filter((year) => readYear(String(year)) !== null).sort((a, b) => b - a);
 }
 
 /** From 26 December to 31 January: the year that ends, or that has just ended. */
@@ -81,22 +78,23 @@ export function lookBack(trips: TripHead[], today: string, hasMore: boolean): Lo
   return spans.length > 0 || hasMore ? { year, spans } : null;
 }
 
+type Ranked<T> = { item: T; i: number; loose: number; turn: number };
+const byRank = (a: Ranked<Dated>, b: Ranked<Dated>) =>
+  b.item.hearts - a.item.hearts || a.loose - b.loose || a.turn - b.turn || a.i - b.i;
+
 /** The `most` to show, if there are more. First those with the most hearts, and a photo of a memory before one without.
- *  Among equals every day gets its turn, or the first day would take all the room. `items` and the result: oldest first. */
+ *  Among equals the turn goes to the day with the fewest so far, or the first day would take all the room.
+ *  `items` and the result: oldest first. */
 export function choose<T extends Dated>(items: T[], most: number): T[] {
   if (items.length <= most) return items;
-  const turns = new Map<string, number>();
-  const ranked = items.map((item, i) => {
-    const equals = `${item.hearts} ${item.isLoose} ${item.at.slice(0, 10)}`;
-    const turn = turns.get(equals) ?? 0;
-    turns.set(equals, turn + 1);
-    return { item, i, turn, loose: item.isLoose ? 1 : 0 };
-  });
-  return ranked
-    .sort((a, b) => b.item.hearts - a.item.hearts || a.loose - b.loose || a.turn - b.turn || a.i - b.i)
-    .slice(0, most)
-    .sort((a, b) => a.i - b.i)
-    .map(({ item }) => item);
+  const ranked: Ranked<T>[] = items.map((item, i) => ({ item, i, loose: item.isLoose ? 1 : 0, turn: 0 })).sort(byRank);
+  const ofDay = new Map<string, number>();
+  for (const one of ranked) {
+    const day = one.item.at.slice(0, 10);
+    one.turn = ofDay.get(day) ?? 0;
+    ofDay.set(day, one.turn + 1);
+  }
+  return ranked.sort(byRank).slice(0, most).sort((a, b) => a.i - b.i).map(({ item }) => item);
 }
 
 /** What a month shows of a trip. */
@@ -129,17 +127,17 @@ export function arrangeYear({
     const month = lastOfMonth.slice(0, 7);
     const isInMonth = ({ at }: Dated) => at.startsWith(month);
     const [allWritten, allTaken] = [memories.filter(isInMonth), photos.filter(isInMonth)];
-    const stops = trips.flatMap(({ id, title }): { at: string; stop: YearStop<Dated> }[] => {
-      const span = spans.find(({ tripId }) => tripId === id);
+    const stops = trips.flatMap((trip): { at: string; stop: YearStop<Dated> }[] => {
+      const isOfTrip = ({ tripId }: { tripId: string }) => tripId === trip.id;
+      const span = spans.find(isOfTrip);
       const days = span ? cut(span, `${month}-01`, lastOfMonth) : null;
-      const written = allWritten.filter(({ tripId }) => tripId === id);
-      const taken = allTaken.filter(({ tripId }) => tripId === id);
+      const [written, taken] = [allWritten.filter(isOfTrip), allTaken.filter(isOfTrip)];
       const [at] = [days?.first, written[0]?.at, taken[0]?.at].filter((time) => time !== undefined).sort();
       if (!at) return [];
       return [{
         at,
         stop: {
-          trip: { id, title },
+          trip,
           days,
           memories: { total: written.length, items: choose(written, MOST_SHOWN).map((memory) => ({ id: memory.id, title: memory.title })) },
           photos: { total: taken.length, items: choose(taken, MOST_SHOWN) },
@@ -159,7 +157,7 @@ export function arrangeYear({
   const noDates = ofYear.filter(({ startDate }) => startDate === null).map(({ id, title }) => ({ id, title }));
   return {
     year,
-    isGoingOn: year === yearOf(today),
+    until: year === yearOf(today) ? today : null,
     counts: { trips: spans.length + noDates.length, daysAway: away.size, memories: memories.length, photos: photos.length },
     spans,
     months,

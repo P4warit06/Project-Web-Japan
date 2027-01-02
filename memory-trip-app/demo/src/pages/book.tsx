@@ -1,4 +1,5 @@
-import { BOOK_HEARTS, TripBookPage } from "@/components/book/trip-book";
+import { BOOK_HEARTS } from "@/components/book/book-frame";
+import { TripBookPage } from "@/components/book/trip-book";
 import { readHearts } from "@/components/media/heart-choice";
 import { getTripBook } from "../data";
 import { useLocation } from "../router";

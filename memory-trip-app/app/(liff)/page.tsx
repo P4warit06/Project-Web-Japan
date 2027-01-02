@@ -11,6 +11,7 @@ import { PartnerNotice } from "@/components/auth/partner-notice";
 import { countLabel } from "@/components/format";
 import { LinkButton } from "@/components/ui/button";
 import { LetterForYou, LetterWaits } from "@/components/home/letter-for-you";
+import { LookBackLink } from "@/components/home/look-back";
 import { MemoryDaySection } from "@/components/home/memory-day";
 import { TripCountdown } from "@/components/home/trip-countdown";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -106,6 +107,7 @@ export default async function DashboardPage() {
         <>
           {data.tripDays && <TripCountdown trip={data.tripDays} t={t} />}
           {data.memoryDay && <MemoryDaySection day={data.memoryDay} t={t} locale={locale} />}
+          {data.lookBack && <LookBackLink lookBack={data.lookBack} t={t} locale={locale} />}
           <section aria-labelledby="latest-trips">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3">
               <h2 id="latest-trips" className="text-lg font-semibold">

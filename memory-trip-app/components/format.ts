@@ -13,6 +13,7 @@ import type { Currency } from "@/features/budget/types";
 import type { LetterHead } from "@/features/letters/types";
 import type { Hearts } from "@/features/media/types";
 import type { WishDTO } from "@/features/wishes/types";
+import type { Days } from "@/features/years/types";
 
 function tag(locale: Locale): string {
   return locale === "th" ? "th-TH-u-ca-gregory" : "en-GB";
@@ -74,6 +75,11 @@ export function formatShortMonth(iso: string, locale: Locale): string {
   return fmt(iso, locale, { month: "short" });
 }
 
+/** "February", on a page that says which year it is. */
+export function formatMonthName(iso: string, locale: Locale): string {
+  return fmt(iso, locale, { month: "long" });
+}
+
 export function monthKey(iso: string): string {
   return iso.slice(0, 7);
 }
@@ -116,6 +122,12 @@ export function lineStyle(tripId: string): React.CSSProperties {
 /** A day of the plan: "Sat 3 Apr", or "Sat, 3 Apr 2027" where the year is not clear from the page. */
 export function formatDay(day: string, locale: Locale, withYear = false): string {
   return fmt(day, locale, { weekday: "short", day: "numeric", month: "short", ...(withYear && { year: "numeric" }) });
+}
+
+/** "28 Mar – 3 Apr", "1–10 Apr", or a single day. */
+export function formatDays({ first, last }: Days, locale: Locale, withYear = false): string {
+  const format = new Intl.DateTimeFormat(tag(locale), { timeZone: "UTC", day: "numeric", month: "short", ...(withYear && { year: "numeric" }) });
+  return format.formatRange(new Date(first), new Date(last));
 }
 
 /** A day in full: "Sunday 14 February 2027". */
@@ -206,7 +218,7 @@ export function stopLabel(t: TFunction, { booking, isEnd }: Pick<Stop, "booking"
   return endsAt === null ? what : t("bookings.until", { what, time: formatClock(endsAt) });
 }
 
-type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo" | "daysLeft";
+type CountKind = "trips" | "places" | "wishes" | "memories" | "photos" | "yearsAgo" | "daysLeft" | "daysAway";
 
 /** "1 trip" / "3 trips" using Intl.PluralRules so both languages stay correct. */
 export function countLabel(t: TFunction, locale: Locale, kind: CountKind, n: number): string {

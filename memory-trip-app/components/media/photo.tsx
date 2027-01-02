@@ -47,6 +47,7 @@ export function PhotoGrid({
   coverThumbUrl,
   atTop = false,
   from = 0,
+  most = "[--most:3] md:[--most:4]",
 }: {
   items: GridPhoto[];
   t: TFunction;
@@ -57,13 +58,15 @@ export function PhotoGrid({
   atTop?: boolean;
   /** How many photos of the same page stand before this grid. */
   from?: number;
+  /** How many stand in a row, as classes. */
+  most?: string;
 }) {
   const altOf = ({ tripTitle = altTitle, hearts = [] }: GridPhoto, n: number) => {
     const photo = t("media.alt", { title: tripTitle, n });
     return hearts.length > 0 ? t("hearts.alt", { photo, names: hearts.map(({ name }) => name).join(" & ") }) : photo;
   };
   return (
-    <Stagger className="photo-grid gap-3 [--most:3] md:[--most:4]">
+    <Stagger className={`photo-grid gap-3 ${most}`}>
       {items.map((m, i) => (
         <PrintTile
           key={m.id}

@@ -19,9 +19,10 @@ export type TabKey = "home" | "trips" | "memories" | "gallery" | "places" | "cha
 // Seven destinations do not fit a 360px bar with 44px+ targets and Thai labels, so phones get
 // five tabs. The other two are reached from another page, and light up that page's tab while
 // open (`onPhones`): Places from Trips, Chat from Home. The desktop bar has room for all seven.
-const TABS: { key: TabKey; href: string; Icon: typeof HomeIcon; onPhones?: TabKey }[] = [
+// `also`: pages that belong to it and have an address of their own.
+const TABS: { key: TabKey; href: string; also?: string; Icon: typeof HomeIcon; onPhones?: TabKey }[] = [
   { key: "home", href: "/", Icon: HomeIcon },
-  { key: "trips", href: "/trips", Icon: TripsIcon },
+  { key: "trips", href: "/trips", also: "/years", Icon: TripsIcon },
   { key: "memories", href: "/memories", Icon: MemoriesIcon },
   { key: "gallery", href: "/gallery", Icon: GalleryIcon },
   { key: "places", href: "/places", Icon: PlacesIcon, onPhones: "trips" },
@@ -44,7 +45,8 @@ export function TabBar({
   cta: { href: string; label: string };
 }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = ({ href, also }: (typeof TABS)[number]) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href) || (also !== undefined && pathname.startsWith(also));
   return (
     <nav
       aria-label={navLabel}
@@ -56,9 +58,10 @@ export function TabBar({
           <span className="display text-[1.875rem] leading-none">{brand}</span>
         </Link>
         <ul className="grid grid-cols-5 lg:flex lg:items-center lg:gap-1">
-          {TABS.map(({ key, href, Icon, onPhones }) => {
-            const active = isActive(href);
-            const mobileActive = active || TABS.some((tab) => tab.onPhones === key && isActive(tab.href));
+          {TABS.map((tab) => {
+            const { key, href, Icon, onPhones } = tab;
+            const active = isActive(tab);
+            const mobileActive = active || TABS.some((other) => other.onPhones === key && isActive(other));
             return (
               <li key={key} className={onPhones ? "hidden lg:block" : undefined}>
                 <Link

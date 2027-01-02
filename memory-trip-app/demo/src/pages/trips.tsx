@@ -19,6 +19,7 @@ import { PlacesFrame } from "@/components/place/places-frame";
 import { SearchLink } from "@/components/search/search-link";
 import { TripForm } from "@/components/trip/trip-form";
 import { TripRouteBody, TripRouteList } from "@/components/trip/trip-route";
+import { yearHref } from "@/features/years/urls";
 import {
   createPlaceAction,
   createTripAction,
@@ -28,7 +29,7 @@ import {
   updatePlaceAction,
   updateTripAction,
 } from "../actions";
-import { getTrip, listPlaces, listTrips } from "../data";
+import { getTrip, listPlaces, listTrips, listYears } from "../data";
 import { NotFound, today, useTitle, useView } from "../view";
 import { Binned } from "./bin";
 
@@ -36,6 +37,7 @@ export function TripsPage() {
   const { t, locale, s } = useView();
   useTitle(t("nav.trips"));
   const trips = listTrips(s);
+  const [latestYear] = listYears(s, today());
   return (
     <>
       <Binned />
@@ -55,6 +57,11 @@ export function TripsPage() {
           <Link href="/places/wishes" className="btn btn-ghost">
             {t("wishes.title")}
           </Link>
+          {latestYear && (
+            <Link href={yearHref(latestYear)} className="btn btn-ghost">
+              {t("year.open")}
+            </Link>
+          )}
           <SearchLink t={t} />
         </div>
       </PageHeader>

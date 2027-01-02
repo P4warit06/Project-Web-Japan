@@ -242,6 +242,15 @@ h3 {
     right: 0.9rem;
     bottom: 0.8rem;
   }
+  /* On a small print as large as its width allows, so that the longest date ('26 12 31) stays on one line. */
+  .photo-grid .print-frame {
+    container-type: inline-size;
+  }
+  .photo-grid .imprint {
+    font-size: min(0.8125rem, 13cqi);
+    right: min(0.55rem, 6cqi);
+    bottom: min(0.45rem, 6cqi);
+  }
 
   /* Prints as they fell into a box, one half over the other. Alone there is room for a larger one. */
   .pile {
@@ -506,6 +515,57 @@ h3 {
   }
   .route-single::before {
     display: none;
+  }
+  /* It comes from the month before, or goes on in the next one: no station at that end. */
+  .route-began::before {
+    top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .route-goes-on::before {
+    bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  /* ---------- A year as one line ---------- */
+  .year-line {
+    --until: 100%;
+    --trip: min(0.875rem, 4vw);
+    position: relative;
+    flex: 1;
+    height: var(--trip);
+  }
+  .year-line::before,
+  .year-line::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 2px);
+    height: 4px;
+  }
+  .year-line::before {
+    left: 0;
+    width: var(--until);
+    border-radius: 2px;
+    background: var(--rule);
+  }
+  /* What is still to come: dots, as before a trip. */
+  .year-line::after {
+    right: 0;
+    width: calc(100% - var(--until));
+    background: radial-gradient(circle closest-side, var(--rule) 90%, transparent) right / 0.75rem 4px repeat-x;
+  }
+  /* A trip is never so short that nobody sees it, and the last one of the year stays on the line. */
+  .year-line > span {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: min(var(--from), 100% - var(--trip));
+    min-width: var(--trip);
+    height: var(--trip);
+    border-radius: 999px;
+    background: var(--line);
+    box-shadow: 0 0 0 2px var(--paper);
   }
 
   /* One orchestrated moment: the line draws itself on the trip page. */
